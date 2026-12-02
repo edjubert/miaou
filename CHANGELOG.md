@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.7] - 2026-12-02
+
+### Fixed
+
+- Estimate Vibe costs using the model active for each completion, including
+  when the model changes within a session.
+- Preserve the attributed model in the local archive through journal
+  compaction and session pruning. Apply the same pricing to usage after a
+  Console anchor.
+
 ## [0.6.6] - 2026-11-10
 
 ### Added
