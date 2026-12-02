@@ -4,8 +4,8 @@
 //! once can disappear from the journals. The archive keeps every event
 //! ever ingested, deduplicated by (session_id, sequence), so aggregations
 //! survive compaction and session pruning. Events also record the project
-//! name observed at ingest time, so sessions whose directory disappears
-//! keep their project attribution.
+//! name and model attribution, so sessions whose directory disappears
+//! keep the information needed to group and price their events.
 //!
 //! Stored at `~/.config/miaou/events-archive.jsonl`.
 
@@ -27,6 +27,8 @@ pub struct ArchivedEvent {
     pub output_tokens: u64,
     pub cached_input_tokens: u64,
     pub total_tokens: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
 }
 
 impl From<&UsageEvent> for ArchivedEvent {
@@ -41,6 +43,7 @@ impl From<&UsageEvent> for ArchivedEvent {
             output_tokens: e.output_tokens,
             cached_input_tokens: e.cached_input_tokens,
             total_tokens: e.total_tokens,
+            model: e.model.clone(),
         }
     }
 }
@@ -57,6 +60,8 @@ impl ArchivedEvent {
             cached_input_tokens: self.cached_input_tokens,
             total_tokens: self.total_tokens,
             finish_reason: String::new(),
+            model: self.model,
+            estimated_cost: None,
         }
     }
 }
@@ -71,17 +76,20 @@ pub fn archive_path() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("events-archive.jsonl"))
 }
 
-/// Load the archive, deduplicating by (session_id, sequence) and keeping
-/// the last occurrence. Concurrent runs appending the same events twice
-/// are therefore harmless.
+/// Load the archive, deduplicating by (session_id, sequence). An old
+/// writer can append the same event again without losing its model.
 pub fn load(path: &std::path::Path) -> Vec<ArchivedEvent> {
     let raw = std::fs::read_to_string(path).unwrap_or_default();
     let mut map: HashMap<(String, u64), ArchivedEvent> = HashMap::new();
     for line in raw.lines() {
-        let Ok(event) = serde_json::from_str::<ArchivedEvent>(line) else {
+        let Ok(mut event) = serde_json::from_str::<ArchivedEvent>(line) else {
             continue;
         };
-        map.insert((event.session_id.clone(), event.sequence), event);
+        let key = (event.session_id.clone(), event.sequence);
+        if event.model.is_none() {
+            event.model = map.get(&key).and_then(|previous| previous.model.clone());
+        }
+        map.insert(key, event);
     }
     let mut events: Vec<ArchivedEvent> = map.into_values().collect();
     events.sort_by_key(|e| (e.session_id.clone(), e.sequence));
@@ -99,22 +107,29 @@ pub fn append_new(path: &std::path::Path, sessions: &[SessionUsage]) -> usize {
             *entry = e.sequence;
         }
     }
-    let mut appended = 0;
-    let mut out = String::new();
+    let mut new = Vec::new();
     for s in sessions {
         let project = project_of(&s.meta);
         for e in &s.events {
             if e.sequence > *watermark.get(s.meta.session_id.as_str()).unwrap_or(&0) {
                 let mut record = ArchivedEvent::from(e);
                 record.project.clone_from(&project);
-                out.push_str(&serde_json::to_string(&record).unwrap_or_default());
-                out.push('\n');
-                appended += 1;
+                new.push(record);
             }
         }
     }
-    if appended > 0 {
+    append_records(path, &new);
+    new.len()
+}
+
+fn append_records(path: &std::path::Path, records: &[ArchivedEvent]) {
+    if !records.is_empty() {
         use std::io::Write;
+        let mut out = String::new();
+        for record in records {
+            out.push_str(&serde_json::to_string(record).expect("archive records serialize"));
+            out.push('\n');
+        }
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
@@ -122,7 +137,6 @@ pub fn append_new(path: &std::path::Path, sessions: &[SessionUsage]) -> usize {
             let _ = file.write_all(out.as_bytes());
         }
     }
-    appended
 }
 
 fn project_of(meta: &SessionMeta) -> Option<String> {
@@ -144,55 +158,72 @@ pub fn merged_sessions_with(
     vibe_home: &std::path::Path,
     archive: &std::path::Path,
 ) -> Vec<SessionUsage> {
-    let live = crate::scan::discover_sessions(vibe_home)
-        .into_iter()
-        .map(|(meta, dir)| {
-            let events = crate::journal::parse_session(&dir, &meta);
-            SessionUsage { meta, events }
-        })
-        .collect::<Vec<_>>();
-
-    append_new(archive, &live);
-    let archived = load(archive);
-
-    let mut live_meta: HashMap<String, SessionMeta> =
-        live.iter().map(|s| (s.meta.session_id.clone(), s.meta.clone())).collect();
-
-    let mut by_session: HashMap<String, Vec<UsageEvent>> = HashMap::new();
-    for e in archived {
+    let mut by_session: HashMap<String, Vec<ArchivedEvent>> = HashMap::new();
+    for event in load(archive) {
         by_session
-            .entry(e.session_id.clone())
+            .entry(event.session_id.clone())
             .or_default()
-            .push(e.clone().into_usage_event());
-        // Remember project attribution for sessions that may disappear.
-        if !live_meta.contains_key(&e.session_id) {
-            live_meta
-                .entry(e.session_id.clone())
-                .or_insert_with(|| SessionMeta {
-                    session_id: e.session_id.clone(),
-                    cwd: e.project.clone().map(|p| format!("/{p}")),
-                    title: None,
-                    title_source: None,
-                    bumped_at_ms: None,
-                    start_time_ms: None,
-                    end_time_ms: None,
-                    parent_session_id: e.parent_session_id.clone(),
-                    child_sessions: Vec::new(),
-                    model: None,
-                });
-        }
+            .push(event);
     }
+    let mut live_meta = HashMap::new();
+    let mut updates = Vec::new();
+    for (meta, dir) in crate::scan::discover_sessions(vibe_home) {
+        let (live, mut history) = crate::journal::parse_session_with_model_history(&dir, &meta);
+        let records = by_session.entry(meta.session_id.clone()).or_default();
+        let watermark = records.last().map_or(0, |event| event.sequence);
+        let first_new = records.len();
+        let project = project_of(&meta);
+        records.extend(
+            live.iter()
+                .filter(|event| event.sequence > watermark)
+                .map(|event| {
+                    let mut record = ArchivedEvent::from(event);
+                    record.project.clone_from(&project);
+                    record
+                }),
+        );
+        if records.iter().any(|event| event.model.is_none()) {
+            let complete = history.read_published(&dir).is_some() || !dir.join("CURRENT").exists();
+            for (index, event) in records.iter_mut().enumerate() {
+                if event.model.is_some() {
+                    continue;
+                }
+                // A projection can disappear during compaction. Retry on the next
+                // scan rather than freezing a guess from a partial history.
+                if complete {
+                    event.model = history
+                        .model_at(event.timestamp_ms, meta.model.as_deref())
+                        .map(str::to_owned);
+                }
+                if index >= first_new || event.model.is_some() {
+                    updates.push(event.clone());
+                }
+            }
+        }
+        live_meta.insert(meta.session_id.clone(), meta);
+    }
+    append_records(archive, &updates);
 
     let mut sessions: Vec<SessionUsage> = Vec::new();
-    for (id, mut events) in by_session {
-        events.sort_by_key(|e| e.sequence);
+    for (id, mut records) in by_session {
+        // Old and new journal segments can overlap during a rotation.
+        records.reverse();
+        records.sort_by_key(|event| event.sequence);
+        records.dedup_by_key(|event| event.sequence);
+        let Some(first) = records.first() else {
+            continue;
+        };
         let mut meta = live_meta.remove(&id).unwrap_or_else(|| SessionMeta {
-            session_id: id.clone(),
+            session_id: id,
+            cwd: first.project.as_ref().map(|project| format!("/{project}")),
+            parent_session_id: first.parent_session_id.clone(),
             ..Default::default()
         });
-        if meta.start_time_ms.is_none() {
-            meta.start_time_ms = events.first().map(|e| e.timestamp_ms);
-        }
+        meta.start_time_ms.get_or_insert(first.timestamp_ms);
+        let events = records
+            .into_iter()
+            .map(ArchivedEvent::into_usage_event)
+            .collect();
         sessions.push(SessionUsage { meta, events });
     }
     sessions.sort_by_key(|s| s.meta.start_time_ms.unwrap_or(0));
@@ -222,6 +253,8 @@ mod tests {
                 cached_input_tokens: 0,
                 total_tokens: tokens + 1,
                 finish_reason: "stop".into(),
+                model: None,
+                estimated_cost: None,
             }],
         }
     }

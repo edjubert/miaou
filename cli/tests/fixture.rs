@@ -188,3 +188,142 @@ fn empty_home_yields_nothing() {
     let tmp = tempfile::tempdir().unwrap();
     assert!(collect(tmp.path()).is_empty());
 }
+
+#[test]
+fn prices_each_completion_across_model_switches_and_compaction() {
+    use serde_json::{json, Value};
+    use std::process::Command;
+
+    let home = tempfile::tempdir().unwrap();
+    let unified = home.path().join("logs/session/unified");
+    let dir = unified.join("mixed-models");
+    let archive = home.path().join("archive.jsonl");
+    let config = home.path().join("config.toml");
+    let flash_config = r#"
+active_model = "flash"
+[[models]]
+name = "flash"
+input_price = 1.0
+output_price = 1.0
+[[models]]
+name = "standard"
+input_price = 4.0
+output_price = 4.0
+"#;
+    std::fs::write(&config, flash_config).unwrap();
+    let write_json = |path: &Path, value: Value| {
+        std::fs::write(path, value.to_string()).unwrap();
+    };
+    let change = |at_ms, model| {
+        json!({
+            "type": "checkpoint", "kind": "model_change",
+            "createdAt": at_ms, "details": {"model": model}
+        })
+    };
+    write_session(
+        &unified,
+        "mixed-models",
+        "/work/mixed",
+        "2026-09-28T10:00:00Z",
+        None,
+        &[
+            anchor(6, 4700),
+            completion(7, 1000, 0, 0),
+            record(
+                8,
+                "projection_delta",
+                json!({
+                    "delta": [{"op": "append_entry", "entry": change(5000, "flash")}]
+                }),
+            ),
+            anchor(9, 5100),
+            completion(10, 1000, 0, 0),
+        ]
+        .join("\n"),
+    );
+    let digest = "a".repeat(64);
+    std::fs::create_dir(dir.join("chunks")).unwrap();
+    write_json(
+        &dir.join("chunks").join(format!("{digest}.json")),
+        json!([change(3000, "standard")]),
+    );
+    for (sequence, time, model) in [(1, 1000, "flash"), (5, 4000, "standard")] {
+        let generation = dir.join(format!("generations/{sequence:016}"));
+        std::fs::create_dir_all(&generation).unwrap();
+        write_json(
+            &generation.join("projection-state.json"),
+            json!({
+                "snapshot": {"session": {"updatedAt": time}, "history": {"entries": []}},
+                "session_api": {"agent_config": {"completion": {"model": model}}}
+            }),
+        );
+        write_json(
+            &generation.join("runtime-state.json"),
+            json!({
+                "session_metadata": {"active_model": model}
+            }),
+        );
+    }
+    write_json(
+        &dir.join("CURRENT"),
+        json!({"generation": "0000000000000005", "snapshot_sequence": 5}),
+    );
+    write_json(
+        &dir.join("generations/0000000000000005/manifest.json"),
+        json!({
+            "projection_state": {"chunks": [digest]}
+        }),
+    );
+    let legacy_event = |sequence, time| {
+        json!({
+            "session_id": "mixed-models", "sequence": sequence, "timestamp_ms": time,
+            "input_tokens": 1000, "output_tokens": 0, "cached_input_tokens": 0, "total_tokens": 1000,
+        })
+    };
+    std::fs::write(
+        &archive,
+        format!("{}\n{}\n", legacy_event(2, 2000), legacy_event(4, 4000)),
+    )
+    .unwrap();
+
+    let run = |args: &[&str]| -> Value {
+        let output = Command::new(env!("CARGO_BIN_EXE_miaou"))
+            .args(["--vibe-home", home.path().to_str().unwrap(), "--json"])
+            .args(args)
+            .env("XDG_CONFIG_HOME", home.path())
+            .env("MIAOU_ARCHIVE_PATH", &archive)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice(&output.stdout).unwrap()
+    };
+    let summary = run(&["summary"]);
+    assert_eq!(summary["totals"]["requests"], 4);
+    assert!((summary["totals"]["cost_usd"].as_f64().unwrap() - 0.010).abs() < 1e-10);
+    assert_eq!(
+        summary["daily"][0]["cost_usd"],
+        summary["totals"]["cost_usd"]
+    );
+    let events = run(&["events"]);
+    let models: Vec<_> = events
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|event| event["model"].as_str().unwrap())
+        .collect();
+    assert_eq!(models, ["flash", "standard", "standard", "flash"]);
+
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::write(
+        &config,
+        flash_config.replace("active_model = \"flash\"", "active_model = \"standard\""),
+    )
+    .unwrap();
+    assert_eq!(run(&["summary"])["totals"], summary["totals"]);
+    let override_summary = run(&["summary", "--model", "standard"]);
+    assert!((override_summary["totals"]["cost_usd"].as_f64().unwrap() - 0.016).abs() < 1e-10);
+}

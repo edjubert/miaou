@@ -87,11 +87,15 @@ fn iso_to_ms(s: Option<&str>) -> Option<u64> {
         .map(|dt| dt.timestamp_millis().max(0) as u64)
 }
 
-/// Read the session's active model alias from the latest
-/// `generations/*/runtime-state.json` (`session_metadata.active_model`).
+/// Read the active model alias from the published runtime state, or the
+/// newest retained state for legacy stores without a CURRENT pointer.
 /// Returns `None` when no runtime state carries the field (compacted or
 /// pruned sessions).
 fn read_session_model(session_dir: &Path) -> Option<String> {
+    if session_dir.join("CURRENT").exists() {
+        let (_, generation) = crate::model_history::published_generation(session_dir)?;
+        return read_runtime_model(&generation.join("runtime-state.json"));
+    }
     let gens = session_dir.join("generations");
     let Ok(entries) = std::fs::read_dir(&gens) else {
         return None;
@@ -102,23 +106,16 @@ fn read_session_model(session_dir: &Path) -> Option<String> {
         .filter(|p| p.is_file())
         .collect();
     states.sort();
-    for state in states.iter().rev() {
-        let Ok(raw) = std::fs::read_to_string(state) else {
-            continue;
-        };
-        let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) else {
-            continue;
-        };
-        if let Some(model) = v
-            .get("session_metadata")
-            .and_then(|m| m.get("active_model"))
-            .and_then(|x| x.as_str())
-            .filter(|s| !s.is_empty())
-        {
-            return Some(model.to_string());
-        }
-    }
-    None
+    states.iter().rev().find_map(|state| read_runtime_model(state))
+}
+
+fn read_runtime_model(state: &Path) -> Option<String> {
+    let value = crate::model_history::read_json(state)?;
+    value
+        .pointer("/session_metadata/active_model")?
+        .as_str()
+        .filter(|model| !model.is_empty())
+        .map(str::to_owned)
 }
 
 #[cfg(test)]

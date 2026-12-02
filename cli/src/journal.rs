@@ -23,7 +23,9 @@
 //! Time anchors come from `core_input` records:
 //! `payload.input.determinism.time_unix_ms`.
 
+use crate::model_history::ModelHistory;
 use crate::scan::SessionMeta;
+use serde_json::Value;
 use std::path::Path;
 
 /// One model completion with its usage, attributed to a session.
@@ -40,6 +42,11 @@ pub struct UsageEvent {
     pub cached_input_tokens: u64,
     pub total_tokens: u64,
     pub finish_reason: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// Estimated cost in the display currency, set by the CLI before aggregation.
+    #[serde(skip)]
+    pub estimated_cost: Option<f64>,
 }
 
 impl UsageEvent {
@@ -62,9 +69,24 @@ struct RawUsage {
 
 /// Parse all journal files of one session directory into usage events.
 pub fn parse_session(session_dir: &Path, meta: &SessionMeta) -> Vec<UsageEvent> {
+    let (mut events, mut history) = parse_session_with_model_history(session_dir, meta);
+    history.read_published(session_dir);
+    for event in &mut events {
+        event.model = history
+            .model_at(event.timestamp_ms, meta.model.as_deref())
+            .map(str::to_owned);
+    }
+    events
+}
+
+pub(crate) fn parse_session_with_model_history(
+    session_dir: &Path,
+    meta: &SessionMeta,
+) -> (Vec<UsageEvent>, ModelHistory) {
+    let mut history = ModelHistory::default();
     let journal_dir = session_dir.join("journal");
     let Ok(entries) = std::fs::read_dir(&journal_dir) else {
-        return Vec::new();
+        return (Vec::new(), history);
     };
     let mut files: Vec<_> = entries
         .flatten()
@@ -84,7 +106,7 @@ pub fn parse_session(session_dir: &Path, meta: &SessionMeta) -> Vec<UsageEvent> 
             if line.trim().is_empty() {
                 continue;
             }
-            let Ok(rec) = serde_json::from_str::<serde_json::Value>(line) else {
+            let Ok(rec) = serde_json::from_str::<Value>(line) else {
                 continue;
             };
             let sequence = rec.get("sequence").and_then(|v| v.as_u64()).unwrap_or(0);
@@ -130,14 +152,18 @@ pub fn parse_session(session_dir: &Path, meta: &SessionMeta) -> Vec<UsageEvent> 
                     };
                     raw_usages.push(raw);
                 }
-                _ => {}
+                _ => {
+                    if let Some(payload) = payload {
+                        history.observe_record(rec_type, payload);
+                    }
+                }
             }
         }
     }
 
     anchors.sort_by_key(|(seq, _)| *seq);
 
-    raw_usages
+    let events = raw_usages
         .into_iter()
         .map(|raw| UsageEvent {
             session_id: meta.session_id.clone(),
@@ -151,8 +177,11 @@ pub fn parse_session(session_dir: &Path, meta: &SessionMeta) -> Vec<UsageEvent> 
             cached_input_tokens: raw.cached_input_tokens,
             total_tokens: raw.total_tokens,
             finish_reason: raw.finish_reason,
+            model: None,
+            estimated_cost: None,
         })
-        .collect()
+        .collect();
+    (events, history)
 }
 
 /// Nearest time anchor for a record, preferring the latest anchor at or below

@@ -246,7 +246,7 @@ When the CLI's calibration ledger holds a Console observation for the
 current month, the month cost anchors on it (see the CLI README) and the
 budget section shows the applied anchor: its cost and the time it was
 recorded (`Ancre console : 190.05 € à 12 oct. 14:31`). The displayed
-used amount is then anchor cost + local usage since, valued per session.
+used amount is then anchor cost + local usage since, valued per completion.
 
 The "Console month cost" field and "Anchor" button above that line record
 the Console's current month total in the displayed currency at the current

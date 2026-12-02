@@ -1,9 +1,8 @@
 //! Price resolution from the Vibe `config.toml` model declarations.
 //!
 //! Vibe declares models with `input_price` / `output_price` / `cached_input_price`
-//! (USD per million tokens). Journals do not record which model produced a
-//! completion, so cost is an estimate attributed to a configured model
-//! (`--model` alias/name, else `active_model`, else the first priced model).
+//! (USD per million tokens). Estimates use the model attributed to each
+//! completion, with the configured active model available as a fallback.
 
 use std::path::Path;
 
@@ -116,8 +115,7 @@ impl VibeConfig {
     }
 
     /// Resolve a model by alias or canonical name only (no active_model
-    /// fallback). Used for per-session pricing where the session's own
-    /// model is known.
+    /// fallback). Used when the model attributed to a completion is known.
     pub fn resolve_name(&self, name: &str) -> Option<&ModelPrice> {
         self.models
             .iter()
@@ -126,10 +124,8 @@ impl VibeConfig {
             .or_else(|| find_by_base_name(&self.models, name))
     }
 
-    /// Cost of one session's tokens, priced at the session's own model.
-    /// Falls back to `fallback` (the active/requested model) when the
-    /// session's model is unknown or unpriced. Prices are in USD (the
-    /// config's currency); multiply by `USD_TO_EUR` for EUR display.
+    /// Cost of tokens attributed to a model, with a fallback for unknown
+    /// model names. Prices are in USD. Multiply by `USD_TO_EUR` for EUR display.
     pub fn cost_for_session(
         &self,
         session_model: Option<&str>,
