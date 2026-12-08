@@ -12,7 +12,7 @@ pub struct Totals {
     pub output_tokens: u64,
     pub cached_input_tokens: u64,
     pub total_tokens: u64,
-    /// Estimated cost in USD, when a price table is available.
+    /// Estimated cost in the display currency (the field name is historical).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cost_usd: Option<f64>,
 }
@@ -21,13 +21,20 @@ impl Totals {
     pub fn from_events<'a>(events: impl Iterator<Item = &'a UsageEvent>) -> Self {
         let mut t = Totals::default();
         for e in events {
-            t.requests += 1;
-            t.input_tokens += e.input_tokens;
-            t.output_tokens += e.output_tokens;
-            t.cached_input_tokens += e.cached_input_tokens;
-            t.total_tokens += e.total_tokens;
+            t.add_event(e);
         }
         t
+    }
+
+    fn add_event(&mut self, event: &UsageEvent) {
+        self.requests += 1;
+        self.input_tokens += event.input_tokens;
+        self.output_tokens += event.output_tokens;
+        self.cached_input_tokens += event.cached_input_tokens;
+        self.total_tokens += event.total_tokens;
+        if let Some(cost) = event.estimated_cost {
+            *self.cost_usd.get_or_insert(0.0) += cost;
+        }
     }
 
     pub fn add(&mut self, other: &Totals) {
@@ -79,11 +86,7 @@ pub fn aggregate_by_period(
             if seen.insert(key) {
                 row.sessions += 1;
             }
-            row.totals.requests += 1;
-            row.totals.input_tokens += e.input_tokens;
-            row.totals.output_tokens += e.output_tokens;
-            row.totals.cached_input_tokens += e.cached_input_tokens;
-            row.totals.total_tokens += e.total_tokens;
+            row.totals.add_event(e);
         }
     }
     rows.into_values().collect()
@@ -207,6 +210,8 @@ mod tests {
             cached_input_tokens: 0,
             total_tokens: input + output,
             finish_reason: "stop".into(),
+            model: None,
+            estimated_cost: None,
         }
     }
 

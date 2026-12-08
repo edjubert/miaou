@@ -199,6 +199,8 @@ pub fn floored_month_totals(
             best = floored;
         }
     }
+    // Floor observations contain tokens from the Console without model attribution.
+    best.cost_usd = None;
     best
 }
 
@@ -410,7 +412,8 @@ mod tests {
         fn ev(ts: u64, input: u64) -> UsageEvent {
             UsageEvent { session_id: "s".into(), parent_session_id: None, sequence: ts,
                 timestamp_ms: ts, input_tokens: input, output_tokens: 1,
-                cached_input_tokens: 0, total_tokens: input + 1, finish_reason: "stop".into() }
+                cached_input_tokens: 0, total_tokens: input + 1, finish_reason: "stop".into(),
+                model: None, estimated_cost: None }
         }
         // Archive view: only 30 tokens survived compaction.
         let sessions = vec![SessionUsage {
@@ -431,7 +434,8 @@ mod tests {
         fn ev(seq: u64, ts: u64, input: u64, output: u64) -> UsageEvent {
             UsageEvent { session_id: "s".into(), parent_session_id: None, sequence: seq,
                 timestamp_ms: ts, input_tokens: input, output_tokens: output,
-                cached_input_tokens: 0, total_tokens: input + output, finish_reason: "stop".into() }
+                cached_input_tokens: 0, total_tokens: input + output, finish_reason: "stop".into(),
+                model: None, estimated_cost: None }
         }
         // January pair: 50 at 11M total tokens, then 55 at 11.5M:
         // incremental rate = 5 / 0.5M = 10 EUR/M (not the blended rate).
@@ -491,11 +495,13 @@ mod tests {
         let events = vec![
             UsageEvent { session_id: "s".into(), parent_session_id: None, sequence: 1,
                 timestamp_ms: 1_700_000_000_000, input_tokens: 10, output_tokens: 1,
-                cached_input_tokens: 5, total_tokens: 11, finish_reason: "stop".into() },
+                cached_input_tokens: 5, total_tokens: 11, finish_reason: "stop".into(),
+                model: None, estimated_cost: None },
             // After the cutoff: excluded.
             UsageEvent { session_id: "s".into(), parent_session_id: None, sequence: 2,
                 timestamp_ms: 1_700_000_060_000, input_tokens: 100, output_tokens: 10,
-                cached_input_tokens: 50, total_tokens: 110, finish_reason: "stop".into() },
+                cached_input_tokens: 50, total_tokens: 110, finish_reason: "stop".into(),
+                model: None, estimated_cost: None },
         ];
         let sessions = vec![SessionUsage {
             meta: crate::scan::SessionMeta { session_id: "s".into(), ..Default::default() },

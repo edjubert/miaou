@@ -15,6 +15,7 @@ pub mod calibrate;
 pub mod dates;
 pub mod git;
 pub mod journal;
+mod model_history;
 pub mod plan;
 pub mod prices;
 pub mod scan;

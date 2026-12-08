@@ -80,10 +80,13 @@ Global flags: `--json`, `--since 2026-09-01`, `--until 2026-09-30`,
 
 ## Cost estimation
 
-Journals do not record which model served a completion, so cost is an estimate
-attributed to one model:
+Miaou prices each completion using the model active at the time. Vibe's
+stored model-change checkpoints identify switches within a session. Miaou
+saves the attributed model in its usage archive so the estimate survives
+journal compaction and session pruning.
 
-- `--model`, else the `active_model` from `~/.vibe/config.toml`;
+- `--model` overrides the model for cost estimation. Older usage without
+  recoverable model information uses the configured `active_model`;
 - prices come from the matching `[[models]]` entry
   (`input_price`, `output_price`, `cached_input_price`, USD per million tokens);
 - missing `cached_input_price` bills cached tokens at `input_price`;
@@ -178,13 +181,13 @@ The authoritative month cost resolves in this order:
    current month): the Console total is the truth up to the observation
    time, because it includes usage the local journals never see. Only
    the local tokens consumed **since** the observation are added, valued
-   per session at each session model's rates. Each `calibrate add`
+   at each completion's model rates. Each `calibrate add`
    re-anchors; the dashboard's `anchor` field shows which observation is
    applied (`at_ms`, `cost`, `delta_usd`).
-2. **Per-session estimate** (no observation this month): every session's
-   tokens priced at its own model's rates, summed over the month.
+2. **Local estimate** (no observation this month): each completion's
+   tokens priced at its attributed model's rates, summed over the month.
 3. Incremental rate from the most recent ledger pair, then the
-   single-model estimate, when per-session pricing is unavailable.
+   single-model estimate, when per-completion pricing is unavailable.
 
 Use case: reading Vibe on the phone (or any other surface) inflates the
 Console total with tokens the local journals never record, so the local
@@ -196,7 +199,7 @@ miaou calibrate add --cost 190.05      # --at defaults to now
 
 The month re-anchors on the real total, the display catches up
 immediately, and it stays truthful as local usage resumes (the delta
-since the anchor is priced per session).
+since the anchor is priced per completion).
 
 The tracker bills with the convention "cached tokens are a discounted part
 of input": `cost = (in - cached) * input_price + cached * cached_input_price
@@ -211,8 +214,8 @@ If a plan resets on a different day, filter with `--since 2026-09-28`.
 
 ## Known limits
 
-- Model name per completion is not in the journals, so cost is an estimate
-  attributed to the configured model.
+- Vibe can prune the initial model of older sessions. Completions before
+  the first retained model change may use the configured fallback.
 - Only what ran on this machine: sessions on other machines, Vibe on web or
   the mobile app are invisible (see the disclaimer above and the Mistral
   Console for account-wide usage).

@@ -37,7 +37,7 @@ struct Cli {
     #[arg(long, global = true)]
     vibe_home: Option<PathBuf>,
 
-    /// Model alias or canonical name used for cost estimation (default: config active_model).
+    /// Override the recorded model for cost estimation (alias or canonical name).
     #[arg(long, global = true)]
     model: Option<String>,
 
@@ -139,22 +139,37 @@ fn main() {
         }
     };
 
-    let render = |json: bool| {
+    let price_of = |totals: &Totals| {
+        price.as_ref()
+            .and_then(|p| p.cost_usd(totals.input_tokens, totals.output_tokens, totals.cached_input_tokens))
+            .map(to_display)
+    };
+    let collect_priced = || {
         let mut sessions = collect_all(&vibe_home);
-        for s in &mut sessions {
-            s.events.retain(|e| {
+        for event in sessions.iter_mut().flat_map(|session| &mut session.events) {
+            let model = event.model.as_deref().filter(|_| cli.model.is_none());
+            event.estimated_cost = vibe_config
+                .cost_for_session(
+                    model,
+                    event.input_tokens,
+                    event.output_tokens,
+                    event.cached_input_tokens,
+                    price.as_ref(),
+                )
+                .map(to_display);
+        }
+        sessions
+    };
+    let render = || {
+        let mut sessions = collect_priced();
+        for session in &mut sessions {
+            session.events.retain(|e| {
                 since_ms.is_none_or(|t| e.timestamp_ms >= t)
                     && until_ms.is_none_or(|t| e.timestamp_ms < t)
             });
         }
         sessions.retain(|s| !s.events.is_empty());
-
-        let price_of = |t: &Totals| -> Option<f64> {
-            price.as_ref()
-                .and_then(|p| p.cost_usd(t.input_tokens, t.output_tokens, t.cached_input_tokens))
-                .map(to_display)
-        };
-        (sessions, price_of, json)
+        sessions
     };
 
     match cli.command {
@@ -185,16 +200,15 @@ fn main() {
             }
         }
         Command::Summary => {
-            let (sessions, price_of, json) = render(cli.json);
+            let sessions = render();
             let mut grand = Totals::default();
             let mut sessions_count = 0u64;
             for s in &sessions {
                 sessions_count += 1;
                 grand.add(&s.totals());
             }
-            grand.cost_usd = price_of(&grand);
-            if json {
-                let daily = priced(miaou::aggregate_daily(&sessions), &price_of);
+            if cli.json {
+                let daily = miaou::aggregate_daily(&sessions);
                 println!(
                     "{}",
                     serde_json::json!({
@@ -219,13 +233,13 @@ fn main() {
                 let daily = miaou::aggregate_daily(&sessions);
                 let w = key_width(3, &daily);
                 for row in &daily {
-                    print_row(row, w, &price_of, &currency);
+                    print_row(row, w, &currency);
                 }
             }
         }
         Command::Today => {
             let today = chrono::Local::now().format("%Y-%m-%d").to_string();
-            let mut sessions = collect_all(&vibe_home);
+            let mut sessions = collect_priced();
             for s in &mut sessions {
                 s.events.retain(|e| local_ymd(e.timestamp_ms) == today);
             }
@@ -234,9 +248,6 @@ fn main() {
             for s in &sessions {
                 grand.add(&s.totals());
             }
-            grand.cost_usd = price
-                .as_ref()
-                .and_then(|p| p.cost_usd(grand.input_tokens, grand.output_tokens, grand.cached_input_tokens));
             if cli.json {
                 println!("{}", serde_json::json!({"date": today, "totals": grand}));
             } else {
@@ -245,7 +256,7 @@ fn main() {
             }
         }
         Command::Dashboard => {
-            let (all_sessions, price_of, _) = render(false);
+            let all_sessions = render();
             let now_ms = now_ms();
             let today = local_ymd(now_ms);
             let current_month = miaou::dates::local_ym(now_ms);
@@ -260,21 +271,18 @@ fn main() {
             }
             // Month cost on the same basis as the budget figure below:
             // anchored on the ledger when it has an observation, valued
-            // per session otherwise.
-            let month_cost = anchored_month_cost(
-                &sessions, &current_month, &price_of, &vibe_config, &currency,
-            );
+            // per completion otherwise.
+            let month_cost = anchored_month_cost(&sessions, &current_month, &price_of);
             grand.cost_usd = month_cost.as_ref().map(|c| c.cost);
 
             let mut today_totals = day_totals(&sessions, &today);
-            // Same cost basis as the month: the console-anchored incremental
-            // rate, not the raw per-token model prices.
-            let ledger = miaou::calibrate::load_ledger(&miaou::calibrate::ledger_path());
-            today_totals.cost_usd = miaou::calibrate::anchored_day_cost(
-                &ledger,
-                today_totals.input_tokens + today_totals.output_tokens,
-            )
-            .or_else(|| price_of(&today_totals));
+            if today_totals.cost_usd.is_none() {
+                let ledger = miaou::calibrate::load_ledger(&miaou::calibrate::ledger_path());
+                today_totals.cost_usd = miaou::calibrate::anchored_day_cost(
+                    &ledger,
+                    today_totals.input_tokens + today_totals.output_tokens,
+                ).or_else(|| price_of(&today_totals));
+            }
             let mtd = month_to_date(&sessions, &current_month);
             let used_usd = month_cost.as_ref().map(|c| c.cost);
 
@@ -300,12 +308,12 @@ fn main() {
                 budget.clone(),
             );
 
-            let daily = priced(miaou::aggregate_daily(&sessions), &price_of);
+            let daily = miaou::aggregate_daily(&sessions);
             // Full monthly history in the dashboard; only the current month
             // row is floored to the anchored month-to-date figure.
-            let mut monthly = priced(miaou::aggregate_monthly(&all_sessions), &price_of);
-            apply_current_month_floor(&mut monthly, &sessions, &current_month, &price_of, &vibe_config, &currency);
-            let projects = priced_projects(miaou::aggregate_by_project(&sessions), &price_of);
+            let mut monthly = miaou::aggregate_monthly(&all_sessions);
+            apply_current_month_floor(&mut monthly, &sessions, &current_month, &price_of);
+            let projects = miaou::aggregate_by_project(&sessions);
             // Live metadata for every session dir, including event-less ones
             // (merged_sessions only returns sessions with archived events).
             let live_metas: std::collections::HashMap<String, _> = miaou::discover_sessions(&vibe_home)
@@ -316,30 +324,8 @@ fn main() {
             let active_ids: std::collections::HashSet<&str> =
                 active.iter().map(|a| a.id.as_str()).collect();
             let mut session_rows = miaou::aggregate_by_session(&sessions);
-            let fallback_price = vibe_config.resolve(None).cloned();
             for r in &mut session_rows {
                 r.active = active_ids.contains(r.session_id.as_str());
-                // Price each session at its own model's rates.
-                let s = sessions.iter().find(|s| s.meta.session_id == r.session_id);
-                r.totals.cost_usd = s
-                    .and_then(|s| {
-                        vibe_config
-                            .cost_for_session(
-                                s.meta.model.as_deref(),
-                                r.totals.input_tokens,
-                                r.totals.output_tokens,
-                                r.totals.cached_input_tokens,
-                                fallback_price.as_ref(),
-                            )
-                            .map(|usd| {
-                                if currency == "€" {
-                                    usd * miaou::prices::USD_TO_EUR
-                                } else {
-                                    usd
-                                }
-                            })
-                    })
-                    .or_else(|| price_of(&r.totals));
             }
 
             println!(
@@ -382,44 +368,42 @@ fn main() {
             );
         }
         Command::Daily { days } => {
-            let (sessions, price_of, json) = render(cli.json);
-            let mut daily = priced(miaou::aggregate_daily(&sessions), &price_of);
+            let sessions = render();
+            let mut daily = miaou::aggregate_daily(&sessions);
             if let Some(n) = days {
                 let len = daily.len();
                 daily = daily.into_iter().skip(len.saturating_sub(n)).collect();
             }
-            if json {
+            if cli.json {
                 println!("{}", serde_json::to_string_pretty(&daily).unwrap());
             } else {
                 let w = key_width(3, &daily);
                 println!("{:<w$} sessions  requests     input   cached    output     total      cost", "day");
                 for row in &daily {
-                    print_row(row, w, &price_of, &currency);
+                    print_row(row, w, &currency);
                 }
             }
         }
         Command::Monthly { months } => {
-            let (sessions, price_of, json) = render(cli.json);
-            let mut monthly = priced(miaou::aggregate_monthly(&sessions), &price_of);
+            let sessions = render();
+            let mut monthly = miaou::aggregate_monthly(&sessions);
             apply_current_month_floor(
                 &mut monthly,
                 &sessions,
                 &miaou::dates::local_ym(now_ms()),
                 &price_of,
-                &vibe_config,
-                &currency,
             );
             if let Some(n) = months {
                 let len = monthly.len();
                 monthly = monthly.into_iter().skip(len.saturating_sub(n)).collect();
             }
-            if json {
+            if cli.json {
                 println!("{}", serde_json::to_string_pretty(&monthly).unwrap());
             } else {
                 let w = key_width(5, &monthly);
                 println!("{:<w$} sessions  requests     input   cached    output     total      cost", "month");
                 for row in &monthly {
-                    print_row(row, w, &price_of, &currency);
+                    print_row(row, w, &currency);
                 }
             }
         }
@@ -446,9 +430,9 @@ fn main() {
 
             // Budget source: config file wins, then plan defaults.
             let current_month = miaou::dates::local_ym(now_ms());
-            let (sessions, price_of, _) = render(false);
+            let sessions = render();
             let mtd = month_to_date(&sessions, &current_month);
-            let used_usd = anchored_used_usd(&sessions, &current_month, &price_of, &vibe_config, &currency);
+            let used_usd = anchored_used_usd(&sessions, &current_month, &price_of);
 
             let (budget, plan) = resolve_budget(
                 &vibe_home,
@@ -636,30 +620,29 @@ fn main() {
             }
         }
         Command::Projects => {
-            let (sessions, price_of, json) = render(cli.json);
-            let rows = priced_projects(miaou::aggregate_by_project(&sessions), &price_of);
-            if json {
+            let sessions = render();
+            let rows = miaou::aggregate_by_project(&sessions);
+            if cli.json {
                 println!("{}", serde_json::to_string_pretty(&rows).unwrap());
             } else {
                 let w = project_key_width(7, &rows);
                 println!("{:<w$} sessions  requests     input   cached    output     total      cost  remote  worktree", "project");
                 for row in &rows {
-                    print_project_row(row, w, &price_of, &currency);
+                    print_project_row(row, w, &currency);
                 }
             }
         }
         Command::Sessions => {
-            let (sessions, price_of, json) = render(cli.json);
+            let sessions = render();
             let active_ids: std::collections::HashSet<String> = miaou::status::live_sessions(&vibe_home, now_ms())
                 .into_iter()
                 .map(|a| a.id)
                 .collect();
             let mut rows: Vec<SessionRow> = miaou::aggregate_by_session(&sessions);
             for r in &mut rows {
-                r.totals.cost_usd = price_of(&r.totals);
                 r.active = active_ids.contains(&r.session_id);
             }
-            if json {
+            if cli.json {
                 println!("{}", serde_json::to_string_pretty(&rows).unwrap());
             } else {
                 let pw = rows
@@ -689,22 +672,23 @@ fn main() {
             }
         }
         Command::Events => {
-            let (sessions, _, json) = render(cli.json);
+            let sessions = render();
             let mut events: Vec<&miaou::UsageEvent> = sessions.iter().flat_map(|s| s.events.iter()).collect();
             events.sort_by_key(|e| e.timestamp_ms);
-            if json {
+            if cli.json {
                 let owned: Vec<miaou::UsageEvent> = events.into_iter().cloned().collect();
                 println!("{}", serde_json::to_string_pretty(&owned).unwrap());
             } else {
                 for e in events {
                     println!(
-                        "{} {} req={:>9} in={:>7} out={:>6} {}",
+                        "{} {} req={:>9} in={:>7} out={:>6} {} {}",
                         local_time(e.timestamp_ms),
                         &e.session_id[..8],
                         e.total_tokens,
                         e.input_tokens,
                         e.output_tokens,
                         e.finish_reason,
+                        e.model.as_deref().unwrap_or("-"),
                     );
                 }
             }
@@ -712,12 +696,11 @@ fn main() {
         Command::Watch { interval } => {
             let mut last = None;
             loop {
-                let (sessions, price_of, _) = render(false);
+                let sessions = render();
                 let mut grand = Totals::default();
                 for s in &sessions {
                     grand.add(&s.totals());
                 }
-                grand.cost_usd = price_of(&grand);
                 if last.as_ref() != Some(&grand) {
                     println!(
                         "{} requests={:<5} in={:<9} cached={:<9} out={:<8} total={:<9} cost={}",
@@ -777,13 +760,9 @@ fn now_ms() -> u64 {
 
 /// Totals of the events in `sessions` that fall on local day `ymd`.
 fn day_totals(sessions: &[miaou::SessionUsage], ymd: &str) -> Totals {
-    let mut totals = Totals::default();
-    for s in sessions {
-        let events: Vec<&miaou::UsageEvent> =
-            s.events.iter().filter(|e| local_ymd(e.timestamp_ms) == ymd).collect();
-        totals.add(&Totals::from_events(events.into_iter()));
-    }
-    totals
+    Totals::from_events(
+        sessions.iter().flat_map(|s| &s.events).filter(|e| local_ymd(e.timestamp_ms) == ymd),
+    )
 }
 
 /// Totals of the events in `sessions` that fall in local month `ym`.
@@ -798,14 +777,11 @@ fn apply_current_month_floor(
     sessions: &[miaou::SessionUsage],
     ym: &str,
     price_of: &impl Fn(&Totals) -> Option<f64>,
-    config: &miaou::prices::VibeConfig,
-    currency: &str,
 ) {
     if let Some(row) = monthly.iter_mut().find(|r| r.key == ym) {
         let mtd = month_to_date_floored(sessions, ym);
         row.totals = mtd;
-        // Same cost basis as the budget and the menu bar: per-session.
-        row.totals.cost_usd = anchored_used_usd(sessions, ym, price_of, config, currency);
+        row.totals.cost_usd = anchored_used_usd(sessions, ym, price_of);
     }
 }
 
@@ -814,9 +790,8 @@ fn apply_current_month_floor(
 /// anchors on it: the Console total is the truth up to the observation
 /// time (it includes usage invisible to the local journals, like Vibe
 /// on the phone), and only the local tokens consumed since are added,
-/// valued per session at each session model's rates (read from
-/// `session_metadata.active_model`). Without an observation, the whole
-/// month is valued per session. The last resorts are the incremental
+/// valued at the model used by each completion. Without an observation,
+/// the whole month uses the same event prices. The last resorts are the incremental
 /// rate from the ledger pairs, then the single-model estimate.
 struct AnchoredMonthCost {
     cost: f64,
@@ -832,18 +807,13 @@ fn anchored_month_cost(
     sessions: &[miaou::SessionUsage],
     ym: &str,
     price_of: &impl Fn(&Totals) -> Option<f64>,
-    config: &miaou::prices::VibeConfig,
-    currency: &str,
 ) -> Option<AnchoredMonthCost> {
     let ledger = miaou::calibrate::load_ledger(&miaou::calibrate::ledger_path());
     let now = now_ms();
-    let per_session =
-        |after: Option<u64>| per_session_cost(sessions, ym, after, config, currency);
-
     match miaou::calibrate::latest_anchor_cost(&ledger, ym, now) {
         Some(anchor) => {
-            // Preferred: anchor + per-session priced delta since the anchor.
-            if let Some(delta) = per_session(Some(anchor.at_ms)) {
+            let after = month_event_totals(sessions, ym, Some(anchor.at_ms));
+            if let Some(delta) = after.cost_usd {
                 return Some(AnchoredMonthCost {
                     cost: anchor.cost + delta,
                     anchor: Some(anchor),
@@ -861,7 +831,6 @@ fn anchored_month_cost(
                 });
             }
             // Last resort delta: single-model price on the delta tokens.
-            let after = month_totals_after(sessions, ym, anchor.at_ms);
             if let Some(delta) = price_of(&after) {
                 return Some(AnchoredMonthCost {
                     cost: anchor.cost + delta,
@@ -877,7 +846,7 @@ fn anchored_month_cost(
             })
         }
         None => {
-            if let Some(cost) = per_session(None) {
+            if let Some(cost) = month_event_totals(sessions, ym, None).cost_usd {
                 return Some(AnchoredMonthCost { cost, anchor: None, delta_usd: None });
             }
             if let Some(cost) =
@@ -896,74 +865,18 @@ fn anchored_used_usd(
     sessions: &[miaou::SessionUsage],
     ym: &str,
     price_of: &impl Fn(&Totals) -> Option<f64>,
-    config: &miaou::prices::VibeConfig,
-    currency: &str,
 ) -> Option<f64> {
-    anchored_month_cost(sessions, ym, price_of, config, currency).map(|c| c.cost)
+    anchored_month_cost(sessions, ym, price_of).map(|c| c.cost)
 }
 
-/// Totals of the events in local month `ym` strictly after `after_ms`.
-fn month_totals_after(sessions: &[miaou::SessionUsage], ym: &str, after_ms: u64) -> Totals {
+fn month_event_totals(sessions: &[miaou::SessionUsage], ym: &str, after_ms: Option<u64>) -> Totals {
     Totals::from_events(
         sessions
             .iter()
-            .flat_map(|s| s.events.iter())
-            .filter(|e| miaou::dates::local_ym(e.timestamp_ms) == ym && e.timestamp_ms > after_ms),
+            .flat_map(|s| &s.events)
+            .filter(|e| miaou::dates::local_ym(e.timestamp_ms) == ym
+                && after_ms.is_none_or(|at| e.timestamp_ms > at)),
     )
-}
-
-/// Per-session cost estimate for one local month: sum over the month's
-/// sessions of (session tokens × session model's prices), converted to
-/// the display currency. `after_ms` restricts the valuation to events
-/// after that timestamp (the delta since an anchor); `None` values the
-/// whole month. Returns `None` when no session has a resolvable priced
-/// model.
-fn per_session_cost(
-    sessions: &[miaou::SessionUsage],
-    ym: &str,
-    after_ms: Option<u64>,
-    config: &miaou::prices::VibeConfig,
-    currency: &str,
-) -> Option<f64> {
-    let fallback = config.resolve(None).cloned();
-    let mut total = 0.0f64;
-    let mut any = false;
-    for s in sessions {
-        // Only the session's events within the target month (and after
-        // the anchor, when one is applied).
-        let events: Vec<&miaou::UsageEvent> = s
-            .events
-            .iter()
-            .filter(|e| {
-                miaou::dates::local_ym(e.timestamp_ms) == ym
-                    && after_ms.is_none_or(|t| e.timestamp_ms > t)
-            })
-            .collect();
-        if events.is_empty() {
-            continue;
-        }
-        let t = Totals::from_events(events.into_iter());
-        if let Some(cost_usd) = config.cost_for_session(
-            s.meta.model.as_deref(),
-            t.input_tokens,
-            t.output_tokens,
-            t.cached_input_tokens,
-            fallback.as_ref(),
-        ) {
-            total += cost_usd;
-            any = true;
-        }
-    }
-    if !any {
-        return None;
-    }
-    // Config prices are USD; the ledger and the console are in the display
-    // currency. Convert when displaying EUR.
-    if currency == "€" {
-        Some(total * miaou::prices::USD_TO_EUR)
-    } else {
-        Some(total)
-    }
 }
 
 fn month_to_date_floored(sessions: &[miaou::SessionUsage], ym: &str) -> Totals {
@@ -994,30 +907,11 @@ fn resolve_budget(
     (budget, plan)
 }
 
-fn priced(mut rows: Vec<Row>, price_of: &impl Fn(&Totals) -> Option<f64>) -> Vec<Row> {
-    for r in &mut rows {
-        r.totals.cost_usd = price_of(&r.totals);
-    }
-    rows
-}
-
-fn priced_projects(
-    mut rows: Vec<miaou::ProjectRow>,
-    price_of: &impl Fn(&Totals) -> Option<f64>,
-) -> Vec<miaou::ProjectRow> {
-    for r in &mut rows {
-        r.totals.cost_usd = price_of(&r.totals);
-    }
-    rows
-}
-
 fn print_project_row(
     row: &miaou::ProjectRow,
     key_width: usize,
-    price_of: &impl Fn(&Totals) -> Option<f64>,
     currency: &str,
 ) {
-    let cost = row.totals.cost_usd.or_else(|| price_of(&row.totals));
     let remote = row.remote.as_deref().unwrap_or("");
     let worktrees = row.worktrees.join(", ");
     println!(
@@ -1029,7 +923,7 @@ fn print_project_row(
         row.totals.cached_input_tokens,
         row.totals.output_tokens,
         row.totals.total_tokens,
-        cost_str(cost, currency),
+        cost_str(row.totals.cost_usd, currency),
     );
 }
 
@@ -1045,10 +939,7 @@ fn print_totals(t: &Totals, currency: &str) {
     );
 }
 
-fn print_row(row: &Row, key_width: usize, price_of: &impl Fn(&Totals) -> Option<f64>, currency: &str) {
-    // Rows may carry an already-computed cost (console-anchored for the
-    // current month): use it, recompute only when absent.
-    let cost = row.totals.cost_usd.or_else(|| price_of(&row.totals));
+fn print_row(row: &Row, key_width: usize, currency: &str) {
     println!(
         "{:<key_width$} {:<8} {:>8} {:>9} {:>8} {:>8} {:>9} {:>10}",
         row.key,
@@ -1058,7 +949,7 @@ fn print_row(row: &Row, key_width: usize, price_of: &impl Fn(&Totals) -> Option<
         row.totals.cached_input_tokens,
         row.totals.output_tokens,
         row.totals.total_tokens,
-        cost_str(cost, currency),
+        cost_str(row.totals.cost_usd, currency),
     );
 }
 
