@@ -131,7 +131,7 @@ struct BarLabel: View {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let desktopPet = DesktopPetController()
-    private lazy var snow = SnowController(pets: desktopPet)
+    private let snow = SnowController()
 
     deinit {
         UserDefaults.standard.removeObserver(self, forKeyPath: "showInDock")

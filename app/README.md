@@ -154,14 +154,9 @@ Both choices as the desktop cat.
 flakes, 3 the reference snowfall, 5 a wind-driven blizzard. Each step adds
 flakes, speeds them up, widens their sway and, from 4 on, blows them sideways.
 Flakes ease toward their own terminal speed and swing on a sine, so no two fall
-alike.
-
-The snow settles on what it meets: the top edge of every app window, the top of
-the Dock, and the bottom of the screen. Each ledge keeps its own bank, column by
-column, thinner on a window than on the screen so it never covers the title bar,
-and a window that moves carries its snow along. The walking cat clears the banks
-it passes through, leaving a sloped trail the snow slowly fills back in. Every
-bank melts once the snowfall stops.
+alike. They land in a bank along the bottom edge that grows column by column,
+tops out at 26 points so it never hides the Dock, and melts slowly once the snow
+stops.
 
 The option is off by default and the app runs no timer at all while it is off.
 Turning on the **Reduce Motion** accessibility setting stops the snow, whatever

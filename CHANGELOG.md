@@ -10,12 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Optional **snow** over the whole screen: one transparent click-through window
-  per selected display, flakes with their own terminal speed and sway, and
-  banks that pile up on the top edge of every app window, on the Dock and along
-  the bottom of the screen, then melt slowly. A window that moves carries its
-  snow, and the walking cat clears the banks it crosses. Five intensity steps
-  ported from CadencR's season mode, off by default, stopped by the Reduce
-  Motion setting.
+  per selected display, flakes with their own terminal speed and sway, and a
+  bank that piles up along the bottom edge and melts slowly. Five intensity
+  steps ported from CadencR's season mode, off by default, stopped by the
+  Reduce Motion setting.
 - Optional **Santa hat** on the desktop cat: a white brim across the head, a red
   cone and a white pompom, six dot rows tall and drawn over the crown so it
   reads as worn. The companion grows three dot rows taller to fit it, so the cat
