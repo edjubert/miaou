@@ -179,7 +179,10 @@ fall within about a second. Only the screen whose desktop changed does it, the
 one with the keyboard focus. No public API announces the start of the slide,
 so the effect does not rely on one: the snow panel belongs to the desktop it
 snowed on, unlike the cat, so it leaves with the old one as soon as the slide
-begins and comes back on the new desktop with a bare ground.
+begins and comes back on the new desktop with a bare ground. That return needs
+a helping hand, because the notification can arrive before the new desktop is
+the active one: the panel is ordered front again a few times after the switch,
+and put back on screen for three seconds if macOS dropped it on the old space.
 
 A full bank keeps its relief: each column has its own ceiling, a fraction
 deeper or shallower than the deepest drift, so the snow tops out in soft
