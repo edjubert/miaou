@@ -62,6 +62,16 @@
 "desktopPet.screen.both" = "Both";
 "desktopPet.size" = "Size";
 "desktopPet.pet" = "Pet";
+/* Snow */
+"snow.headline" = "Snow";
+"snow.toggle" = "Let it snow across the screen";
+"snow.intensity" = "Intensity";
+"snow.intensity.1" = "Flurry";
+"snow.intensity.2" = "Light";
+"snow.intensity.3" = "Snow";
+"snow.intensity.4" = "Storm";
+"snow.intensity.5" = "Blizzard";
+"snow.description" = "Flakes fall above the windows and pile up as a drift along the bottom of each screen. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the snow.";
 "desktopPet.santaHat" = "Santa hat";
 "desktopPet.speech" = "Show the last message in a speech bubble";
 "desktopPet.speech.description" = "A short excerpt of the latest completed Vibe reply appears for 5 seconds, even if the session closes. Each new message appears once.";

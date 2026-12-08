@@ -142,6 +142,26 @@ answers from other sessions never block a new completion.
 Text stays in memory; no model call, archive or widget export is involved.
 Turn **Show the cat along the bottom of the screen** off to hide the companion.
 
+## Snow
+
+Enable **Settings → Snow → Let it snow across the screen**. One transparent,
+click-through window per selected screen draws the snowfall above the other
+apps: nothing takes focus, no click is intercepted, and the menu bar, the Dock
+and the system UI keep working. **Screen** offers the same Primary, Built-in and
+Both choices as the desktop cat.
+
+**Intensity** runs from 1 to 5, after CadencR's season mode: 1 is a handful of
+flakes, 3 the reference snowfall, 5 a wind-driven blizzard. Each step adds
+flakes, speeds them up, widens their sway and, from 4 on, blows them sideways.
+Flakes ease toward their own terminal speed and swing on a sine, so no two fall
+alike. They land in a bank along the bottom edge that grows column by column,
+tops out at 26 points so it never hides the Dock, and melts slowly once the snow
+stops.
+
+The option is off by default and the app runs no timer at all while it is off.
+Turning on the **Reduce Motion** accessibility setting stops the snow, whatever
+the app setting says.
+
 ## Planned features
 
 | Area | Feature |
