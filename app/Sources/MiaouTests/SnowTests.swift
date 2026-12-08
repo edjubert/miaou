@@ -301,19 +301,20 @@ final class SnowTests: XCTestCase {
                              "the ceiling is the same everywhere")
     }
 
-    /// A desktop switch drops the bank outright, with no spray, and shakes
-    /// the snow still in the air.
-    func testChangingDesktopDropsTheBankAndShakesTheAir() {
+    /// A desktop switch sinks the bank in a fraction of a second, with no
+    /// spray, and shakes the snow still in the air.
+    func testChangingDesktopSinksTheBankAndShakesTheAir() {
         let size = CGSize(width: 1200, height: 700)
         var field = SnowField()
         run(&field, seconds: 60, size: size, intensity: .blizzard)
-        XCTAssertGreaterThan(field.drift.max() ?? 0, 1)
+        let before = field.drift.max() ?? 0
+        XCTAssertGreaterThan(before, 1)
         let air = field.flakes.filter { $0.kind == .falling }
         XCTAssertGreaterThan(air.count, 10)
         var random = Seeded(state: 13)
         field.dropBank()
         field.shake(using: &random)
-        XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "the bank stayed on the ground")
+        XCTAssertTrue(field.isCollapsing, "the bank must sink, not blink out")
         XCTAssertEqual(field.puffs, 0, "a desktop switch must not spray snow")
         let shaken = field.flakes.filter { $0.kind == .falling }
         XCTAssertEqual(shaken.count, air.count, "the flakes must survive the shake")
@@ -321,6 +322,17 @@ final class SnowTests: XCTestCase {
             XCTAssertGreaterThan(abs(flake.shakeX), 0, "a flake was left out of the swirl")
             XCTAssertGreaterThan(flake.shakeY, 0, "the swirl must lift the flakes")
         }
+
+        var easing = Seeded(state: 3)
+        field.advance(by: SnowField.collapseDuration / 2, size: size,
+                      intensity: .flurry, using: &easing)
+        let halfway = field.drift.max() ?? 0
+        XCTAssertGreaterThan(halfway, 0.1, "the bank vanished at once")
+        XCTAssertLessThan(halfway, before, "the bank did not move")
+
+        run(&field, seconds: 1, size: size, intensity: .flurry)
+        XCTAssertFalse(field.isCollapsing)
+        XCTAssertLessThan(field.drift.max() ?? 0, 1.5, "the old bank is still there")
     }
 
     /// The swirl dies out: after a second the flakes fall normally again and

@@ -122,8 +122,13 @@ struct SnowField {
     static let puffLift: ClosedRange<CGFloat> = 70...190
     static let puffSpread: CGFloat = 55
 
+    /// How long the bank takes to sink away after a desktop change.
+    static let collapseDuration: CGFloat = 0.35
+
     private(set) var flakes: [Snowflake] = []
     private(set) var drift: [CGFloat] = []
+    private var collapseFrom: [CGFloat] = []
+    private var collapseLeft: CGFloat = 0
     /// Refill credit, so flakes appear at a steady rate.
     private var spawnCredit: CGFloat = 0
 
@@ -158,6 +163,7 @@ struct SnowField {
         spawn(by: dt, size: size, intensity: intensity, using: &random)
         dispatch(by: dt, size: size, profile: profile)
         clear(obstacles: obstacles, size: size, using: &random)
+        collapse(by: dt)
         melt(by: dt)
     }
 
@@ -327,12 +333,28 @@ struct SnowField {
         return deepestDrift * (0.85 + 0.15 * relief)
     }
 
-    /// The desktop changed: the bank leaves the ground at once, with no
-    /// spray, so nothing of the old space lingers.
+    /// The desktop changed: the bank sinks away in a fraction of a second,
+    /// with no spray, so nothing of the old space lingers and the change
+    /// reads as an effect rather than a glitch.
     mutating func dropBank() {
+        collapseFrom = drift
+        collapseLeft = Self.collapseDuration
+    }
+
+    /// True while the bank is sinking away.
+    var isCollapsing: Bool { collapseLeft > 0 }
+
+    private mutating func collapse(by dt: CGFloat) {
+        guard collapseLeft > 0 else { return }
+        collapseLeft = max(0, collapseLeft - dt)
+        let factor = collapseLeft / Self.collapseDuration
         for column in drift.indices {
-            drift[column] = 0
+            let start = collapseFrom.indices.contains(column) ? collapseFrom[column] : 0
+            // Snow that landed during the collapse rides on top of it.
+            let landed = max(0, drift[column] - start)
+            drift[column] = start * factor + landed
         }
+        if collapseLeft == 0 { collapseFrom = [] }
     }
 
     /// Snow globe: every flake still in the air is thrown sideways and up,

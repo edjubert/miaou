@@ -269,8 +269,8 @@ final class SnowView: NSView {
         syncFlakeLayers()
         sinceBankUpdate += elapsed
         // The bank moves a fraction of a point per second: redrawing it at
-        // the frame rate would be wasted work.
-        if sinceBankUpdate >= 0.25 {
+        // the frame rate would be wasted work, except while it sinks away.
+        if sinceBankUpdate >= 0.25 || field.isCollapsing {
             sinceBankUpdate = 0
             updateBank()
         }
@@ -283,12 +283,9 @@ final class SnowView: NSView {
     func spaceChanged() {
         field.dropBank()
         field.shake(using: &random)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        bankLayer.path = nil
-        syncFlakeLayers()
-        CATransaction.commit()
-        sinceBankUpdate = 0
+        // The bank now sinks over a third of a second: let the next frame
+        // draw it as it goes.
+        sinceBankUpdate = 1
     }
 
     private func syncFlakeLayers() {
@@ -298,19 +295,30 @@ final class SnowView: NSView {
             sprite.contents = Self.flakeImage
             sprite.magnificationFilter = .linear
             sprite.minificationFilter = .linear
+            // Without these, every frame resolves an implicit animation for
+            // each property of each flake, which is the bulk of the cost.
+            sprite.actions = ["position": NSNull(), "bounds": NSNull(),
+                              "opacity": NSNull(), "contents": NSNull(),
+                              "hidden": NSNull()]
             layer?.addSublayer(sprite)
             flakeLayers.append(sprite)
         }
         for (index, sprite) in flakeLayers.enumerated() {
             guard index < flakes.count else {
-                sprite.isHidden = true
+                if !sprite.isHidden { sprite.isHidden = true }
                 continue
             }
             let flake = flakes[index]
-            sprite.isHidden = false
-            sprite.frame = CGRect(x: flake.x - flake.radius, y: flake.y - flake.radius,
-                                  width: flake.radius * 2, height: flake.radius * 2)
-            sprite.opacity = Float(flake.alpha)
+            if sprite.isHidden { sprite.isHidden = false }
+            // A flake never changes size: bounds are set once, the frame only
+            // moves its position.
+            let side = flake.radius * 2
+            if sprite.bounds.width != side || sprite.bounds.height != side {
+                sprite.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+            }
+            sprite.position = CGPoint(x: flake.x, y: flake.y)
+            let alpha = Float(flake.alpha)
+            if sprite.opacity != alpha { sprite.opacity = alpha }
         }
     }
 
