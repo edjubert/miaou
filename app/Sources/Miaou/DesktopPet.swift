@@ -262,6 +262,12 @@ final class DesktopPetController {
 
     private var selectedPet: BarPet { Self.pet(defaults) }
 
+    /// Frames of the companion panels, in screen coordinates: the snow
+    /// clears itself along the cat's path.
+    var petFrames: [CGRect] {
+        companions.values.map(\.frame)
+    }
+
     /// The optional Santa hat, off by default.
     static func santaHat(_ defaults: UserDefaults) -> Bool {
         defaults.bool(forKey: "desktopPetSantaHat")
@@ -467,6 +473,9 @@ private final class DesktopPetCompanion {
         panel.contentView = artwork
         panel.setContentSize(dimensions)
     }
+
+    /// Frame of the companion panel, in screen coordinates.
+    var frame: CGRect { panel.frame }
 
     func close() {
         panel.close()

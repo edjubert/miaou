@@ -7,10 +7,15 @@ import Combine
 /// notifications, and no timer at all while the setting is off.
 final class SnowController {
     private let defaults = UserDefaults.standard
+    private let pets: DesktopPetController?
     private var observations: Set<AnyCancellable> = []
     private var panels: [CGDirectDisplayID: SnowPanel] = [:]
     private var timer: Timer?
     private var previousTime: TimeInterval = 0
+
+    init(pets: DesktopPetController? = nil) {
+        self.pets = pets
+    }
 
     /// Reduced motion wins over the setting: a full screen of drifting
     /// flakes is exactly what the accessibility option asks us not to do.
@@ -84,8 +89,9 @@ final class SnowController {
         let now = ProcessInfo.processInfo.systemUptime
         let elapsed = min(max(now - previousTime, 0), 0.1)
         previousTime = now
+        let feet = pets?.petFrames ?? []
         for panel in panels.values {
-            panel.tick(elapsed: elapsed)
+            panel.tick(elapsed: elapsed, obstacles: panel.localFrames(feet))
         }
     }
 }
@@ -94,8 +100,10 @@ final class SnowController {
 /// must not take focus, join the window cycle or eat a click.
 private final class SnowPanel: NSPanel {
     private let snowView: SnowView
+    private(set) var display: DesktopPetDisplay
 
     init(display: DesktopPetDisplay, intensity: SnowIntensity) {
+        self.display = display
         snowView = SnowView(frame: CGRect(origin: .zero, size: display.frame.size),
                             intensity: intensity)
         super.init(contentRect: display.frame, styleMask: [.borderless, .nonactivatingPanel],
@@ -121,13 +129,27 @@ private final class SnowPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 
     func configure(display: DesktopPetDisplay, intensity: SnowIntensity) {
+        self.display = display
         snowView.intensity = intensity
         guard frame != display.frame else { return }
         setFrame(display.frame, display: false)
         snowView.frame = CGRect(origin: .zero, size: display.frame.size)
     }
 
-    func tick(elapsed: TimeInterval) {
+    /// Screen frames translated into this panel's own coordinates, where y
+    /// grows down from the top of its display.
+    func localFrames(_ frames: [CGRect]) -> [CGRect] {
+        let screen = CGRect(origin: .zero, size: display.frame.size)
+        return frames.compactMap { frame in
+            let local = CGRect(x: frame.minX - display.frame.minX,
+                               y: display.frame.height - (frame.maxY - display.frame.minY),
+                               width: frame.width, height: frame.height)
+            return local.intersects(screen) ? local : nil
+        }
+    }
+
+    func tick(elapsed: TimeInterval, obstacles: [CGRect]) {
+        snowView.obstacles = obstacles
         snowView.advance(by: CGFloat(elapsed))
         snowView.needsDisplay = true
     }
@@ -139,6 +161,8 @@ private final class SnowPanel: NSPanel {
 /// a quarter of a core; moving layer positions is left to the GPU instead.
 final class SnowView: NSView {
     var intensity: SnowIntensity
+    /// Footprints the snow is cleared from, in view coordinates: the cat.
+    var obstacles: [CGRect] = []
 
     private var field = SnowField()
     private var random = SystemRandomNumberGenerator()
@@ -190,7 +214,8 @@ final class SnowView: NSView {
     var flakeLayerCount: Int { flakeLayers.count }
 
     func advance(by elapsed: CGFloat) {
-        field.advance(by: elapsed, size: bounds.size, intensity: intensity, using: &random)
+        field.advance(by: elapsed, size: bounds.size, intensity: intensity,
+                      obstacles: obstacles, using: &random)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         syncFlakeLayers()

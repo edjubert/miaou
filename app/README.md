@@ -156,7 +156,12 @@ flakes, speeds them up, widens their sway and, from 4 on, blows them sideways.
 Flakes ease toward their own terminal speed and swing on a sine, so no two fall
 alike. They land in a bank along the bottom edge that grows column by column,
 tops out at 26 points so it never hides the Dock, and melts slowly once the snow
-stops.
+stops. The bank only draws where snow actually lies: no snow, no line across the
+screen.
+
+The walking cat ploughs the bank it crosses. It clears the snow under its body
+and leaves a slope on each side, so the trail reads as shoved aside, then the
+snowfall fills it back in. A cat hopping above the bank leaves it alone.
 
 The option is off by default and the app runs no timer at all while it is off.
 Turning on the **Reduce Motion** accessibility setting stops the snow, whatever

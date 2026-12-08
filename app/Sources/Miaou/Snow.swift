@@ -85,6 +85,11 @@ struct SnowField {
     /// dusting: snow on a screen does not stay forever.
     static let meltRate: CGFloat = 0.08
     static let meltFloor: CGFloat = 1.5
+    /// Half-width of the slope the cat leaves at the edge of its trail.
+    static let trailRamp: CGFloat = 10
+    /// How close to the bottom edge a footprint must reach for the cat to
+    /// plough the bank. A hop lifts the cat by up to half its height.
+    static let trailReach: CGFloat = 60
 
     private(set) var flakes: [Snowflake] = []
     private(set) var drift: [CGFloat] = []
@@ -113,6 +118,7 @@ struct SnowField {
     mutating func advance<R: RandomNumberGenerator>(by elapsed: CGFloat,
                                                     size: CGSize,
                                                     intensity: SnowIntensity,
+                                                    obstacles: [CGRect] = [],
                                                     using random: inout R) {
         let dt = min(max(elapsed, 0), 0.05)
         guard size.width > 0, size.height > 0 else { return }
@@ -120,7 +126,24 @@ struct SnowField {
         fitDrift(to: size)
         spawn(by: dt, size: size, intensity: intensity, using: &random)
         dispatchFalling(by: dt, size: size, profile: profile)
+        clear(obstacles: obstacles, size: size)
         melt(by: dt)
+    }
+
+    /// The cat walks through the bank: it clears the snow under itself and
+    /// leaves a slope on each side, so the trail reads as shoved aside.
+    private mutating func clear(obstacles: [CGRect], size: CGSize) {
+        guard !obstacles.isEmpty, !drift.isEmpty else { return }
+        for obstacle in obstacles {
+            // Only a footprint that reaches the bottom edge ploughs the bank.
+            guard obstacle.maxY > size.height - Self.trailReach else { continue }
+            for column in drift.indices {
+                let x = (CGFloat(column) + 0.5) * Self.columnWidth
+                let outside = max(obstacle.minX - x, x - obstacle.maxX, 0)
+                guard outside < Self.trailRamp else { continue }
+                drift[column] *= min(1, outside / Self.trailRamp)
+            }
+        }
     }
 
     /// The drift height under `x`, in points.

@@ -21,11 +21,13 @@ final class SnowTests: XCTestCase {
     }
 
     private func run(_ field: inout SnowField, seconds: TimeInterval,
-                     size: CGSize, intensity: SnowIntensity, seed: UInt64 = 42) {
+                     size: CGSize, intensity: SnowIntensity, seed: UInt64 = 42,
+                     obstacles: [CGRect] = []) {
         var random = Seeded(state: seed)
         let step: CGFloat = 1 / 30
         for _ in 0..<Int(seconds / Double(step)) {
-            field.advance(by: step, size: size, intensity: intensity, using: &random)
+            field.advance(by: step, size: size, intensity: intensity,
+                          obstacles: obstacles, using: &random)
         }
     }
 
@@ -148,6 +150,49 @@ final class SnowTests: XCTestCase {
         let full = try XCTUnwrap(SnowView.bankPath(heights: [1, 2, 3, 1],
                                                    columnWidth: width, bottom: 500))
         XCTAssertEqual(full.boundingBox.width, 4 * width, accuracy: 0.001)
+    }
+
+    /// The cat ploughs the bank it walks through: the snow under its body
+    /// is gone, the slope starts at its flanks, and the rest of the bank
+    /// keeps its snow.
+    func testTheCatClearsTheTrailItWalksThrough() {
+        let size = CGSize(width: 1200, height: 700)
+        var field = SnowField()
+        run(&field, seconds: 60, size: size, intensity: .blizzard)
+        let before = field.drift
+        XCTAssertGreaterThan(before.max() ?? 0, 1)
+        let body = CGRect(x: 500, y: 620, width: 140, height: 80)
+        var random = Seeded(state: 11)
+        field.advance(by: 1 / 30, size: size, intensity: .blizzard,
+                      obstacles: [body], using: &random)
+        let width = SnowField.columnWidth
+        for column in before.indices {
+            let x = (CGFloat(column) + 0.5) * width
+            if x > body.minX, x < body.maxX {
+                XCTAssertEqual(field.drift[column], 0, accuracy: 0.001,
+                               "snow left under the cat at x=\(x)")
+            }
+        }
+        // Far from the cat the bank keeps its snow, minus one frame of melt.
+        let far = Int(1100 / width)
+        XCTAssertGreaterThan(field.drift[far], before[far] * 0.9)
+        // The slope: right against the flank the bank is mostly cleared.
+        let flank = Int((body.maxX + 2) / width)
+        XCTAssertLessThan(field.drift[flank], before[flank] * 0.5)
+    }
+
+    /// A cat that hops high above the bank does not plough it.
+    func testAHoppingCatLeavesTheBankAlone() {
+        let size = CGSize(width: 600, height: 400)
+        var field = SnowField()
+        run(&field, seconds: 40, size: size, intensity: .blizzard)
+        let before = field.drift
+        var random = Seeded(state: 3)
+        let hovering = CGRect(x: 200, y: 100, width: 140, height: 80)
+        field.advance(by: 1 / 30, size: size, intensity: .blizzard,
+                      obstacles: [hovering], using: &random)
+        let column = Int(250 / SnowField.columnWidth)
+        XCTAssertGreaterThan(field.drift[column], before[column] * 0.9)
     }
 
     func testSnowSettingsReadTheDefaultsWithAReferenceFallback() {
