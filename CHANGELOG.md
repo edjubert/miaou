@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Optional **Santa hat** on the desktop cat: brim, hat and pompom drawn on the
+  same dot grid, on the head. The companion grows three dot rows taller to fit
+  it, so the cat keeps its dot size and stands on the same line, and the hat
+  follows the head when the cat lies down.
 - Add **Force idle** to active sessions in the menu and dashboard, with a
   persistent override for the current Vibe turn and automatic detection on
   the next prompt. A restore action cancels manual overrides.

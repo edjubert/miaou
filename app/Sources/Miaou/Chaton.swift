@@ -105,6 +105,12 @@ enum Chaton: PetGlyph {
     /// sweep of the animation.
     static let square: CGFloat = 25
 
+    /// Head rows and columns: the ears top the head at row 1, and the
+    /// head spans cols 13-21. The optional Santa hat hangs above that
+    /// row: it clears the tail, which never reaches the head columns.
+    static let crownTop = 1
+    static let crownColumns = 13...21
+
     /// Menu bar and banner window: the band of the square around the
     /// pose, cropped to half a cell above and below it and one on the
     /// right, none on the left where the tail sweep reaches col 0.

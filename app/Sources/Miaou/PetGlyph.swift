@@ -34,6 +34,13 @@ protocol PetGlyph {
 
     /// Crop of the square used by the menu bar and banner variants.
     static var barWindow: CGRect { get }
+
+    /// Top row of the head when the pet holds it up: the optional Santa
+    /// hat hangs above it.
+    static var crownTop: Int { get }
+
+    /// Columns the head spans, used to centre that hat.
+    static var crownColumns: ClosedRange<Int> { get }
 }
 
 /// A protocol extension cannot store properties; the shared CIContext
@@ -115,6 +122,24 @@ extension PetGlyph {
     private static var minRow: Int { cells.map(\.row).min()! }
     private static var maxRow: Int { cells.map(\.row).max()! }
 
+    /// Margins that center the pose in the square grid.
+    private static var marginX: CGFloat { (square - CGFloat(maxCol - minCol + 1)) / 2 }
+    private static var marginY: CGFloat { (square - CGFloat(maxRow - minRow + 1)) / 2 }
+
+    /// Top edge of a glyph row, in square coordinates.
+    private static func cellTop(row: Int) -> CGFloat {
+        marginY + CGFloat(row - minRow)
+    }
+
+    /// The bar crop grown upward to fit the Santa hat: it starts half a
+    /// cell above the hat's highest row and keeps the bottom of the bar
+    /// crop, so the pet still stands on the same line.
+    static var hatWindow: CGRect {
+        let top = cellTop(row: crownTop - SantaHat.rise) - 0.5
+        return CGRect(x: barWindow.minX, y: top, width: barWindow.width,
+                      height: barWindow.maxY - top)
+    }
+
     static func draw(in context: CGContext, size: CGFloat, palette: [NSColor]) {
         draw(cells: cells, in: context,
              window: CGRect(x: 0, y: 0, width: square, height: square),
@@ -150,17 +175,29 @@ extension PetGlyph {
     /// Dots keep at least 1 pt between them so small sizes stay readable.
     /// With a backing `scale`, the grid snaps to whole device pixels and
     /// the gap to an even number of device pixels (at least two), so
-    /// non-antialiased drawing never merges adjacent dots.
-    static func dotRects(frame: Int, size: CGSize, scale: CGFloat = 0) -> [(rect: CGRect, row: Int)] {
+    /// non-antialiased drawing never merges adjacent dots. `window`
+    /// overrides the crop, for the taller Santa hat variant.
+    static func dotRects(frame: Int, size: CGSize, scale: CGFloat = 0,
+                         window: CGRect? = nil) -> [(rect: CGRect, row: Int)] {
         let index = min(max(frame, 0), frames.count - 1)
-        return dotRects(cells: frames[index], size: size, minimumGap: 1, scale: scale)
+        return dotRects(cells: frames[index], size: size, minimumGap: 1, scale: scale,
+                        window: window ?? barWindow)
+    }
+
+    /// Dot rectangles of arbitrary cells of the grid, on the same lattice
+    /// as the pose: the Santa hat sits above the reference rows, outside
+    /// the glyph.
+    static func cellRects(_ cells: [(col: Int, row: Int)], size: CGSize,
+                          scale: CGFloat = 0, window: CGRect? = nil) -> [CGRect] {
+        dotRects(cells: cells, size: size, minimumGap: 1, scale: scale,
+                 window: window ?? barWindow).map(\.rect)
     }
 
     /// The dot grid metrics for a render of `size` at a backing `scale`:
     /// cell pitch and margin between dots. Shared by the pet and its
     /// speech bubble so their pixels match.
     static func dotMetrics(size: CGSize, scale: CGFloat = 0) -> (cell: CGFloat, gap: CGFloat) {
-        let (cell, _, _) = grid(size: size, scale: scale)
+        let (cell, _, _) = grid(size: size, scale: scale, window: barWindow)
         return (cell, dotGap(cell: cell, minimumGap: 1, scale: scale))
     }
 
@@ -168,15 +205,17 @@ extension PetGlyph {
     /// to its dot and extended into the gaps toward neighboring cells, so
     /// the backdrop fills the body and the dot gaps without sticking out
     /// past the outermost dots.
-    static func glassRects(frame: Int, size: CGSize, scale: CGFloat = 0) -> [CGRect] {
+    static func glassRects(frame: Int, size: CGSize, scale: CGFloat = 0,
+                           window: CGRect? = nil) -> [CGRect] {
         let index = min(max(frame, 0), frames.count - 1)
-        let (cell, offsetX, offsetY) = grid(size: size, scale: scale)
+        let (cell, offsetX, offsetY) = grid(size: size, scale: scale, window: window ?? barWindow)
         let inset = dotGap(cell: cell, minimumGap: 1, scale: scale) / 2
         let cells = silhouettes[index]
         let keys = Set(cells.map(key))
         return cells.map { c in
             var rect = cellRect(col: c.col, row: c.row, cell: cell,
-                                offsetX: offsetX, offsetY: offsetY)
+                                offsetX: offsetX, offsetY: offsetY,
+                                window: window ?? barWindow)
                 .insetBy(dx: inset, dy: inset)
             if keys.contains(key((c.col + 1, c.row))) { rect.size.width += inset }
             if keys.contains(key((c.col - 1, c.row))) {
@@ -198,7 +237,8 @@ extension PetGlyph {
         let animationCells = Set(frames.flatMap { $0.map(key) }).sorted().map {
             (col: $0 / 32, row: $0 % 32)
         }
-        return zip(animationCells, dotRects(cells: animationCells, size: size, minimumGap: 1)).map {
+        return zip(animationCells, dotRects(cells: animationCells, size: size, minimumGap: 1,
+                                            window: barWindow)).map {
             (key($0.0), $0.1.rect, $0.1.row)
         }
     }
@@ -206,9 +246,8 @@ extension PetGlyph {
     /// The cell grid fitted in `size`: cell pitch and centering offsets.
     /// With a backing `scale`, the grid snaps down to whole device pixels
     /// so the pet still fits the view.
-    private static func grid(size: CGSize, scale: CGFloat)
+    private static func grid(size: CGSize, scale: CGFloat, window: CGRect)
         -> (cell: CGFloat, offsetX: CGFloat, offsetY: CGFloat) {
-        let window = barWindow
         var cell = min(size.width / window.width, size.height / window.height)
         var offsetX = (size.width - window.width * cell) / 2
         var offsetY = (size.height - window.height * cell) / 2
@@ -221,11 +260,9 @@ extension PetGlyph {
     }
 
     /// The full cell of a grid position, in top-left-origin coordinates.
-    private static func cellRect(col: Int, row: Int,
-                                 cell: CGFloat, offsetX: CGFloat, offsetY: CGFloat) -> CGRect {
-        let window = barWindow
-        let marginX = (square - CGFloat(maxCol - minCol + 1)) / 2
-        let marginY = (square - CGFloat(maxRow - minRow + 1)) / 2
+    private static func cellRect(col: Int, row: Int, cell: CGFloat,
+                                 offsetX: CGFloat, offsetY: CGFloat,
+                                 window: CGRect) -> CGRect {
         let x = offsetX + (marginX + CGFloat(col - minCol) - window.minX) * cell
         let y = offsetY + (marginY + CGFloat(row - minRow) - window.minY) * cell
         return CGRect(x: x, y: y, width: cell, height: cell)
@@ -249,12 +286,14 @@ extension PetGlyph {
     private static func dotRects(cells: [(col: Int, row: Int)],
                                  size: CGSize,
                                  minimumGap: CGFloat = 0,
-                                 scale: CGFloat = 0) -> [(rect: CGRect, row: Int)] {
-        let (cell, offsetX, offsetY) = grid(size: size, scale: scale)
+                                 scale: CGFloat = 0,
+                                 window: CGRect) -> [(rect: CGRect, row: Int)] {
+        let (cell, offsetX, offsetY) = grid(size: size, scale: scale, window: window)
         let inset = dotGap(cell: cell, minimumGap: minimumGap, scale: scale) / 2
         return cells.map { c in
             let rect = cellRect(col: c.col, row: c.row, cell: cell,
-                                offsetX: offsetX, offsetY: offsetY)
+                                offsetX: offsetX, offsetY: offsetY,
+                                window: window)
                 .insetBy(dx: inset, dy: inset)
             return (rect, c.row)
         }
@@ -322,8 +361,6 @@ extension PetGlyph {
                              window: CGRect,
                              cell: CGFloat,
                              color: NSColor) {
-        let marginX = (square - CGFloat(maxCol - minCol + 1)) / 2
-        let marginY = (square - CGFloat(maxRow - minRow + 1)) / 2
         let height = window.height * cell
         let overlap = cell * 0.1
         context.setFillColor(color.cgColor)
@@ -347,8 +384,6 @@ extension PetGlyph {
                              palette: [NSColor]) {
         let dot = cell * 0.85
         let inset = (cell - dot) / 2
-        let marginX = (square - CGFloat(maxCol - minCol + 1)) / 2
-        let marginY = (square - CGFloat(maxRow - minRow + 1)) / 2
         let height = window.height * cell
         for c in glyph {
             let x = (marginX + CGFloat(c.col - minCol) - window.minX) * cell + inset
@@ -404,6 +439,48 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .chaton: return Chaton.gridH
         case .chonk: return Chonk.gridH
+        }
+    }
+
+    /// Top row of the head when the pet holds it up.
+    var crownTop: Int {
+        switch self {
+        case .chaton: return Chaton.crownTop
+        case .chonk: return Chonk.crownTop
+        }
+    }
+
+    /// Columns the head spans, used to centre the Santa hat.
+    var crownColumns: ClosedRange<Int> {
+        switch self {
+        case .chaton: return Chaton.crownColumns
+        case .chonk: return Chonk.crownColumns
+        }
+    }
+
+    /// The Santa hat hanging from the head of one pose: it follows a
+    /// nodding head down instead of floating above it.
+    func hatDots(for cells: [(col: Int, row: Int)]) -> [SantaHat.Dot] {
+        let crown = cells.filter { crownColumns.contains($0.col) }.map(\.row).min() ?? crownTop
+        let middle = (crownColumns.lowerBound + crownColumns.upperBound) / 2
+        return SantaHat.dots(crownRow: crown, crownCol: middle)
+    }
+
+    /// The bar crop grown upward to fit the hat.
+    var hatWindow: CGRect {
+        switch self {
+        case .chaton: return Chaton.hatWindow
+        case .chonk: return Chonk.hatWindow
+        }
+    }
+
+    /// Dot rectangles of arbitrary cells of this pet's lattice, on the
+    /// same grid as its poses.
+    func cellRects(_ cells: [(col: Int, row: Int)], size: CGSize,
+                   scale: CGFloat = 0, window: CGRect) -> [CGRect] {
+        switch self {
+        case .chaton: return Chaton.cellRects(cells, size: size, scale: scale, window: window)
+        case .chonk: return Chonk.cellRects(cells, size: size, scale: scale, window: window)
         }
     }
 

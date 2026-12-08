@@ -97,6 +97,8 @@ struct MainWindow: View {
     @AppStorage("desktopPetScreens") private var desktopPetScreensRaw = DesktopPetScreenMode.primary.rawValue
     @AppStorage("desktopPetSize") private var desktopPetSizeRaw = DesktopPetSize.medium.rawValue
     @AppStorage("desktopPetPet") private var desktopPetPetRaw = BarPet.chaton.rawValue
+    // Santa hat on the desktop cat, off by default.
+    @AppStorage("desktopPetSantaHat") private var desktopPetSantaHat = false
     @AppStorage("desktopPetSpeechEnabled") private var desktopPetSpeechEnabled = false
     @AppStorage("desktopPetAnimation") private var desktopPetAnimationRaw = ChatonAnimationMode.session.rawValue
     @AppStorage("desktopPetColorMode") private var desktopPetColorModeRaw = ChatonColorMode.session.rawValue
@@ -517,6 +519,8 @@ struct MainWindow: View {
                 .pickerStyle(.segmented)
                 .id("desktopPetPet-\(languageRaw)")
                 .disabled(!desktopPetEnabled)
+                Toggle(L10n.t("desktopPet.santaHat"), isOn: $desktopPetSantaHat)
+                    .disabled(!desktopPetEnabled)
                 Picker(L10n.t("widget.chaton.mode"), selection: $desktopPetAnimationRaw) {
                     ForEach(ChatonAnimationMode.allCases, id: \.rawValue) { mode in
                         Text(mode.label).tag(mode.rawValue)
@@ -690,6 +694,7 @@ struct MainWindow: View {
         desktopPetScreensRaw = DesktopPetScreenMode.primary.rawValue
         desktopPetSizeRaw = DesktopPetSize.medium.rawValue
         desktopPetPetRaw = BarPet.chaton.rawValue
+        desktopPetSantaHat = false
         desktopPetSpeechEnabled = false
         desktopPetAnimationRaw = ChatonAnimationMode.session.rawValue
         desktopPetColorModeRaw = ChatonColorMode.session.rawValue

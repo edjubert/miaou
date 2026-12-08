@@ -533,6 +533,60 @@ final class DesktopPetTests: XCTestCase {
         }
     }
 
+    func testSantaHatIsOffByDefaultAndReadsTheStoredValue() {
+        let defaults = UserDefaults(suiteName: "miaou-test-santa-hat")!
+        defaults.removeObject(forKey: "desktopPetSantaHat")
+        XCTAssertFalse(DesktopPetController.santaHat(defaults))
+        defaults.set(true, forKey: "desktopPetSantaHat")
+        XCTAssertTrue(DesktopPetController.santaHat(defaults))
+        defaults.removeObject(forKey: "desktopPetSantaHat")
+    }
+
+    /// The hat is drawn on top of the pose: the dots view gains the hat
+    /// dots and keeps every pet dot.
+    func testSantaHatDrawsExtraDotsAboveTheHead() throws {
+        for pet in BarPet.allCases {
+            let hatted = DesktopPetSize.medium.dimensions(for: pet, hat: true)
+            let plain = DesktopPetSize.medium.dimensions(for: pet)
+            let withHat = DesktopPetView(pet: pet, size: hatted, backingScaleFactor: 1, hat: true)
+            withHat.show(frame: 0, mirrored: false, colored: true, glassTransparency: 1)
+            let withoutHat = DesktopPetView(pet: pet, size: plain, backingScaleFactor: 1)
+            withoutHat.show(frame: 0, mirrored: false, colored: true, glassTransparency: 1)
+            let added = try opaquePixels(withHat.subviews[1]) - opaquePixels(withoutHat.subviews[1])
+            // Pixel-aligned grid: the difference is the 15 hat dots, give
+            // or take the rounding of one edge per dot.
+            let metrics = pet.dotMetrics(size: hatted, scale: 1)
+            let scale = CGFloat(try bitmap(withHat.subviews[1]).pixelsHigh) / hatted.height
+            let side = (metrics.cell - metrics.gap) * scale
+            let expected = 15 * side * side
+            XCTAssertEqual(Double(added), Double(expected), accuracy: 2 * side,
+                           "\(pet) does not draw the 15 hat dots")
+            // Mirroring, the walk direction, never drops the hat.
+            let forward = try opaquePixels(withHat.subviews[1])
+            withHat.show(frame: 0, mirrored: true, colored: true, glassTransparency: 1)
+            XCTAssertEqual(try opaquePixels(withHat.subviews[1]), forward)
+        }
+    }
+
+    private func bitmap(_ view: NSView) throws -> NSBitmapImageRep {
+        let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        return bitmap
+    }
+
+    private func opaquePixels(_ view: NSView) throws -> Int {
+        let bitmap = try bitmap(view)
+        var count = 0
+        for y in 0..<bitmap.pixelsHigh {
+            for x in 0..<bitmap.pixelsWide {
+                if let color = bitmap.colorAt(x: x, y: y), color.alphaComponent > 0.5 {
+                    count += 1
+                }
+            }
+        }
+        return count
+    }
+
     private func hasColoredPixels(_ view: NSView) throws -> Bool {
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: bitmap)

@@ -124,4 +124,10 @@ enum Chonk: PetGlyph {
 
     /// Half a cell above and below the ten rows of dots.
     static let barWindow = CGRect(x: 0, y: 7.5, width: 25, height: 11)
+
+    /// The ears top the head at row 0 and the face spans cols 16-22. The
+    /// back of the head starts at col 11 and stays out of this range, so
+    /// lowering the head also lowers the optional Santa hat.
+    static let crownTop = 0
+    static let crownColumns = 16...22
 }

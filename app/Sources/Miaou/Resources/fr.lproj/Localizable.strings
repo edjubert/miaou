@@ -62,6 +62,7 @@
 "desktopPet.screen.both" = "Les deux";
 "desktopPet.size" = "Taille";
 "desktopPet.pet" = "Chat";
+"desktopPet.santaHat" = "Chapeau de Noël";
 "desktopPet.speech" = "Afficher le dernier message dans une bulle";
 "desktopPet.speech.description" = "Un extrait court de la dernière réponse Vibe terminée apparaît pendant 5 secondes, même si la session se ferme. Chaque nouveau message apparaît une seule fois.";
 "desktopPet.speech.session" = "Session Vibe";
