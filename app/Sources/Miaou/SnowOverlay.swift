@@ -234,21 +234,22 @@ final class SnowView: NSView {
     /// field, with a lighter crest so it reads as snow and not as a bar.
     private func updateBank() {
         let heights = smoothedDrift()
-        guard heights.count > 1, heights.contains(where: { $0 > 0.2 }) else {
+        guard heights.count > 1, heights.contains(where: { $0 > 1.2 }) else {
             bankLayer.path = nil
             return
         }
-        // A shape layer draws its path y-up, whatever the flipped geometry
-        // of the view: the bank grows from the y=0 edge, which is the bottom
-        // of the screen once composited.
+        // The backing layer of a flipped view draws with y growing down, the
+        // same space the flake sprites use: the bank hangs on the bottom
+        // edge, at y = bounds.height.
+        let bottom = bounds.height
         let path = CGMutablePath()
-        path.move(to: .zero)
+        path.move(to: CGPoint(x: 0, y: bottom))
         for (index, column) in heights.enumerated() {
             let x = CGFloat(index) * SnowField.columnWidth
-            path.addLine(to: CGPoint(x: x, y: column))
+            path.addLine(to: CGPoint(x: x, y: bottom - column))
         }
-        path.addLine(to: CGPoint(x: bounds.width, y: heights.last ?? 0))
-        path.addLine(to: CGPoint(x: bounds.width, y: 0))
+        path.addLine(to: CGPoint(x: bounds.width, y: bottom - (heights.last ?? 0)))
+        path.addLine(to: CGPoint(x: bounds.width, y: bottom))
         path.closeSubpath()
         bankLayer.path = path
     }
