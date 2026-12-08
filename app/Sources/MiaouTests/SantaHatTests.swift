@@ -125,6 +125,52 @@ final class SantaHatTests: XCTestCase {
         }
     }
 
+    /// The hat hangs a few device pixels lower than the pet lattice and
+    /// its dots are bolder, without ever growing into one solid block.
+    func testHatSitsLowerAndBolderThanThePetLattice() {
+        for pet in BarPet.allCases {
+            for size in DesktopPetSize.allCases {
+                let dimensions = size.dimensions(for: pet, hat: true)
+                let dots = pet.hatDots(for: frameCells(pet, frame: 0))
+                let cells = dots.map { (col: $0.col, row: $0.row) }
+                for scale in [CGFloat(0), 1, 2] {
+                    let unit = max(scale, 1)
+                    let metrics = pet.dotMetrics(size: dimensions, scale: scale,
+                                                 window: pet.hatWindow)
+                    let lattice = pet.cellRects(cells, size: dimensions, scale: scale,
+                                                window: pet.hatWindow)
+                    let hat = SantaHat.rects(lattice, cell: metrics.cell, scale: scale)
+                    XCTAssertEqual(hat.count, lattice.count)
+                    for (before, after) in zip(lattice, hat) {
+                        XCTAssertEqual(after.midX, before.midX, accuracy: 0.001,
+                                       "dots grow around their centre")
+                        XCTAssertEqual(after.midY - before.midY, SantaHat.drop / unit,
+                                       accuracy: 0.001, "the hat sits lower")
+                        // Three pixels bolder, capped by one pixel of gap.
+                        let boldest = min(before.width + SantaHat.growth / unit,
+                                          metrics.cell - 1 / unit)
+                        XCTAssertEqual(after.width, boldest, accuracy: 0.001,
+                                       "\(pet) \(size) scale \(scale) hat weight")
+                        XCTAssertLessThanOrEqual(after.width, metrics.cell - 1 / unit + 0.001,
+                                                 "hat dots never merge at \(pet) \(size)")
+                    }
+                }
+            }
+        }
+        // At the default size of the chaton the three pixels land whole:
+        // the dot pitch has just enough slack for them.
+        let dimensions = DesktopPetSize.medium.dimensions(for: .chaton, hat: true)
+        let dots = BarPet.chaton.hatDots(for: frameCells(.chaton, frame: 0))
+        let cells = dots.map { (col: $0.col, row: $0.row) }
+        let metrics = BarPet.chaton.dotMetrics(size: dimensions, scale: 2,
+                                               window: BarPet.chaton.hatWindow)
+        let lattice = BarPet.chaton.cellRects(cells, size: dimensions, scale: 2,
+                                              window: BarPet.chaton.hatWindow)
+        let hat = SantaHat.rects(lattice, cell: metrics.cell, scale: 2)
+        XCTAssertEqual(hat[0].width - lattice[0].width, SantaHat.growth / 2, accuracy: 0.001,
+                       "the hat is not three pixels bolder at size M")
+    }
+
     private func frameCells(_ pet: BarPet, frame: Int) -> [(col: Int, row: Int)] {
         switch pet {
         case .chaton: return Chaton.frames[min(max(frame, 0), Chaton.frames.count - 1)]

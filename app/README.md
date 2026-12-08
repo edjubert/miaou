@@ -88,11 +88,13 @@ pet's proportions. Changes apply live and persist without restarting the
 current walk; hops and screen bounds follow the chosen dimensions.
 
 **Santa hat** is off by default. It draws a white brim, a red hat and its
-pompom on the head, on the same dot grid as the pet. The companion grows three
-dot rows taller to give the hat room, so the cat keeps its dot size and still
-stands on the same line. The hat follows the head when the cat lies down and
-mirrors with the walk. It keeps its red and white tones in color mode and turns
-gray with the dots otherwise.
+pompom on the head, on the same dot grid as the pet. Its dots sit three device
+pixels lower and three pixels bolder than the pet's, so the hat reads as worn
+and never grows past a one pixel gap. The companion grows three dot rows taller
+to give the hat room, so the cat keeps its dot size and still stands on the same
+line. The hat follows the head when the cat lies down and mirrors with the walk.
+It keeps its red and white tones in color mode and turns gray with the dots
+otherwise.
 
 The dot outline surrounds a transparent glass body: Liquid Glass on macOS 26,
 with a native blur fallback on earlier versions. **Glass intensity** adjusts

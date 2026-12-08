@@ -554,12 +554,13 @@ final class DesktopPetTests: XCTestCase {
             withoutHat.show(frame: 0, mirrored: false, colored: true, glassTransparency: 1)
             let added = try opaquePixels(withHat.subviews[1]) - opaquePixels(withoutHat.subviews[1])
             // Pixel-aligned grid: the difference is the 15 hat dots, give
-            // or take the rounding of one edge per dot.
+            // or take the rounding of one edge per dot. They are bolder
+            // than the pet dots and never grow past a one pixel gap.
             let metrics = pet.dotMetrics(size: hatted, scale: 1)
-            let scale = CGFloat(try bitmap(withHat.subviews[1]).pixelsHigh) / hatted.height
-            let side = (metrics.cell - metrics.gap) * scale
-            let expected = 15 * side * side
-            XCTAssertEqual(Double(added), Double(expected), accuracy: 2 * side,
+            let pixelScale = CGFloat(try bitmap(withHat.subviews[1]).pixelsHigh) / hatted.height
+            let side = min(metrics.cell - metrics.gap + SantaHat.growth, metrics.cell - 1)
+            let expected = 15 * side * side * pixelScale * pixelScale
+            XCTAssertEqual(Double(added), Double(expected), accuracy: 15 * 2 * side * pixelScale,
                            "\(pet) does not draw the 15 hat dots")
             // Mirroring, the walk direction, never drops the hat.
             let forward = try opaquePixels(withHat.subviews[1])

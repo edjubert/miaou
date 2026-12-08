@@ -30,6 +30,26 @@ enum SantaHat {
     /// Rows the hat adds above the crown of the head.
     static let rise = 3
 
+    /// The hat sits a hair lower than the pet lattice, and its dots are a
+    /// touch bolder, so it reads as worn instead of perched. Both are in
+    /// device pixels, so every screen scale gets the same nudge.
+    static let drop: CGFloat = 3
+    static let growth: CGFloat = 3
+
+    /// Bolder, lower rectangles for the hat dots, in the pet's top-left
+    /// dot space. `cell` is the pet's dot pitch and `scale` its backing
+    /// scale, 0 when unknown. Dots keep one device pixel of gap, so the
+    /// hat never turns into a solid block.
+    static func rects(_ rects: [CGRect], cell: CGFloat, scale: CGFloat) -> [CGRect] {
+        let unit = max(scale, 1)
+        return rects.map { rect in
+            let side = min(rect.width + growth / unit, cell - 1 / unit)
+            return CGRect(x: rect.midX - side / 2,
+                          y: rect.midY - side / 2 + drop / unit,
+                          width: side, height: side)
+        }
+    }
+
     /// Cells of the hat for a crown whose top row is `row` and whose
     /// middle column is `col`.
     static func dots(crownRow row: Int, crownCol col: Int) -> [Dot] {

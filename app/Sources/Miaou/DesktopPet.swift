@@ -614,6 +614,7 @@ final class DesktopPetView: NSView {
         func native(_ rect: CGRect) -> CGRect {
             CGRect(x: rect.minX, y: pixelHeight - rect.maxY, width: rect.width, height: rect.height)
         }
+        let metrics = pet.dotMetrics(size: size, scale: backingScaleFactor, window: window)
         poses = frames.indices.map { index in
             let geometry = pet == .chonk
                 ? Chonk.dotRects(frame: index, size: size, scale: backingScaleFactor, window: window)
@@ -628,10 +629,15 @@ final class DesktopPetView: NSView {
                 path.addRect(native(rect))
             }
             // The hat is dots only: no glass behind it, it would outline
-            // nothing on the desktop.
+            // nothing on the desktop. Its dots sit a few pixels lower and
+            // bolder than the pet lattice, so it reads as worn.
             let hatDots = hat ? pet.hatDots(for: frames[index]) : []
-            let hatRects = pet.cellRects(hatDots.map { (col: $0.col, row: $0.row) },
-                                         size: size, scale: backingScaleFactor, window: window)
+            let hatRects = hat
+                ? SantaHat.rects(pet.cellRects(hatDots.map { (col: $0.col, row: $0.row) },
+                                               size: size, scale: backingScaleFactor,
+                                               window: window),
+                                 cell: metrics.cell, scale: backingScaleFactor)
+                : []
             return Pose(dots: geometry.map { (native($0.rect), $0.row) },
                         hat: zip(hatRects, hatDots).map { (native($0), $1.tone) },
                         glass: path)
