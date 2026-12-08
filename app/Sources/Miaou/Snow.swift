@@ -87,6 +87,8 @@ struct SnowField {
     static let meltFloor: CGFloat = 1.5
     /// Half-width of the slope the cat leaves at the edge of its trail.
     static let trailRamp: CGFloat = 10
+    /// Half-width of the hole the pointer wipes as it crosses the bank.
+    static let pointerRadius: CGFloat = 12
     /// How close to the bottom edge a footprint must reach for the cat to
     /// plough the bank. A hop lifts the cat by up to half its height.
     static let trailReach: CGFloat = 60
@@ -237,6 +239,17 @@ struct SnowField {
         for index in drift.indices where drift[index] > Self.meltFloor {
             drift[index] = max(Self.meltFloor, drift[index] - Self.meltRate * dt)
         }
+    }
+}
+
+/// Turns screen geometry into the snow's own coordinates.
+enum SnowGeometry {
+    /// A screen point in one display's view coordinates, y growing down, or
+    /// nil when it lies on another display.
+    static func viewPoint(_ screenPoint: CGPoint, displayFrame: CGRect) -> CGPoint? {
+        guard displayFrame.contains(screenPoint) else { return nil }
+        return CGPoint(x: screenPoint.x - displayFrame.minX,
+                       y: displayFrame.height - (screenPoint.y - displayFrame.minY))
     }
 }
 

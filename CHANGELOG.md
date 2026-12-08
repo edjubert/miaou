@@ -12,9 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optional **snow** over the whole screen: one transparent click-through window
   per selected display, flakes with their own terminal speed and sway, and a
   bank that piles up along the bottom edge and melts slowly. The walking cat
-  ploughs the bank it crosses, leaving a slope the snowfall fills back in. Five
-  intensity steps ported from CadencR's season mode, off by default, stopped by
-  the Reduce Motion setting.
+  ploughs the bank it crosses, leaving a slope the snowfall fills back in, and
+  the moving pointer wipes the snow it sweeps. Five intensity steps ported from
+  CadencR's season mode, off by default, stopped by the Reduce Motion setting.
 
 ## [0.6.8] - 2026-12-08
 

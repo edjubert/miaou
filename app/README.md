@@ -163,6 +163,10 @@ The walking cat ploughs the bank it crosses. It clears the snow under its body
 and leaves a slope on each side, so the trail reads as shoved aside, then the
 snowfall fills it back in. A cat hopping above the bank leaves it alone.
 
+The pointer wipes the bank too, but only while it moves: the stroke drawn since
+the previous frame is swept as one box, so a quick flick leaves a clean trail,
+and a cursor parked on the snow digs nothing.
+
 The option is off by default and the app runs no timer at all while it is off.
 Turning on the **Reduce Motion** accessibility setting stops the snow, whatever
 the app setting says.

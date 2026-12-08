@@ -90,8 +90,10 @@ final class SnowController {
         let elapsed = min(max(now - previousTime, 0), 0.1)
         previousTime = now
         let feet = pets?.petFrames ?? []
+        let pointer = NSEvent.mouseLocation
         for panel in panels.values {
-            panel.tick(elapsed: elapsed, obstacles: panel.localFrames(feet))
+            panel.tick(elapsed: elapsed,
+                       obstacles: panel.localFrames(feet) + panel.pointerStroke(to: pointer))
         }
     }
 }
@@ -134,6 +136,27 @@ private final class SnowPanel: NSPanel {
         guard frame != display.frame else { return }
         setFrame(display.frame, display: false)
         snowView.frame = CGRect(origin: .zero, size: display.frame.size)
+    }
+
+    private var lastPointer: CGPoint?
+
+    /// The stroke the pointer drew across this display since the last tick,
+    /// as a box wide enough to wipe the bank it crossed. Empty when the
+    /// pointer is elsewhere or has not moved: a resting cursor should not
+    /// dig a hole in the snow.
+    func pointerStroke(to screenPoint: CGPoint) -> [CGRect] {
+        guard let local = SnowGeometry.viewPoint(screenPoint, displayFrame: display.frame) else {
+            lastPointer = nil
+            return []
+        }
+        let previous = lastPointer ?? local
+        lastPointer = local
+        guard local != previous else { return [] }
+        let radius = SnowField.pointerRadius
+        return [CGRect(x: min(previous.x, local.x) - radius,
+                       y: min(previous.y, local.y) - radius,
+                       width: abs(local.x - previous.x) + radius * 2,
+                       height: abs(local.y - previous.y) + radius * 2)]
     }
 
     /// Screen frames translated into this panel's own coordinates, where y

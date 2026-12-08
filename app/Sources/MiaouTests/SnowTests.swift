@@ -195,6 +195,50 @@ final class SnowTests: XCTestCase {
         XCTAssertGreaterThan(field.drift[column], before[column] * 0.9)
     }
 
+    /// A screen point maps into the display it hits, and nowhere else.
+    func testThePointerMapsIntoItsDisplayOnly() {
+        let builtIn = CGRect(x: 378, y: -1117, width: 1728, height: 1117)
+        XCTAssertEqual(SnowGeometry.viewPoint(CGPoint(x: 478, y: -10), displayFrame: builtIn),
+                       CGPoint(x: 100, y: 10))
+        XCTAssertEqual(SnowGeometry.viewPoint(CGPoint(x: 378, y: -1117), displayFrame: builtIn),
+                       CGPoint(x: 0, y: 1117), "the bottom left corner is the bottom of the view")
+        XCTAssertNil(SnowGeometry.viewPoint(CGPoint(x: 100, y: 500), displayFrame: builtIn))
+    }
+
+    /// The pointer wipes the bank only where it crosses it: a box near the
+    /// bottom clears its columns, the same box high on the screen does not
+    /// touch the snow.
+    func testThePointerWipesTheBankItCrosses() {
+        let size = CGSize(width: 800, height: 600)
+        var field = SnowField()
+        run(&field, seconds: 40, size: size, intensity: .blizzard)
+        let before = field.drift
+        XCTAssertGreaterThan(before.max() ?? 0, 1)
+        let radius = SnowField.pointerRadius
+        let onTheBank = CGRect(x: 300 - radius, y: size.height - 20 - radius,
+                               width: radius * 2, height: radius * 2)
+        var random = Seeded(state: 21)
+        field.advance(by: 1 / 30, size: size, intensity: .blizzard,
+                      obstacles: [onTheBank], using: &random)
+        let width = SnowField.columnWidth
+        for column in before.indices {
+            let x = (CGFloat(column) + 0.5) * width
+            if x > 300 - radius, x < 300 + radius {
+                XCTAssertEqual(field.drift[column], 0, accuracy: 0.001,
+                               "the pointer left snow at x=\(x)")
+            }
+        }
+        // The same box high above the bank leaves it alone.
+        var high = SnowField()
+        run(&high, seconds: 40, size: size, intensity: .blizzard)
+        let untouched = high.drift
+        let inTheAir = CGRect(x: 300 - radius, y: 200, width: radius * 2, height: radius * 2)
+        high.advance(by: 1 / 30, size: size, intensity: .blizzard,
+                     obstacles: [inTheAir], using: &random)
+        let column = Int(300 / width)
+        XCTAssertGreaterThan(high.drift[column], untouched[column] * 0.9)
+    }
+
     func testSnowSettingsReadTheDefaultsWithAReferenceFallback() {
         let defaults = UserDefaults(suiteName: "miaou-test-snow")!
         for key in ["snowEnabled", "snowIntensity", "snowScreens"] {
