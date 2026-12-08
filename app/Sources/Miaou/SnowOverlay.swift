@@ -55,14 +55,14 @@ final class SnowController {
     }
 
     /// macOS switches the desktop of one display, and the notification does
-    /// not say which. The screen with keyboard focus is the one whose space
-    /// moved, so the pointer is only a fallback.
+    /// not say which. With separate spaces the switch follows the pointer, so
+    /// its display is the one whose space moved; keyboard focus can sit on
+    /// another display, so it is only a fallback.
     private func applySpaceChange() {
         guard !panels.isEmpty else { return }
         let pointer = NSEvent.mouseLocation
-        let target = NSScreen.main?.frame
-        let panel = panels.values.first { $0.display.frame == target }
-            ?? panels.values.first { $0.display.frame.contains(pointer) }
+        let panel = panels.values.first { $0.display.frame.contains(pointer) }
+            ?? panels.values.first { $0.display.frame == NSScreen.main?.frame }
         panel?.spaceChanged()
     }
 
