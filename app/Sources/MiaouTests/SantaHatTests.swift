@@ -22,14 +22,14 @@ final class SantaHatTests: XCTestCase {
                        "no cell carries two tones")
         let byRow = Dictionary(grouping: dots, by: \.row)
         // White brim across the head, then a cone that narrows and leans
-        // right, and the pompom on its tip.
+        // left, and the pompom on its tip.
         XCTAssertEqual(byRow[3]?.map(\.col), Array(13...21))
         XCTAssertEqual(byRow[3]?.map(\.tone), Array(repeating: .trim, count: 9))
         XCTAssertEqual(byRow[2]?.map(\.col), Array(14...20))
         XCTAssertEqual(byRow[1]?.map(\.col), Array(15...19))
-        XCTAssertEqual(byRow[0]?.map(\.col), [16, 17, 18, 19])
-        XCTAssertEqual(byRow[-1]?.map(\.col), [17, 18, 19])
-        XCTAssertEqual(byRow[-2]?.map(\.col), [19])
+        XCTAssertEqual(byRow[0]?.map(\.col), [15, 16, 17, 18])
+        XCTAssertEqual(byRow[-1]?.map(\.col), [15, 16, 17])
+        XCTAssertEqual(byRow[-2]?.map(\.col), [15])
         XCTAssertEqual(byRow[-2]?.map(\.tone), [.trim])
         XCTAssertEqual(Set(byRow[-1]?.map(\.tone) ?? []), [.felt])
     }

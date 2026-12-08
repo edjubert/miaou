@@ -8,7 +8,7 @@ import AppKit
 ///
 /// Shape, six rows from the brim up: a white brim two rows below the crown
 /// of the head, as wide as the head, then a red cone that narrows and
-/// leans right, and a white pompom on top. Sitting that low on the head is
+/// leans left, and a white pompom on top. Sitting that low on the head is
 /// what makes the hat look worn rather than perched.
 enum SantaHat {
     /// Two tones only: the felt and its trim. A third shade would blur
@@ -35,7 +35,7 @@ enum SantaHat {
 
     /// Cells of the hat for a crown whose top row is `row` and whose
     /// middle column is `col`. Widths from the brim up: 9, 7, 5, 4, 3 and
-    /// the pompom, so the brim covers the ears and the cone leans right.
+    /// the pompom, so the brim covers the ears and the cone leans left.
     static func dots(crownRow row: Int, crownCol col: Int) -> [Dot] {
         var dots: [Dot] = []
         func add(_ cols: ClosedRange<Int>, _ row: Int, _ tone: Tone) {
@@ -46,9 +46,9 @@ enum SantaHat {
         add((col - 4)...(col + 4), row + brim, .trim)
         add((col - 3)...(col + 3), row + 1, .felt)
         add((col - 2)...(col + 2), row, .felt)
-        add((col - 1)...(col + 2), row - 1, .felt)
-        add(col...(col + 2), row - 2, .felt)
-        dots.append(Dot(col: col + 2, row: row - rise, tone: .trim))
+        add((col - 2)...(col + 1), row - 1, .felt)
+        add((col - 2)...col, row - 2, .felt)
+        dots.append(Dot(col: col - 2, row: row - rise, tone: .trim))
         return dots
     }
 
