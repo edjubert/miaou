@@ -14,9 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bank that piles up along the bottom edge and melts slowly. The walking cat
   ploughs the bank it crosses, leaving a slope the snowfall fills back in, and
   the moving pointer wipes the snow it sweeps. The removed snow is thrown in the
-  air, falls back and fades instead of vanishing. Five intensity steps ported
-  from CadencR's season mode, off by default, stopped by the Reduce Motion
-  setting.
+  air, falls back and fades instead of vanishing, switching desktop throws the
+  whole bank away, and a saturated bank keeps its relief instead of flattening
+  into a bar. Five intensity steps ported from CadencR's season mode, off by
+  default, stopped by the Reduce Motion setting.
 
 ## [0.6.8] - 2026-12-08
 

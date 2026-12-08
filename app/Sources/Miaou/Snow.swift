@@ -108,6 +108,9 @@ struct SnowField {
     /// stroke clears hundreds of columns and must not become a snowstorm.
     static let puffsPerSweep = 7
     static let puffCap = 90
+    /// A whole bank flying at a space change is a once-in-a-while event, so
+    /// it may throw more than a sweep does.
+    static let bankLift = 140
     /// Puffs fly up, come back under gravity and fade over their short life.
     static let puffGravity: CGFloat = 700
     static let puffLife: ClosedRange<CGFloat> = 0.7...1.3
@@ -185,10 +188,11 @@ struct SnowField {
     /// Throws a small clump of snow up from `point`, one particle per point
     /// of bank height removed.
     private mutating func lift(_ removed: CGFloat, at point: CGPoint,
+                               cap: Int = SnowField.puffCap,
                                using random: inout some RandomNumberGenerator) {
         let count = min(3, max(1, Int(removed)))
         for _ in 0..<count {
-            guard puffs < Self.puffCap else { return }
+            guard puffs < cap else { return }
             let life = CGFloat.random(in: Self.puffLife, using: &random)
             flakes.append(Snowflake(
                 kind: .puff,
@@ -301,7 +305,35 @@ struct SnowField {
         for (offset, weight) in weights.enumerated() {
             let column = index + offset - 2
             guard drift.indices.contains(column) else { continue }
-            drift[column] = min(Self.deepestDrift, drift[column] + mass * weight)
+            drift[column] = min(Self.ceiling(forColumn: column),
+                                drift[column] + mass * weight)
+        }
+    }
+
+    /// Depth one column fills to. Slightly different from its neighbours, so
+    /// a bank at its maximum keeps a relief instead of flattening into a bar
+    /// the moment it saturates.
+    static func ceiling(forColumn column: Int) -> CGFloat {
+        let relief = sin(CGFloat(column) * 0.7) * 0.6 + sin(CGFloat(column) * 0.23 + 1.7) * 0.4
+        return deepestDrift * (0.85 + 0.15 * relief)
+    }
+
+    /// The desktop changed: the whole bank is thrown in the air and the
+    /// ground is left bare.
+    mutating func liftBank(size: CGSize, using random: inout some RandomNumberGenerator) {
+        let filled = drift.indices.filter { drift[$0] > 0.1 }
+        guard let first = filled.first, let last = filled.last else { return }
+        let step = max(1, filled.count / Self.bankLift)
+        for column in stride(from: first, through: last, by: step)
+        where drift[column] > 0.1 {
+            guard puffs < Self.bankLift else { break }
+            lift(drift[column],
+                 at: CGPoint(x: (CGFloat(column) + 0.5) * Self.columnWidth,
+                             y: size.height - drift[column]),
+                 cap: Self.bankLift, using: &random)
+        }
+        for column in drift.indices {
+            drift[column] = 0
         }
     }
 

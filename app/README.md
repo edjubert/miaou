@@ -172,6 +172,14 @@ down under its own gravity and fades out over about a second, without settling
 again. A single sweep throws a handful of puffs, and ninety at most live at
 once, so a fast flick never turns into a snowstorm.
 
+Switching desktop throws the whole bank in the air and leaves the ground bare,
+so a new space never inherits snow it did not earn. The bank then fills again
+from nothing.
+
+A full bank keeps its relief: each column has its own ceiling, a fraction
+deeper or shallower than the deepest drift, so the snow tops out in soft
+undulations instead of flattening into a bar.
+
 The option is off by default and the app runs no timer at all while it is off.
 Turning on the **Reduce Motion** accessibility setting stops the snow, whatever
 the app setting says.

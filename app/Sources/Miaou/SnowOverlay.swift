@@ -38,12 +38,25 @@ final class SnowController {
         .receive(on: RunLoop.main)
         .sink { [weak self] _ in self?.updateSettings() }
         .store(in: &observations)
+        // A desktop switch takes the accumulated snow with it: the bank is
+        // thrown in the air rather than left to hang over the new space.
+        NSWorkspace.shared.notificationCenter.publisher(
+            for: NSWorkspace.activeSpaceDidChangeNotification
+        )
+        .receive(on: RunLoop.main)
+        .sink { [weak self] _ in self?.liftBanks() }
+        .store(in: &observations)
         updateSettings()
     }
 
     func stop() {
         removePanels()
         observations.removeAll()
+    }
+
+    private func liftBanks() {
+        guard !panels.isEmpty else { return }
+        panels.values.forEach { $0.liftBank() }
     }
 
     private func removePanels() {
@@ -171,6 +184,11 @@ private final class SnowPanel: NSPanel {
         }
     }
 
+    /// Throws the whole bank of this screen in the air.
+    func liftBank() {
+        snowView.liftBank()
+    }
+
     func tick(elapsed: TimeInterval, obstacles: [CGRect]) {
         snowView.obstacles = obstacles
         snowView.advance(by: CGFloat(elapsed))
@@ -250,6 +268,18 @@ final class SnowView: NSView {
             updateBank()
         }
         CATransaction.commit()
+    }
+
+    /// The desktop changed: the bank leaves the ground at once, so the next
+    /// space never shows snow it did not earn.
+    func liftBank() {
+        field.liftBank(size: bounds.size, using: &random)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        bankLayer.path = nil
+        syncFlakeLayers()
+        CATransaction.commit()
+        sinceBankUpdate = 0
     }
 
     private func syncFlakeLayers() {

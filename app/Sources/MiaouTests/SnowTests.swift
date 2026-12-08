@@ -280,6 +280,44 @@ final class SnowTests: XCTestCase {
         XCTAssertEqual(field.puffs, 0, "puffs never disappear")
     }
 
+    /// A bank at its maximum keeps a relief: every column has its own depth,
+    /// so the top never flattens into a bar.
+    func testAFullBankKeepsItsRelief() {
+        let size = CGSize(width: 1200, height: 700)
+        var field = SnowField()
+        run(&field, seconds: 240, size: size, intensity: .blizzard)
+        let heights = field.drift
+        XCTAssertGreaterThan(heights.max() ?? 0, SnowField.deepestDrift * 0.6)
+        for column in heights.indices {
+            XCTAssertLessThanOrEqual(heights[column],
+                                     SnowField.ceiling(forColumn: column) + 0.001,
+                                     "column \(column) passed its ceiling")
+        }
+        XCTAssertGreaterThan((heights.max() ?? 0) - (heights.min() ?? 0), 1.5,
+                             "a saturated bank should not be flat")
+        // The ceiling itself varies from column to column.
+        let ceilings = (0..<40).map { SnowField.ceiling(forColumn: $0) }
+        XCTAssertGreaterThan((ceilings.max() ?? 0) - (ceilings.min() ?? 0), 1,
+                             "the ceiling is the same everywhere")
+    }
+
+    /// A desktop switch throws the whole bank: the ground is left bare and
+    /// the snow is in the air.
+    func testChangingDesktopThrowsTheBank() {
+        let size = CGSize(width: 1200, height: 700)
+        var field = SnowField()
+        run(&field, seconds: 60, size: size, intensity: .blizzard)
+        XCTAssertGreaterThan(field.drift.max() ?? 0, 1)
+        var random = Seeded(state: 13)
+        field.liftBank(size: size, using: &random)
+        XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "the bank stayed on the ground")
+        XCTAssertGreaterThan(field.puffs, 10)
+        XCTAssertLessThanOrEqual(field.puffs, SnowField.bankLift)
+        // And the sky fills again afterwards.
+        run(&field, seconds: 20, size: size, intensity: .blizzard)
+        XCTAssertGreaterThan(field.drift.max() ?? 0, 0.5)
+    }
+
     func testSnowSettingsReadTheDefaultsWithAReferenceFallback() {
         let defaults = UserDefaults(suiteName: "miaou-test-snow")!
         for key in ["snowEnabled", "snowIntensity", "snowScreens"] {
