@@ -544,7 +544,7 @@ final class DesktopPetTests: XCTestCase {
 
     /// The hat is drawn on top of the pose: the dots view gains the hat
     /// dots and keeps every pet dot.
-    func testSantaHatDrawsExtraDotsAboveTheHead() throws {
+    func testSantaHatDrawsTheHatDots() throws {
         for pet in BarPet.allCases {
             let hatted = DesktopPetSize.medium.dimensions(for: pet, hat: true)
             let plain = DesktopPetSize.medium.dimensions(for: pet)
@@ -553,15 +553,19 @@ final class DesktopPetTests: XCTestCase {
             let withoutHat = DesktopPetView(pet: pet, size: plain, backingScaleFactor: 1)
             withoutHat.show(frame: 0, mirrored: false, colored: true, glassTransparency: 1)
             let added = try opaquePixels(withHat.subviews[1]) - opaquePixels(withoutHat.subviews[1])
-            // Pixel-aligned grid: the difference is the 15 hat dots, give
-            // or take the rounding of one edge per dot. They are bolder
-            // than the pet dots and never grow past a one pixel gap.
+            // Pixel-aligned grid: the difference is the hat dots that do
+            // not cover a dot of the pet, give or take the rounding of one
+            // edge per dot.
+            let petCells = pet.visibleDots(frame: 0)
+            let pose = petCells.map { (col: $0 / 32, row: $0 % 32) }
+            let hatCells = Set(pet.hatDots(for: pose).map { $0.col * 32 + $0.row })
+            let uncovered = hatCells.subtracting(petCells).count
             let metrics = pet.dotMetrics(size: hatted, scale: 1)
             let pixelScale = CGFloat(try bitmap(withHat.subviews[1]).pixelsHigh) / hatted.height
-            let side = min(metrics.cell - metrics.gap + SantaHat.growth, metrics.cell - 1)
-            let expected = 15 * side * side * pixelScale * pixelScale
-            XCTAssertEqual(Double(added), Double(expected), accuracy: 15 * 2 * side * pixelScale,
-                           "\(pet) does not draw the 15 hat dots")
+            let side = metrics.cell - metrics.gap
+            let expected = Double(uncovered) * side * side * pixelScale * pixelScale
+            XCTAssertEqual(Double(added), expected, accuracy: Double(uncovered) * 2 * side * pixelScale,
+                           "\(pet) does not draw the hat dots")
             // Mirroring, the walk direction, never drops the hat.
             let forward = try opaquePixels(withHat.subviews[1])
             withHat.show(frame: 0, mirrored: true, colored: true, glassTransparency: 1)

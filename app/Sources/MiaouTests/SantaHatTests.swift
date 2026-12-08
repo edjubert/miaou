@@ -16,32 +16,42 @@ final class SantaHatTests: XCTestCase {
 
     func testHatShapeRestsOnTheCrown() {
         let dots = SantaHat.dots(crownRow: 1, crownCol: 17)
-        XCTAssertEqual(dots.count, 15)
+        // Six rows, from the brim on the head to the pompom.
+        XCTAssertEqual(dots.count, 29)
+        XCTAssertEqual(Set(dots.map { "\($0.col),\($0.row)" }).count, dots.count,
+                       "no cell carries two tones")
         let byRow = Dictionary(grouping: dots, by: \.row)
-        // White brim over the ears, red cone, then a tip leaning right.
-        XCTAssertEqual(byRow[0]?.map(\.col), Array(14...20))
-        XCTAssertEqual(byRow[0]?.map(\.tone), Array(repeating: .trim, count: 7))
-        XCTAssertEqual(byRow[-1]?.map(\.col), Array(15...19))
-        XCTAssertEqual(byRow[-1]?.map(\.tone), Array(repeating: .felt, count: 5))
-        XCTAssertEqual(byRow[-2]?.map(\.col), [18, 19, 20])
-        XCTAssertEqual(byRow[-2]?.map(\.tone), [.felt, .felt, .trim])
+        // White brim across the head, then a cone that narrows and leans
+        // right, and the pompom on its tip.
+        XCTAssertEqual(byRow[3]?.map(\.col), Array(13...21))
+        XCTAssertEqual(byRow[3]?.map(\.tone), Array(repeating: .trim, count: 9))
+        XCTAssertEqual(byRow[2]?.map(\.col), Array(14...20))
+        XCTAssertEqual(byRow[1]?.map(\.col), Array(15...19))
+        XCTAssertEqual(byRow[0]?.map(\.col), [16, 17, 18, 19])
+        XCTAssertEqual(byRow[-1]?.map(\.col), [17, 18, 19])
+        XCTAssertEqual(byRow[-2]?.map(\.col), [19])
+        XCTAssertEqual(byRow[-2]?.map(\.tone), [.trim])
+        XCTAssertEqual(Set(byRow[-1]?.map(\.tone) ?? []), [.felt])
     }
 
-    /// Every pose of both pets, hat on: no dot of the hat replaces a dot
-    /// of the pet, and the brim always sits on the row above the head.
-    func testHatNeverHidesThePetAndFollowsTheCrown() {
+    /// Every pose of both pets, hat on: the hat hangs from the crown, so
+    /// its brim sits two rows down the head and its top three rows above,
+    /// and it spreads at most one cell past the ear line.
+    func testHatHangsFromTheCrown() {
         func check<P: PetGlyph>(_ pet: P.Type) {
-            for (index, frame) in P.frames.enumerated() {
-                let cells = Set(frame.map(key))
+            for index in P.frames.indices {
                 let crown = crownRow(pet, frame: index)
                 let middle = (P.crownColumns.lowerBound + P.crownColumns.upperBound) / 2
                 let dots = SantaHat.dots(crownRow: crown, crownCol: middle)
+                XCTAssertEqual(dots.map(\.row).max(), crown + SantaHat.brim,
+                               "frame \(index) brim must sit on the head")
+                XCTAssertEqual(dots.map(\.row).min(), crown - SantaHat.rise,
+                               "frame \(index) top must stay above the head")
+                let head = P.crownColumns.lowerBound - 1...P.crownColumns.upperBound + 1
                 for dot in dots {
-                    XCTAssertFalse(cells.contains(key((dot.col, dot.row))),
-                                   "frame \(index) hat dot \(dot.col),\(dot.row)")
+                    XCTAssertTrue(head.contains(dot.col),
+                                  "frame \(index) hat dot \(dot.col),\(dot.row) leaves the head")
                 }
-                XCTAssertEqual(dots.map(\.row).max(), crown - 1,
-                               "frame \(index) brim must rest on the head")
             }
         }
         check(Chaton.self)
@@ -51,12 +61,12 @@ final class SantaHatTests: XCTestCase {
     /// The chaton lowers its head for frames 11-20 (eyes closed): the hat
     /// follows it instead of floating one row above.
     func testHatFollowsANoddingHead() {
-        XCTAssertEqual(BarPet.chaton.hatDots(for: Chaton.frames[0]).map(\.row).max(), 0)
-        XCTAssertEqual(BarPet.chaton.hatDots(for: Chaton.frames[14]).map(\.row).max(), 1)
-        XCTAssertEqual(BarPet.chaton.hatDots(for: Chaton.frames[26]).map(\.row).max(), 0)
+        XCTAssertEqual(BarPet.chaton.hatDots(for: Chaton.frames[0]).map(\.row).max(), 3)
+        XCTAssertEqual(BarPet.chaton.hatDots(for: Chaton.frames[14]).map(\.row).max(), 4)
+        XCTAssertEqual(BarPet.chaton.hatDots(for: Chaton.frames[26]).map(\.row).max(), 3)
         // The chonk wakes up: its ears rise, and the hat rises with them.
-        XCTAssertEqual(BarPet.chonk.hatDots(for: Chonk.frames[0]).map(\.row).max(), 0)
-        XCTAssertEqual(BarPet.chonk.hatDots(for: Chonk.frames[16]).map(\.row).max(), -1)
+        XCTAssertEqual(BarPet.chonk.hatDots(for: Chonk.frames[0]).map(\.row).max(), 3)
+        XCTAssertEqual(BarPet.chonk.hatDots(for: Chonk.frames[16]).map(\.row).max(), 2)
     }
 
     /// The taller crop keeps the width and the bottom of the bar crop, so
@@ -123,52 +133,6 @@ final class SantaHatTests: XCTestCase {
             let trim = SantaHat.color(.trim, colored: colored).usingColorSpace(.deviceRGB)!
             XCTAssertGreaterThan(trim.redComponent, 0.9, "the trim must stay pale")
         }
-    }
-
-    /// The hat hangs a few device pixels lower than the pet lattice and
-    /// its dots are bolder, without ever growing into one solid block.
-    func testHatSitsLowerAndBolderThanThePetLattice() {
-        for pet in BarPet.allCases {
-            for size in DesktopPetSize.allCases {
-                let dimensions = size.dimensions(for: pet, hat: true)
-                let dots = pet.hatDots(for: frameCells(pet, frame: 0))
-                let cells = dots.map { (col: $0.col, row: $0.row) }
-                for scale in [CGFloat(0), 1, 2] {
-                    let unit = max(scale, 1)
-                    let metrics = pet.dotMetrics(size: dimensions, scale: scale,
-                                                 window: pet.hatWindow)
-                    let lattice = pet.cellRects(cells, size: dimensions, scale: scale,
-                                                window: pet.hatWindow)
-                    let hat = SantaHat.rects(lattice, cell: metrics.cell, scale: scale)
-                    XCTAssertEqual(hat.count, lattice.count)
-                    for (before, after) in zip(lattice, hat) {
-                        XCTAssertEqual(after.midX, before.midX, accuracy: 0.001,
-                                       "dots grow around their centre")
-                        XCTAssertEqual(after.midY - before.midY, SantaHat.drop / unit,
-                                       accuracy: 0.001, "the hat sits lower")
-                        // Three pixels bolder, capped by one pixel of gap.
-                        let boldest = min(before.width + SantaHat.growth / unit,
-                                          metrics.cell - 1 / unit)
-                        XCTAssertEqual(after.width, boldest, accuracy: 0.001,
-                                       "\(pet) \(size) scale \(scale) hat weight")
-                        XCTAssertLessThanOrEqual(after.width, metrics.cell - 1 / unit + 0.001,
-                                                 "hat dots never merge at \(pet) \(size)")
-                    }
-                }
-            }
-        }
-        // At the default size of the chaton the three pixels land whole:
-        // the dot pitch has just enough slack for them.
-        let dimensions = DesktopPetSize.medium.dimensions(for: .chaton, hat: true)
-        let dots = BarPet.chaton.hatDots(for: frameCells(.chaton, frame: 0))
-        let cells = dots.map { (col: $0.col, row: $0.row) }
-        let metrics = BarPet.chaton.dotMetrics(size: dimensions, scale: 2,
-                                               window: BarPet.chaton.hatWindow)
-        let lattice = BarPet.chaton.cellRects(cells, size: dimensions, scale: 2,
-                                              window: BarPet.chaton.hatWindow)
-        let hat = SantaHat.rects(lattice, cell: metrics.cell, scale: 2)
-        XCTAssertEqual(hat[0].width - lattice[0].width, SantaHat.growth / 2, accuracy: 0.001,
-                       "the hat is not three pixels bolder at size M")
     }
 
     private func frameCells(_ pet: BarPet, frame: Int) -> [(col: Int, row: Int)] {

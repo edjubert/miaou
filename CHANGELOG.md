@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Optional **Santa hat** on the desktop cat: brim, hat and pompom drawn on the
-  same dot grid, a few device pixels lower and bolder than the pet dots so it
+- Optional **Santa hat** on the desktop cat: a white brim across the head, a red
+  cone and a white pompom, six dot rows tall and drawn over the crown so it
   reads as worn. The companion grows three dot rows taller to fit it, so the cat
   keeps its dot size and stands on the same line, and the hat follows the head
   when the cat lies down.
