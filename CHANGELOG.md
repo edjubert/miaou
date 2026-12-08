@@ -15,8 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ploughs the bank it crosses, leaving a slope the snowfall fills back in, and
   the moving pointer wipes the snow it sweeps. The removed snow is thrown in the
   air, falls back and fades instead of vanishing, and a saturated bank keeps
-  its relief instead of flattening into a bar. Switching desktop drops the bank
-  on that screen alone and shakes the airborne snow like a snow globe. Five
+  its relief instead of flattening into a bar. The snow belongs to the desktop
+  it snowed on, so switching desktop takes it away as soon as the slide starts:
+  it comes back on the new desktop with a bare ground and a snow globe shake
+  for the airborne flakes. Five
   intensity steps ported from CadencR's season mode, off by default, stopped by
   the Reduce Motion setting.
 

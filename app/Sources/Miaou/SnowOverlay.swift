@@ -139,7 +139,10 @@ private final class SnowPanel: NSPanel {
         ignoresMouseEvents = true
         hidesOnDeactivate = false
         level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        // The snow belongs to the desktop it snowed on, unlike the cat: when
+        // the space slides away it leaves with it, at the very start of the
+        // animation, and comes back on the next space with a bare ground.
+        collectionBehavior = [.moveToActiveSpace, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         animationBehavior = .none
         isMovable = false
         contentView = snowView
@@ -191,8 +194,10 @@ private final class SnowPanel: NSPanel {
         }
     }
 
-    /// The desktop of this screen changed.
+    /// The desktop of this screen changed: the panel follows to the new
+    /// space, where the ground starts bare.
     func spaceChanged() {
+        orderFrontRegardless()
         snowView.spaceChanged()
     }
 
