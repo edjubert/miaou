@@ -97,7 +97,6 @@ private final class SnowPanel: NSPanel {
 
     init(display: DesktopPetDisplay, intensity: SnowIntensity) {
         snowView = SnowView(frame: CGRect(origin: .zero, size: display.frame.size),
-                            pixelScale: display.backingScaleFactor,
                             intensity: intensity)
         super.init(contentRect: display.frame, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
@@ -126,7 +125,6 @@ private final class SnowPanel: NSPanel {
         guard frame != display.frame else { return }
         setFrame(display.frame, display: false)
         snowView.frame = CGRect(origin: .zero, size: display.frame.size)
-        snowView.pixelScale = display.backingScaleFactor
     }
 
     func tick(elapsed: TimeInterval) {
@@ -141,7 +139,6 @@ private final class SnowPanel: NSPanel {
 /// a quarter of a core; moving layer positions is left to the GPU instead.
 final class SnowView: NSView {
     var intensity: SnowIntensity
-    var pixelScale: CGFloat
 
     private var field = SnowField()
     private var random = SystemRandomNumberGenerator()
@@ -162,16 +159,16 @@ final class SnowView: NSView {
     private var flakeLayers: [CALayer] = []
     private var sinceBankUpdate: CGFloat = 1
 
-    init(frame: CGRect, pixelScale: CGFloat, intensity: SnowIntensity) {
+    init(frame: CGRect, intensity: SnowIntensity) {
         self.intensity = intensity
-        self.pixelScale = pixelScale
         super.init(frame: frame)
         wantsLayer = true
         layer?.isGeometryFlipped = true
         layerContentsRedrawPolicy = .never
         bankLayer.fillColor = CGColor(red: 0.988, green: 0.992, blue: 1, alpha: 0.95)
-        bankLayer.strokeColor = CGColor(red: 1, green: 1, blue: 1, alpha: 0.9)
-        bankLayer.lineWidth = 1 / max(pixelScale, 1)
+        // No stroke: the outline would trace the bottom and the sides of
+        // the screen as well as the crest.
+        bankLayer.strokeColor = nil
         bankLayer.frame = bounds
         layer?.addSublayer(bankLayer)
     }
@@ -231,27 +228,35 @@ final class SnowView: NSView {
     }
 
     /// The bank along the bottom edge: a filled silhouette of the height
-    /// field, with a lighter crest so it reads as snow and not as a bar.
+    /// field, restricted to the columns that hold snow. A path across the
+    /// whole width would draw a hairline over the entire screen as soon as
+    /// one flake lands.
     private func updateBank() {
-        let heights = smoothedDrift()
-        guard heights.count > 1, heights.contains(where: { $0 > 1.2 }) else {
-            bankLayer.path = nil
-            return
-        }
-        // The backing layer of a flipped view draws with y growing down, the
-        // same space the flake sprites use: the bank hangs on the bottom
-        // edge, at y = bounds.height.
-        let bottom = bounds.height
+        bankLayer.path = Self.bankPath(heights: smoothedDrift(),
+                                       columnWidth: SnowField.columnWidth,
+                                       bottom: bounds.height)
+    }
+
+    /// Silhouette of a bank, in the layer's y-down space: from the bottom
+    /// edge of the screen up to each column height, over the snow only.
+    static func bankPath(heights: [CGFloat], columnWidth: CGFloat,
+                         bottom: CGFloat) -> CGPath? {
+        guard columnWidth > 0, heights.count > 1,
+              let first = heights.firstIndex(where: { $0 > 0.6 }),
+              let last = heights.lastIndex(where: { $0 > 0.6 })
+        else { return nil }
         let path = CGMutablePath()
-        path.move(to: CGPoint(x: 0, y: bottom))
-        for (index, column) in heights.enumerated() {
-            let x = CGFloat(index) * SnowField.columnWidth
-            path.addLine(to: CGPoint(x: x, y: bottom - column))
+        path.move(to: CGPoint(x: CGFloat(first) * columnWidth, y: bottom))
+        for index in first...last {
+            path.addLine(to: CGPoint(x: CGFloat(index) * columnWidth,
+                                     y: bottom - heights[index]))
         }
-        path.addLine(to: CGPoint(x: bounds.width, y: bottom - (heights.last ?? 0)))
-        path.addLine(to: CGPoint(x: bounds.width, y: bottom))
+        // One column past the last one, so its snow reaches its full width.
+        path.addLine(to: CGPoint(x: CGFloat(last + 1) * columnWidth,
+                                 y: bottom - heights[last]))
+        path.addLine(to: CGPoint(x: CGFloat(last + 1) * columnWidth, y: bottom))
         path.closeSubpath()
-        bankLayer.path = path
+        return path
     }
 
     /// Neighbouring columns averaged, so the crest curves instead of

@@ -134,6 +134,22 @@ final class SnowTests: XCTestCase {
         XCTAssertFalse(field.flakes.isEmpty)
     }
 
+    /// The bank covers the columns that hold snow, not the whole screen: a
+    /// full-width path drew a hairline across it as soon as one flake landed.
+    func testTheBankPathOnlyCoversTheColumnsThatHoldSnow() throws {
+        let width = SnowField.columnWidth
+        let single = try XCTUnwrap(SnowView.bankPath(heights: [0, 0, 2, 0, 0],
+                                                     columnWidth: width, bottom: 500))
+        XCTAssertEqual(single.boundingBox.width, width, accuracy: 0.001)
+        XCTAssertEqual(single.boundingBox.maxY, 500, accuracy: 0.001)
+        XCTAssertEqual(single.boundingBox.minY, 498, accuracy: 0.001)
+        XCTAssertNil(SnowView.bankPath(heights: [0, 0, 0, 0], columnWidth: width, bottom: 500))
+        XCTAssertNil(SnowView.bankPath(heights: [], columnWidth: width, bottom: 500))
+        let full = try XCTUnwrap(SnowView.bankPath(heights: [1, 2, 3, 1],
+                                                   columnWidth: width, bottom: 500))
+        XCTAssertEqual(full.boundingBox.width, 4 * width, accuracy: 0.001)
+    }
+
     func testSnowSettingsReadTheDefaultsWithAReferenceFallback() {
         let defaults = UserDefaults(suiteName: "miaou-test-snow")!
         for key in ["snowEnabled", "snowIntensity", "snowScreens"] {
@@ -162,8 +178,7 @@ final class SnowTests: XCTestCase {
     /// which is what keeps a full screen of snow cheap.
     func testTheViewAttachesASpritePerFlakeAndABank() throws {
         let size = CGSize(width: 600, height: 400)
-        let view = SnowView(frame: CGRect(origin: .zero, size: size), pixelScale: 1,
-                            intensity: .blizzard)
+        let view = SnowView(frame: CGRect(origin: .zero, size: size), intensity: .blizzard)
         for _ in 0..<450 {
             view.advance(by: 1 / 30)
         }
