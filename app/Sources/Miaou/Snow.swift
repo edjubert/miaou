@@ -66,28 +66,93 @@ struct Snowflake {
     var velocityY: CGFloat = 1.5
 }
 
-/// One screen's snowfall, and the drift it piles up along the bottom edge.
-/// Pure: the view only draws what `advance` produced, so the whole motion
-/// is testable without a window.
+/// A ledge the snow settles on, in view coordinates with y growing down:
+/// the top edge of a window, or the top of the Dock. The snow piles *above*
+/// `rect.minY`, so a pile of ten points covers `minY - 10 ... minY`.
+struct SnowSurfaceFrame {
+    let id: Int
+    let rect: CGRect
+    /// Deepest pile this ledge holds, in points.
+    let maxHeight: CGFloat
+}
+
+/// What the snow sees around it. The panel refreshes it a few times per
+/// second: windows move, the Dock hides, the cat walks.
+struct SnowScene {
+    var surfaces: [SnowSurfaceFrame] = []
+    /// Footprints the snow is cleared from, in view coordinates: the cat.
+    var obstacles: [CGRect] = []
+    static let empty = SnowScene()
+}
+
+/// One ledge and the bank piled on it, column by column.
+struct SnowSurface {
+    let id: Int
+    /// The ledge itself: the pile grows above `rect.minY`.
+    var rect: CGRect
+    var maxHeight: CGFloat
+    var heights: [CGFloat]
+
+    static func columnCount(width: CGFloat) -> Int {
+        max(1, Int(ceil(width / SnowField.columnWidth)))
+    }
+
+    /// Pile height under `x`, in points.
+    func height(at x: CGFloat) -> CGFloat {
+        guard !heights.isEmpty else { return 0 }
+        let index = min(heights.count - 1,
+                        max(0, Int((x - rect.minX) / SnowField.columnWidth)))
+        return heights[index]
+    }
+
+    /// Y of the top of the pile under `x`: where a flake comes to rest.
+    func pileTop(at x: CGFloat) -> CGFloat {
+        rect.minY - height(at: x)
+    }
+
+    /// Deposits `mass` at `x`, spread over five columns so the bank grows in
+    /// soft piles instead of spikes.
+    mutating func add(_ mass: CGFloat, at x: CGFloat) {
+        let index = min(heights.count - 1,
+                        max(0, Int((x - rect.minX) / SnowField.columnWidth)))
+        let weights: [CGFloat] = [0.15, 0.2, 0.3, 0.2, 0.15]
+        for (offset, weight) in weights.enumerated() {
+            let column = index + offset - 2
+            guard heights.indices.contains(column) else { continue }
+            heights[column] = min(maxHeight, heights[column] + mass * weight)
+        }
+    }
+}
+
+/// One screen's snowfall, the banks it builds on the ledges around it, and
+/// the trail the cat clears. Pure: the view only draws what `advance`
+/// produced, so the whole motion is testable without a window.
 struct SnowField {
-    /// Width of one drift column, in points. Small enough to read as a
-    /// curve, wide enough to keep the array in the hundreds.
+    /// Width of one bank column, in points. Small enough to read as a curve,
+    /// wide enough to keep the arrays in the hundreds.
     static let columnWidth: CGFloat = 6
-    /// Deepest drift, in points. A screen-wide snow bank thicker than this
+    /// Deepest bank, in points. A screen-wide snow bank thicker than this
     /// hides the Dock.
     static let deepestDrift: CGFloat = 26
+    /// Windows keep a thinner ledge than the screen: the pile sits on their
+    /// title bar and must not cover the window below it.
+    static let windowDrift: CGFloat = 10
     /// Flakes a calm screen holds, before the step multiplies them. A full
     /// screen needs far more than an app window to read as snow, hence the
     /// floor: below it the fall looks like dust.
     static let calmFlakes = 60
     static let flakeCap = 320
-    /// Slow melt, in points per second, once the drift is deeper than a
+    /// Slow melt, in points per second, once the bank is deeper than a
     /// dusting: snow on a screen does not stay forever.
     static let meltRate: CGFloat = 0.08
-    static let meltFloor: CGFloat = 1.5
+    static let meltFloor: CGFloat = 0.8
+    /// Half-width of the slope the cat leaves at the edge of its trail.
+    static let trailRamp: CGFloat = 10
+
+    static let floorID = 0
 
     private(set) var flakes: [Snowflake] = []
-    private(set) var drift: [CGFloat] = []
+    private(set) var surfaces: [SnowSurface] = []
     /// Refill credit, so flakes appear at a steady rate.
     private var spawnCredit: CGFloat = 0
 
@@ -96,10 +161,18 @@ struct SnowField {
     /// A field with an existing bank, so the melt can be exercised without
     /// waiting for minutes of snowfall.
     init(drift: [CGFloat]) {
-        self.drift = drift
+        surfaces = [SnowSurface(id: Self.floorID, rect: .zero,
+                                maxHeight: Self.deepestDrift, heights: drift)]
     }
 
-    var isEmpty: Bool { flakes.isEmpty && drift.allSatisfy { $0 < 0.1 } }
+    /// The bank along the bottom edge of the screen.
+    var drift: [CGFloat] {
+        surfaces.first { $0.id == Self.floorID }?.heights ?? []
+    }
+
+    var isEmpty: Bool {
+        flakes.isEmpty && surfaces.allSatisfy { surface in surface.heights.allSatisfy { $0 < 0.1 } }
+    }
 
     /// Flakes the step asks for on a screen of `size`.
     static func targetFlakes(size: CGSize, intensity: SnowIntensity) -> Int {
@@ -108,37 +181,66 @@ struct SnowField {
         return min(flakeCap, max(8, Int((base * intensity.profile.density).rounded())))
     }
 
-    /// Flakes still in the air, and those already on the ground: the view
-    /// draws the drift, the flakes fall in front of it.
+    /// Flakes still in the air, the banks on the ledges around them, and the
+    /// trail the cat cleared this frame.
     mutating func advance<R: RandomNumberGenerator>(by elapsed: CGFloat,
                                                     size: CGSize,
                                                     intensity: SnowIntensity,
+                                                    scene: SnowScene = .empty,
                                                     using random: inout R) {
         let dt = min(max(elapsed, 0), 0.05)
         guard size.width > 0, size.height > 0 else { return }
-        let profile = intensity.profile
-        fitDrift(to: size)
+        syncSurfaces(scene, size: size)
         spawn(by: dt, size: size, intensity: intensity, using: &random)
-        dispatchFalling(by: dt, size: size, profile: profile)
+        dispatchFalling(by: dt, size: size, profile: intensity.profile)
+        clear(obstacles: scene.obstacles)
         melt(by: dt)
     }
 
-    /// The drift height under `x`, in points.
+    /// The bank height under `x`, in points.
     func driftHeight(at x: CGFloat) -> CGFloat {
-        guard !drift.isEmpty, SnowField.columnWidth > 0 else { return 0 }
-        let index = min(drift.count - 1, max(0, Int(x / SnowField.columnWidth)))
-        return drift[index]
+        surfaces.first { $0.id == Self.floorID }?.height(at: x) ?? 0
     }
 
-    private mutating func fitDrift(to size: CGSize) {
-        let columns = max(1, Int(ceil(size.width / Self.columnWidth)))
-        if drift.count != columns {
-            var resized = Array(repeating: CGFloat(0), count: columns)
-            for index in 0..<min(columns, drift.count) {
-                resized[index] = drift[index]
-            }
-            drift = resized
+    /// Keeps the known ledges in step with the screen: new ones start bare,
+    /// moving ones carry their snow, gone ones are dropped.
+    private mutating func syncSurfaces(_ scene: SnowScene, size: CGSize) {
+        var wanted: [(id: Int, rect: CGRect, maxHeight: CGFloat)] = [
+            (Self.floorID, CGRect(x: 0, y: size.height, width: size.width, height: 0),
+             Self.deepestDrift),
+        ]
+        for frame in scene.surfaces where frame.rect.width > 0 {
+            wanted.append((frame.id, frame.rect, frame.maxHeight))
         }
+        var updated: [SnowSurface] = []
+        updated.reserveCapacity(wanted.count)
+        for item in wanted {
+            let columns = SnowSurface.columnCount(width: item.rect.width)
+            if var existing = surfaces.first(where: { $0.id == item.id }) {
+                if existing.heights.count != columns {
+                    existing.heights = Self.resized(existing.heights, to: columns)
+                }
+                if existing.maxHeight != item.maxHeight {
+                    existing.heights = existing.heights.map { min($0, item.maxHeight) }
+                }
+                existing.rect = item.rect
+                existing.maxHeight = item.maxHeight
+                updated.append(existing)
+            } else {
+                updated.append(SnowSurface(id: item.id, rect: item.rect,
+                                           maxHeight: item.maxHeight,
+                                           heights: Array(repeating: 0, count: columns)))
+            }
+        }
+        surfaces = updated
+    }
+
+    private static func resized(_ heights: [CGFloat], to count: Int) -> [CGFloat] {
+        var resized = Array(repeating: CGFloat(0), count: count)
+        for index in 0..<min(count, heights.count) {
+            resized[index] = heights[index]
+        }
+        return resized
     }
 
     private mutating func spawn<R: RandomNumberGenerator>(by dt: CGFloat,
@@ -170,6 +272,7 @@ struct SnowField {
         var survivors: [Snowflake] = []
         survivors.reserveCapacity(flakes.count)
         for var flake in flakes {
+            let previousY = flake.y
             flake.swayPhase += flake.swaySpeed * dt
             let terminal = flake.fallSpeed * profile.fallSpeed
             // Ease toward the terminal speed, as CadencR does: a flake
@@ -182,11 +285,10 @@ struct SnowField {
             } else if flake.x > size.width + 12 {
                 flake.x = -10
             }
-            // A flake that reaches the snow bank joins it; one that falls
-            // past the bottom is dropped.
-            let ground = size.height - driftHeight(at: flake.x)
-            if flake.y + flake.radius >= ground {
-                bury(flake)
+            // A flake that reaches a ledge joins the bank on it; one that
+            // falls past the bottom of the screen is dropped.
+            if let ledge = landingSurface(for: flake, from: previousY) {
+                surfaces[ledge].add(flake.radius * 1.6, at: flake.x)
                 continue
             }
             if flake.y > size.height + 24 { continue }
@@ -195,25 +297,79 @@ struct SnowField {
         flakes = survivors
     }
 
-    /// Deposits one flake into the drift, spread over five columns so the
-    /// bank grows in soft piles instead of spikes. A flake weighs more than
-    /// its radius: a screen-wide bank would never show otherwise.
-    private mutating func bury(_ flake: Snowflake) {
-        let index = min(drift.count - 1, max(0, Int(flake.x / Self.columnWidth)))
-        let mass = flake.radius * 1.6
-        let weights: [CGFloat] = [0.15, 0.2, 0.3, 0.2, 0.15]
-        for (offset, weight) in weights.enumerated() {
-            let column = index + offset - 2
-            guard drift.indices.contains(column) else { continue }
-            drift[column] = min(Self.deepestDrift, drift[column] + mass * weight)
+    /// The first ledge the flake crossed this frame, if any: the highest one
+    /// whose pile top lies between the previous and current position.
+    private func landingSurface(for flake: Snowflake, from previousY: CGFloat) -> Int? {
+        var best: Int?
+        var bestTop = CGFloat.greatestFiniteMagnitude
+        for (index, surface) in surfaces.enumerated() {
+            guard flake.x >= surface.rect.minX, flake.x <= surface.rect.maxX else { continue }
+            let top = surface.pileTop(at: flake.x)
+            guard top >= previousY - 2, top <= flake.y + flake.radius else { continue }
+            if top < bestTop {
+                bestTop = top
+                best = index
+            }
+        }
+        return best
+    }
+
+    /// The cat walks through the banks: it clears the snow under itself and
+    /// leaves a slope on each side, so the trail reads as shoved aside.
+    private mutating func clear(obstacles: [CGRect]) {
+        guard !obstacles.isEmpty else { return }
+        for index in surfaces.indices {
+            let surface = surfaces[index]
+            let touched = obstacles.contains { obstacle in
+                obstacle.maxY >= surface.rect.minY - 40 && obstacle.minY <= surface.rect.minY + 2
+            }
+            guard touched else { continue }
+            var heights = surface.heights
+            for obstacle in obstacles {
+                for column in heights.indices {
+                    let x = surface.rect.minX + (CGFloat(column) + 0.5) * Self.columnWidth
+                    let outside = max(obstacle.minX - x, x - obstacle.maxX, 0)
+                    guard outside < Self.trailRamp else { continue }
+                    let factor = min(1, outside / Self.trailRamp)
+                    heights[column] *= factor
+                }
+            }
+            surfaces[index].heights = heights
         }
     }
 
-    /// Slow thaw of the bank, in points per second, down to a dusting.
+    /// Slow thaw of every bank, in points per second, down to a dusting.
     mutating func melt(by dt: CGFloat) {
-        for index in drift.indices where drift[index] > Self.meltFloor {
-            drift[index] = max(Self.meltFloor, drift[index] - Self.meltRate * dt)
+        for index in surfaces.indices {
+            for column in surfaces[index].heights.indices
+            where surfaces[index].heights[column] > Self.meltFloor {
+                surfaces[index].heights[column] = max(
+                    Self.meltFloor,
+                    surfaces[index].heights[column] - Self.meltRate * dt
+                )
+            }
         }
+    }
+}
+
+/// Turns what macOS reports into the snow's own coordinates.
+enum SnowGeometry {
+    /// Converts a window rect from Core Graphics screen coordinates (origin
+    /// at the top-left of the main display, y down) to the view coordinates
+    /// of one display.
+    static func viewRect(_ cg: CGRect, displayFrame: CGRect, mainHeight: CGFloat) -> CGRect {
+        let displayTop = mainHeight - displayFrame.maxY
+        return CGRect(x: cg.minX - displayFrame.minX,
+                      y: cg.minY - displayTop,
+                      width: cg.width, height: cg.height)
+    }
+
+    /// Top of the Dock in view coordinates, or nil when it is hidden or
+    /// docked on a side: only the bottom Dock makes a ledge.
+    static func dockTop(displayFrame: CGRect, visibleFrame: CGRect) -> CGFloat? {
+        let inset = visibleFrame.minY - displayFrame.minY
+        guard inset > 1, visibleFrame.width >= displayFrame.width - 1 else { return nil }
+        return displayFrame.height - inset
     }
 }
 

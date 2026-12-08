@@ -21,11 +21,13 @@ final class SnowTests: XCTestCase {
     }
 
     private func run(_ field: inout SnowField, seconds: TimeInterval,
-                     size: CGSize, intensity: SnowIntensity, seed: UInt64 = 42) {
+                     size: CGSize, intensity: SnowIntensity, seed: UInt64 = 42,
+                     scene: SnowScene = .empty) {
         var random = Seeded(state: seed)
         let step: CGFloat = 1 / 30
         for _ in 0..<Int(seconds / Double(step)) {
-            field.advance(by: step, size: size, intensity: intensity, using: &random)
+            field.advance(by: step, size: size, intensity: intensity, scene: scene,
+                          using: &random)
         }
     }
 
@@ -157,17 +159,20 @@ final class SnowTests: XCTestCase {
         }
     }
 
-    /// The view hands the field to Core Animation: one sprite per flake,
-    /// and a shape layer for the bank. Nothing is CPU-rasterized per frame,
-    /// which is what keeps a full screen of snow cheap.
-    func testTheViewAttachesASpritePerFlakeAndABank() throws {
+    /// The view hands the field to Core Animation: one sprite per flake and
+    /// one shape layer per ledge. Nothing is CPU-rasterized per frame, which
+    /// is what keeps a full screen of snow cheap.
+    func testTheViewAttachesASpritePerFlakeAndABankPerLedge() throws {
         let size = CGSize(width: 600, height: 400)
         let view = SnowView(frame: CGRect(origin: .zero, size: size), pixelScale: 1,
                             intensity: .blizzard)
+        let ledge = CGRect(x: 40, y: 120, width: 300, height: 0)
+        view.scene = SnowScene(surfaces: [SnowSurfaceFrame(id: 9, rect: ledge, maxHeight: 10)])
         for _ in 0..<450 {
             view.advance(by: 1 / 30)
         }
         XCTAssertGreaterThan(view.flakeLayerCount, 10)
+        XCTAssertEqual(view.bankLayerCount, 2, "the floor and the window ledge")
         let sublayers = try XCTUnwrap(view.layer?.sublayers)
         let sprites = sublayers.filter { $0.contents != nil }
         XCTAssertEqual(sprites.count, view.flakeLayerCount)
@@ -177,8 +182,95 @@ final class SnowTests: XCTestCase {
             XCTAssertLessThanOrEqual(sprite.frame.maxX, size.width + 30)
             XCTAssertGreaterThan(sprite.opacity, 0)
         }
-        let bank = try XCTUnwrap(sublayers.compactMap { $0 as? CAShapeLayer }.first)
-        XCTAssertNotNil(bank.path, "no bank along the bottom edge")
-        XCTAssertEqual(bank.frame, view.bounds)
+        let banks = sublayers.compactMap { $0 as? CAShapeLayer }
+        XCTAssertEqual(banks.count, 2)
+        for bank in banks {
+            XCTAssertNotNil(bank.path, "a ledge without its bank")
+            XCTAssertGreaterThan(bank.frame.width, 0)
+        }
+        // Bank layers stay behind the flakes.
+        let bankIndices = sublayers.enumerated().filter { $0.element is CAShapeLayer }.map(\.offset)
+        let spriteIndices = sublayers.enumerated().filter { $0.element.contents != nil }.map(\.offset)
+        XCTAssertLessThan(bankIndices.max() ?? 0, spriteIndices.min() ?? 0)
+    }
+
+    /// A flake settles on the first ledge it crosses, and the ledge carries
+    /// its snow when the window moves.
+    func testFlakesPileUpOnALedgeAndFollowIt() throws {
+        let size = CGSize(width: 800, height: 600)
+        let ledge = CGRect(x: -20, y: 200, width: 840, height: 0)
+        let scene = SnowScene(surfaces: [SnowSurfaceFrame(id: 9, rect: ledge, maxHeight: 10)])
+        var field = SnowField()
+        run(&field, seconds: 30, size: size, intensity: .blizzard, scene: scene)
+        let window = try XCTUnwrap(field.surfaces.first { $0.id == 9 })
+        XCTAssertGreaterThan(window.heights.max() ?? 0, 0.5)
+        XCTAssertLessThanOrEqual(window.heights.max() ?? 0, 10)
+        XCTAssertEqual(field.drift.max() ?? 0, 0, accuracy: 0.001,
+                       "nothing should reach the floor through a full-width ledge")
+
+        let before = window.heights
+        let moved = SnowScene(surfaces: [SnowSurfaceFrame(
+            id: 9, rect: ledge.offsetBy(dx: 60, dy: 40), maxHeight: 10)])
+        var random = Seeded(state: 5)
+        field.advance(by: 1 / 30, size: size, intensity: .flurry, scene: moved, using: &random)
+        let carried = try XCTUnwrap(field.surfaces.first { $0.id == 9 })
+        XCTAssertEqual(carried.rect.minY, 240)
+        XCTAssertEqual(carried.heights.count, before.count)
+        XCTAssertGreaterThan(carried.heights.max() ?? 0, 0.4, "the bank left with its window")
+    }
+
+    /// The cat walks through the bank: it clears a trail the width of its
+    /// body, with a slope on each side.
+    func testTheCatClearsTheTrailItWalksThrough() throws {
+        let size = CGSize(width: 800, height: 600)
+        var field = SnowField()
+        run(&field, seconds: 40, size: size, intensity: .blizzard)
+        let before = field.drift
+        XCTAssertGreaterThan(before.max() ?? 0, 1)
+        let body = CGRect(x: 300, y: 520, width: 100, height: 80)
+        var random = Seeded(state: 11)
+        field.advance(by: 1 / 30, size: size, intensity: .blizzard,
+                      scene: SnowScene(obstacles: [body]), using: &random)
+        let width = SnowField.columnWidth
+        for column in before.indices {
+            let x = (CGFloat(column) + 0.5) * width
+            if x > body.minX, x < body.maxX {
+                XCTAssertEqual(field.drift[column], 0, accuracy: 0.001, "column under the cat")
+            }
+        }
+        // Far from the cat the bank keeps its snow, minus one frame of melt.
+        let far = Int(700 / width)
+        XCTAssertGreaterThan(field.drift[far], before[far] * 0.9)
+    }
+
+    /// The Dock is a ledge along the bottom, but only when it shows.
+    func testTheDockBecomesALedgeOnlyWhenItShows() {
+        let screen = CGRect(x: 0, y: 0, width: 1500, height: 900)
+        let docked = CGRect(x: 0, y: 70, width: 1500, height: 700)
+        XCTAssertEqual(SnowGeometry.dockTop(displayFrame: screen, visibleFrame: docked),
+                       900 - 70)
+        XCTAssertNil(SnowGeometry.dockTop(displayFrame: screen, visibleFrame: screen),
+                     "a hidden Dock leaves no ledge")
+        let sideDock = CGRect(x: 80, y: 0, width: 1420, height: 900)
+        XCTAssertNil(SnowGeometry.dockTop(displayFrame: screen, visibleFrame: sideDock))
+    }
+
+    /// Window bounds come from Core Graphics, whose origin is the top-left of
+    /// the main display, while each snow panel spans one display in view
+    /// coordinates.
+    func testWindowRectsAreConvertedToTheirDisplay() {
+        let mainHeight: CGFloat = 1000
+        // A display below the main one: its top is 400 points down in Core
+        // Graphics coordinates, since the main display is 1000 tall.
+        let secondary = CGRect(x: 1500, y: -200, width: 1200, height: 800)
+        let window = CGRect(x: 1700, y: 500, width: 400, height: 300)
+        XCTAssertEqual(SnowGeometry.viewRect(window, displayFrame: secondary,
+                                             mainHeight: mainHeight),
+                       CGRect(x: 200, y: 100, width: 400, height: 300))
+        let primary = CGRect(x: 0, y: 0, width: 1500, height: 1000)
+        let lower = CGRect(x: 100, y: 600, width: 300, height: 200)
+        XCTAssertEqual(SnowGeometry.viewRect(lower, displayFrame: primary,
+                                             mainHeight: mainHeight),
+                       lower)
     }
 }
