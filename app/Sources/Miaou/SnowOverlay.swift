@@ -38,13 +38,13 @@ final class SnowController {
         .receive(on: RunLoop.main)
         .sink { [weak self] _ in self?.updateSettings() }
         .store(in: &observations)
-        // A desktop switch takes the accumulated snow with it: the bank is
-        // thrown in the air rather than left to hang over the new space.
+        // A desktop switch takes the accumulated snow with it, on the screen
+        // that switched only.
         NSWorkspace.shared.notificationCenter.publisher(
             for: NSWorkspace.activeSpaceDidChangeNotification
         )
         .receive(on: RunLoop.main)
-        .sink { [weak self] _ in self?.liftBanks() }
+        .sink { [weak self] _ in self?.applySpaceChange() }
         .store(in: &observations)
         updateSettings()
     }
@@ -54,9 +54,16 @@ final class SnowController {
         observations.removeAll()
     }
 
-    private func liftBanks() {
+    /// macOS switches the desktop of one display, and the notification does
+    /// not say which. The screen with keyboard focus is the one whose space
+    /// moved, so the pointer is only a fallback.
+    private func applySpaceChange() {
         guard !panels.isEmpty else { return }
-        panels.values.forEach { $0.liftBank() }
+        let pointer = NSEvent.mouseLocation
+        let target = NSScreen.main?.frame
+        let panel = panels.values.first { $0.display.frame == target }
+            ?? panels.values.first { $0.display.frame.contains(pointer) }
+        panel?.spaceChanged()
     }
 
     private func removePanels() {
@@ -184,9 +191,9 @@ private final class SnowPanel: NSPanel {
         }
     }
 
-    /// Throws the whole bank of this screen in the air.
-    func liftBank() {
-        snowView.liftBank()
+    /// The desktop of this screen changed.
+    func spaceChanged() {
+        snowView.spaceChanged()
     }
 
     func tick(elapsed: TimeInterval, obstacles: [CGRect]) {
@@ -271,9 +278,11 @@ final class SnowView: NSView {
     }
 
     /// The desktop changed: the bank leaves the ground at once, so the next
-    /// space never shows snow it did not earn.
-    func liftBank() {
-        field.liftBank(size: bounds.size, using: &random)
+    /// space never shows snow it did not earn, and the snow still in the air
+    /// is shaken like a snow globe.
+    func spaceChanged() {
+        field.dropBank()
+        field.shake(using: &random)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         bankLayer.path = nil

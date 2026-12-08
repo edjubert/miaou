@@ -172,9 +172,13 @@ down under its own gravity and fades out over about a second, without settling
 again. A single sweep throws a handful of puffs, and ninety at most live at
 once, so a fast flick never turns into a snowstorm.
 
-Switching desktop throws the whole bank in the air and leaves the ground bare,
-so a new space never inherits snow it did not earn. The bank then fills again
-from nothing.
+Switching desktop drops the accumulated bank outright, with no spray, so a new
+space never inherits snow it did not earn, and shakes the flakes still in the
+air like a snow globe: they swirl sideways and up, then settle back into their
+fall within about a second. Only the screen whose desktop changed does it, the
+one with the keyboard focus. macOS posts the notification when the space has
+changed, not when the slide starts, so the drop is as early as the system
+allows.
 
 A full bank keeps its relief: each column has its own ceiling, a fraction
 deeper or shallower than the deepest drift, so the snow tops out in soft

@@ -76,6 +76,10 @@ struct Snowflake {
     /// for the fade.
     var life: CGFloat = .infinity
     var startLife: CGFloat = .infinity
+    /// Swirl left over from a shaken snow globe, in points per second: it
+    /// dies out in about a second and leaves the fall untouched.
+    var shakeX: CGFloat = 0
+    var shakeY: CGFloat = 0
 }
 
 /// One screen's snowfall, and the drift it piles up along the bottom edge.
@@ -108,9 +112,10 @@ struct SnowField {
     /// stroke clears hundreds of columns and must not become a snowstorm.
     static let puffsPerSweep = 7
     static let puffCap = 90
-    /// A whole bank flying at a space change is a once-in-a-while event, so
-    /// it may throw more than a sweep does.
-    static let bankLift = 140
+    /// Snow globe impulse, and how fast the swirl dies out.
+    static let shakeSpread: ClosedRange<CGFloat> = -300...300
+    static let shakeLift: ClosedRange<CGFloat> = 60...260
+    static let shakeDecay: CGFloat = 2.2
     /// Puffs fly up, come back under gravity and fade over their short life.
     static let puffGravity: CGFloat = 700
     static let puffLife: ClosedRange<CGFloat> = 0.7...1.3
@@ -275,8 +280,12 @@ struct SnowField {
             // Ease toward the terminal speed, as CadencR does: a flake
             // leaving the top of the screen should not appear at full tilt.
             flake.velocityY += (terminal - flake.velocityY) * min(1, 4 * dt)
-            flake.x += (profile.wind + sin(flake.swayPhase) * flake.swayAmplitude * profile.sway) * dt
-            flake.y += flake.velocityY * dt
+            flake.x += (profile.wind + sin(flake.swayPhase) * flake.swayAmplitude * profile.sway
+                        + flake.shakeX) * dt
+            flake.y += flake.velocityY * dt - flake.shakeY * dt
+            let swirl = min(1, Self.shakeDecay * dt)
+            flake.shakeX *= 1 - swirl
+            flake.shakeY *= 1 - swirl
             if flake.x < -12 {
                 flake.x = size.width + 10
             } else if flake.x > size.width + 12 {
@@ -318,22 +327,21 @@ struct SnowField {
         return deepestDrift * (0.85 + 0.15 * relief)
     }
 
-    /// The desktop changed: the whole bank is thrown in the air and the
-    /// ground is left bare.
-    mutating func liftBank(size: CGSize, using random: inout some RandomNumberGenerator) {
-        let filled = drift.indices.filter { drift[$0] > 0.1 }
-        guard let first = filled.first, let last = filled.last else { return }
-        let step = max(1, filled.count / Self.bankLift)
-        for column in stride(from: first, through: last, by: step)
-        where drift[column] > 0.1 {
-            guard puffs < Self.bankLift else { break }
-            lift(drift[column],
-                 at: CGPoint(x: (CGFloat(column) + 0.5) * Self.columnWidth,
-                             y: size.height - drift[column]),
-                 cap: Self.bankLift, using: &random)
-        }
+    /// The desktop changed: the bank leaves the ground at once, with no
+    /// spray, so nothing of the old space lingers.
+    mutating func dropBank() {
         for column in drift.indices {
             drift[column] = 0
+        }
+    }
+
+    /// Snow globe: every flake still in the air is thrown sideways and up,
+    /// then drifts back into its fall as the swirl dies out.
+    mutating func shake(using random: inout some RandomNumberGenerator) {
+        for index in flakes.indices where flakes[index].kind == .falling {
+            flakes[index].shakeX = CGFloat.random(in: Self.shakeSpread, using: &random)
+            flakes[index].shakeY = CGFloat.random(in: Self.shakeLift, using: &random)
+            flakes[index].swayPhase = CGFloat.random(in: 0...(2 * .pi), using: &random)
         }
     }
 

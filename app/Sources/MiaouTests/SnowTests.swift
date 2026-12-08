@@ -301,21 +301,42 @@ final class SnowTests: XCTestCase {
                              "the ceiling is the same everywhere")
     }
 
-    /// A desktop switch throws the whole bank: the ground is left bare and
-    /// the snow is in the air.
-    func testChangingDesktopThrowsTheBank() {
+    /// A desktop switch drops the bank outright, with no spray, and shakes
+    /// the snow still in the air.
+    func testChangingDesktopDropsTheBankAndShakesTheAir() {
         let size = CGSize(width: 1200, height: 700)
         var field = SnowField()
         run(&field, seconds: 60, size: size, intensity: .blizzard)
         XCTAssertGreaterThan(field.drift.max() ?? 0, 1)
+        let air = field.flakes.filter { $0.kind == .falling }
+        XCTAssertGreaterThan(air.count, 10)
         var random = Seeded(state: 13)
-        field.liftBank(size: size, using: &random)
+        field.dropBank()
+        field.shake(using: &random)
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "the bank stayed on the ground")
-        XCTAssertGreaterThan(field.puffs, 10)
-        XCTAssertLessThanOrEqual(field.puffs, SnowField.bankLift)
-        // And the sky fills again afterwards.
-        run(&field, seconds: 20, size: size, intensity: .blizzard)
-        XCTAssertGreaterThan(field.drift.max() ?? 0, 0.5)
+        XCTAssertEqual(field.puffs, 0, "a desktop switch must not spray snow")
+        let shaken = field.flakes.filter { $0.kind == .falling }
+        XCTAssertEqual(shaken.count, air.count, "the flakes must survive the shake")
+        for flake in shaken {
+            XCTAssertGreaterThan(abs(flake.shakeX), 0, "a flake was left out of the swirl")
+            XCTAssertGreaterThan(flake.shakeY, 0, "the swirl must lift the flakes")
+        }
+    }
+
+    /// The swirl dies out: after a second the flakes fall normally again and
+    /// the bank starts filling from scratch.
+    func testTheSnowGlobeSettlesBack() {
+        let size = CGSize(width: 800, height: 600)
+        var field = SnowField()
+        run(&field, seconds: 40, size: size, intensity: .blizzard)
+        var random = Seeded(state: 17)
+        field.dropBank()
+        field.shake(using: &random)
+        run(&field, seconds: 3, size: size, intensity: .blizzard)
+        XCTAssertTrue(field.flakes.filter { $0.kind == .falling }
+            .allSatisfy { abs($0.shakeX) < 1 && $0.shakeY < 1 },
+                      "the swirl never settles")
+        XCTAssertGreaterThan(field.drift.max() ?? 0, 0.2, "the bank never comes back")
     }
 
     func testSnowSettingsReadTheDefaultsWithAReferenceFallback() {
