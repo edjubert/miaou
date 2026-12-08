@@ -12,9 +12,6 @@ final class SnowController {
     private var panels: [CGDirectDisplayID: SnowPanel] = [:]
     private var timer: Timer?
     private var previousTime: TimeInterval = 0
-    /// Until when a space change is still settling: the panel is put back on
-    /// screen if macOS dropped it on the old space.
-    private var reorderUntil: TimeInterval = 0
 
     init(pets: DesktopPetController? = nil) {
         self.pets = pets
@@ -66,22 +63,8 @@ final class SnowController {
         let target = NSScreen.main?.frame
         let panel = panels.values.first { $0.display.frame == target }
             ?? panels.values.first { $0.display.frame.contains(pointer) }
-        guard let panel else { return }
-        panel.spaceChanged()
-        reorderUntil = ProcessInfo.processInfo.systemUptime + 3
-        // The notification can land before the new space is the active one,
-        // in which case ordering the panel front moves it nowhere. Walking it
-        // back a few times covers the slide without waiting on a signal macOS
-        // does not give.
-        for delay in Self.spaceReorderDelays {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak panel] in
-                panel?.orderFrontRegardless()
-            }
-        }
+        panel?.spaceChanged()
     }
-
-    /// Reorders after a space change, in seconds.
-    private static let spaceReorderDelays: [TimeInterval] = [0.15, 0.5, 1.2]
 
     private func removePanels() {
         timer?.invalidate()
@@ -128,13 +111,6 @@ final class SnowController {
         previousTime = now
         let feet = pets?.petFrames ?? []
         let pointer = NSEvent.mouseLocation
-        // A window left on the old space is off screen: put it back while a
-        // switch settles, then leave it alone so hiding the app still works.
-        if now < reorderUntil {
-            for panel in panels.values where !panel.isVisible {
-                panel.orderFrontRegardless()
-            }
-        }
         for panel in panels.values {
             panel.tick(elapsed: elapsed,
                        obstacles: panel.localFrames(feet) + panel.pointerStroke(to: pointer))
@@ -163,10 +139,7 @@ private final class SnowPanel: NSPanel {
         ignoresMouseEvents = true
         hidesOnDeactivate = false
         level = .floating
-        // The snow belongs to the desktop it snowed on, unlike the cat: when
-        // the space slides away it leaves with it, at the very start of the
-        // animation, and comes back on the next space with a bare ground.
-        collectionBehavior = [.moveToActiveSpace, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         animationBehavior = .none
         isMovable = false
         contentView = snowView
@@ -218,10 +191,8 @@ private final class SnowPanel: NSPanel {
         }
     }
 
-    /// The desktop of this screen changed: the panel follows to the new
-    /// space, where the ground starts bare.
+    /// The desktop of this screen changed.
     func spaceChanged() {
-        orderFrontRegardless()
         snowView.spaceChanged()
     }
 
