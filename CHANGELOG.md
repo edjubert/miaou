@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.8] - 2026-12-08
+
 ### Added
 
 - Optional **Santa hat** on the desktop cat: a white brim across the head, a red
