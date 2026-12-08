@@ -167,6 +167,11 @@ The pointer wipes the bank too, but only while it moves: the stroke drawn since
 the previous frame is swept as one box, so a quick flick leaves a clean trail,
 and a cursor parked on the snow digs nothing.
 
+The snow a sweep removes is not deleted: it is thrown in the air, comes back
+down under its own gravity and fades out over about a second, without settling
+again. A single sweep throws a handful of puffs, and ninety at most live at
+once, so a fast flick never turns into a snowstorm.
+
 The option is off by default and the app runs no timer at all while it is off.
 Turning on the **Reduce Motion** accessibility setting stops the snow, whatever
 the app setting says.

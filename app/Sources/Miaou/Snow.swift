@@ -49,9 +49,16 @@ struct SnowProfile {
     let wind: CGFloat
 }
 
-/// One falling flake. Every value is in view points, so a 2x screen gets the
-/// same storm as a 1x one, just crisper.
+/// One flake. Most fall from the sky; a puff is snow thrown up by a sweep,
+/// which comes back down under its own gravity and fades away.
 struct Snowflake {
+    enum Kind {
+        case falling
+        /// Lifted by the cat or the pointer: gravity, no landing.
+        case puff
+    }
+
+    var kind: Kind = .falling
     var x: CGFloat
     var y: CGFloat
     var radius: CGFloat
@@ -62,8 +69,13 @@ struct Snowflake {
     var swayAmplitude: CGFloat
     var alpha: CGFloat
     /// Vertical drift, eased toward `fallSpeed` so a flake accelerates
-    /// instead of starting at full speed.
+    /// instead of starting at full speed. A puff keeps its own velocity.
     var velocityY: CGFloat = 1.5
+    var velocityX: CGFloat = 0
+    /// Seconds a puff stays in the air, and the value it started at, used
+    /// for the fade.
+    var life: CGFloat = .infinity
+    var startLife: CGFloat = .infinity
 }
 
 /// One screen's snowfall, and the drift it piles up along the bottom edge.
@@ -92,6 +104,15 @@ struct SnowField {
     /// How close to the bottom edge a footprint must reach for the cat to
     /// plough the bank. A hop lifts the cat by up to half its height.
     static let trailReach: CGFloat = 60
+    /// Puffs a single sweep may throw, and how many may live at once: a fast
+    /// stroke clears hundreds of columns and must not become a snowstorm.
+    static let puffsPerSweep = 7
+    static let puffCap = 90
+    /// Puffs fly up, come back under gravity and fade over their short life.
+    static let puffGravity: CGFloat = 700
+    static let puffLife: ClosedRange<CGFloat> = 0.7...1.3
+    static let puffLift: ClosedRange<CGFloat> = 70...190
+    static let puffSpread: CGFloat = 55
 
     private(set) var flakes: [Snowflake] = []
     private(set) var drift: [CGFloat] = []
@@ -127,15 +148,17 @@ struct SnowField {
         let profile = intensity.profile
         fitDrift(to: size)
         spawn(by: dt, size: size, intensity: intensity, using: &random)
-        dispatchFalling(by: dt, size: size, profile: profile)
-        clear(obstacles: obstacles, size: size)
+        dispatch(by: dt, size: size, profile: profile)
+        clear(obstacles: obstacles, size: size, using: &random)
         melt(by: dt)
     }
 
     /// The cat walks through the bank: it clears the snow under itself and
     /// leaves a slope on each side, so the trail reads as shoved aside.
-    private mutating func clear(obstacles: [CGRect], size: CGSize) {
+    private mutating func clear(obstacles: [CGRect], size: CGSize,
+                                using random: inout some RandomNumberGenerator) {
         guard !obstacles.isEmpty, !drift.isEmpty else { return }
+        var liftLeft = Self.puffsPerSweep
         for obstacle in obstacles {
             // Only a footprint that reaches the bottom edge ploughs the bank.
             guard obstacle.maxY > size.height - Self.trailReach else { continue }
@@ -143,8 +166,45 @@ struct SnowField {
                 let x = (CGFloat(column) + 0.5) * Self.columnWidth
                 let outside = max(obstacle.minX - x, x - obstacle.maxX, 0)
                 guard outside < Self.trailRamp else { continue }
-                drift[column] *= min(1, outside / Self.trailRamp)
+                let factor = min(1, outside / Self.trailRamp)
+                let removed = drift[column] * (1 - factor)
+                drift[column] *= factor
+                // The snow that leaves the bank is thrown in the air, not
+                // deleted: it comes back down and fades.
+                guard removed > 0.25, liftLeft > 0, puffs < Self.puffCap else { continue }
+                liftLeft -= 1
+                lift(removed, at: CGPoint(x: x, y: size.height - drift[column]),
+                     using: &random)
             }
+        }
+    }
+
+    /// Number of puffs currently in the air.
+    var puffs: Int { flakes.count { $0.kind == .puff } }
+
+    /// Throws a small clump of snow up from `point`, one particle per point
+    /// of bank height removed.
+    private mutating func lift(_ removed: CGFloat, at point: CGPoint,
+                               using random: inout some RandomNumberGenerator) {
+        let count = min(3, max(1, Int(removed)))
+        for _ in 0..<count {
+            guard puffs < Self.puffCap else { return }
+            let life = CGFloat.random(in: Self.puffLife, using: &random)
+            flakes.append(Snowflake(
+                kind: .puff,
+                x: point.x + CGFloat.random(in: -6...6, using: &random),
+                y: point.y,
+                radius: CGFloat.random(in: 0.8...2, using: &random),
+                fallSpeed: 0,
+                swayPhase: 0,
+                swaySpeed: 0,
+                swayAmplitude: 0,
+                alpha: 0.9,
+                velocityY: -CGFloat.random(in: Self.puffLift, using: &random),
+                velocityX: CGFloat.random(in: -Self.puffSpread...Self.puffSpread, using: &random),
+                life: life,
+                startLife: life
+            ))
         }
     }
 
@@ -171,11 +231,11 @@ struct SnowField {
                                                           intensity: SnowIntensity,
                                                           using random: inout R) {
         let target = Self.targetFlakes(size: size, intensity: intensity)
-        guard flakes.count < target else { return }
+        guard flakes.count - puffs < target else { return }
         // Refill at a steady rate instead of all at once, so the first
         // second of a launch does not drop a wall of snow.
         spawnCredit += (CGFloat(target) / 6) * dt
-        while spawnCredit >= 1, flakes.count < target {
+        while spawnCredit >= 1, flakes.count - puffs < target {
             spawnCredit -= 1
             flakes.append(Snowflake(
                 x: CGFloat.random(in: 0...size.width, using: &random),
@@ -188,13 +248,24 @@ struct SnowField {
                 alpha: CGFloat.random(in: 0.55...1, using: &random)
             ))
         }
-        if flakes.count >= target { spawnCredit = min(spawnCredit, 1) }
+        if flakes.count - puffs >= target { spawnCredit = min(spawnCredit, 1) }
     }
 
-    private mutating func dispatchFalling(by dt: CGFloat, size: CGSize, profile: SnowProfile) {
+    private mutating func dispatch(by dt: CGFloat, size: CGSize, profile: SnowProfile) {
         var survivors: [Snowflake] = []
         survivors.reserveCapacity(flakes.count)
         for var flake in flakes {
+            if flake.kind == .puff {
+                flake.life -= dt
+                guard flake.life > 0 else { continue }
+                flake.velocityY += Self.puffGravity * dt
+                flake.x += flake.velocityX * dt
+                flake.y += flake.velocityY * dt
+                flake.alpha = 0.9 * (flake.life / flake.startLife)
+                if flake.y > size.height + 12 { continue }
+                survivors.append(flake)
+                continue
+            }
             flake.swayPhase += flake.swaySpeed * dt
             let terminal = flake.fallSpeed * profile.fallSpeed
             // Ease toward the terminal speed, as CadencR does: a flake

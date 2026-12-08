@@ -239,6 +239,47 @@ final class SnowTests: XCTestCase {
         XCTAssertGreaterThan(high.drift[column], untouched[column] * 0.9)
     }
 
+    /// Sweeping the bank throws the snow it removes in the air instead of
+    /// deleting it, and the bank under the sweep still empties.
+    func testASweepThrowsTheSnowInTheAir() throws {
+        let size = CGSize(width: 800, height: 600)
+        var field = SnowField()
+        run(&field, seconds: 40, size: size, intensity: .blizzard)
+        let before = field.drift
+        var random = Seeded(state: 5)
+        let sweep = CGRect(x: 300, y: 560, width: 60, height: 40)
+        field.advance(by: 1 / 30, size: size, intensity: .blizzard,
+                      obstacles: [sweep], using: &random)
+        XCTAssertGreaterThan(field.puffs, 0, "no snow thrown in the air")
+        XCTAssertLessThanOrEqual(field.puffs, SnowField.puffCap)
+        let puff = try XCTUnwrap(field.flakes.first { $0.kind == .puff })
+        XCTAssertLessThan(puff.velocityY, 0, "a puff must start upward")
+        XCTAssertGreaterThan(puff.life, 0)
+        let width = SnowField.columnWidth
+        for column in before.indices {
+            let x = (CGFloat(column) + 0.5) * width
+            guard x > sweep.minX, x < sweep.maxX else { continue }
+            XCTAssertLessThan(field.drift[column], before[column], "the sweep left snow at x=\(x)")
+        }
+    }
+
+    /// Puffs live their short life, come back down and vanish without
+    /// settling into the bank.
+    func testPuffsFallBackAndVanish() {
+        let size = CGSize(width: 800, height: 600)
+        var field = SnowField()
+        run(&field, seconds: 40, size: size, intensity: .blizzard)
+        var random = Seeded(state: 6)
+        let sweep = CGRect(x: 300, y: 560, width: 60, height: 40)
+        field.advance(by: 1 / 30, size: size, intensity: .blizzard,
+                      obstacles: [sweep], using: &random)
+        XCTAssertGreaterThan(field.puffs, 0)
+        // A puff thrown at 70 to 190 points per second is back on the ground
+        // or out of life well before this.
+        run(&field, seconds: 2, size: size, intensity: .flurry, seed: 7)
+        XCTAssertEqual(field.puffs, 0, "puffs never disappear")
+    }
+
     func testSnowSettingsReadTheDefaultsWithAReferenceFallback() {
         let defaults = UserDefaults(suiteName: "miaou-test-snow")!
         for key in ["snowEnabled", "snowIntensity", "snowScreens"] {
