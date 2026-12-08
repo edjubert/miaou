@@ -131,6 +131,7 @@ struct BarLabel: View {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let desktopPet = DesktopPetController()
+    private lazy var snow = SnowController(pets: desktopPet)
 
     deinit {
         UserDefaults.standard.removeObserver(self, forKeyPath: "showInDock")
@@ -148,10 +149,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MiaouWidgetRefreshRouter.refresh = { AppModel.shared.refresh() }
         AppModel.shared.refresh()
         desktopPet.start()
+        snow.start()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         desktopPet.stop()
+        snow.stop()
     }
 
     /// Dock presence follows the "showInDock" user default, applied live.

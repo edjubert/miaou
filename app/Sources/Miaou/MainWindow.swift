@@ -114,6 +114,10 @@ struct MainWindow: View {
     @AppStorage("desktopPetSpeed") private var desktopPetSpeed = Double(DesktopPetMotion.walkingSpeed)
     // What the cat does when the last session ends.
     @AppStorage("desktopPetSleepMode") private var desktopPetSleepModeRaw = DesktopPetSleepMode.edge.rawValue
+    // Snow over the whole screen, off by default.
+    @AppStorage("snowEnabled") private var snowEnabled = false
+    @AppStorage("snowIntensity") private var snowIntensity = SnowIntensity.default.rawValue
+    @AppStorage("snowScreens") private var snowScreensRaw = DesktopPetScreenMode.primary.rawValue
     @AppStorage("analyticsTab") private var analyticsTab: String = "daily"
     @AppStorage("language") private var languageRaw: String = "system"
     @State private var loginError: String?
@@ -675,6 +679,30 @@ struct MainWindow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            Section(L10n.t("snow.headline")) {
+                Toggle(L10n.t("snow.toggle"), isOn: $snowEnabled)
+                Picker(L10n.t("snow.intensity"), selection: $snowIntensity) {
+                    ForEach(SnowIntensity.allCases) { step in
+                        Text("\(step.rawValue)")
+                            .tag(step.rawValue)
+                            .accessibilityLabel(step.label)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .id("snowIntensity-\(languageRaw)")
+                .disabled(!snowEnabled)
+                Picker(L10n.t("desktopPet.screen"), selection: $snowScreensRaw) {
+                    ForEach(DesktopPetScreenMode.allCases, id: \.rawValue) { mode in
+                        Text(mode.label).tag(mode.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .id("snowScreens-\(languageRaw)")
+                .disabled(!snowEnabled)
+                Text(L10n.t("snow.description"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section {
                 Button(L10n.t("settings.reset")) { resetSettings() }
             }
@@ -695,6 +723,9 @@ struct MainWindow: View {
         desktopPetSizeRaw = DesktopPetSize.medium.rawValue
         desktopPetPetRaw = BarPet.chaton.rawValue
         desktopPetSantaHat = false
+        snowEnabled = false
+        snowIntensity = SnowIntensity.default.rawValue
+        snowScreensRaw = DesktopPetScreenMode.primary.rawValue
         desktopPetSpeechEnabled = false
         desktopPetAnimationRaw = ChatonAnimationMode.session.rawValue
         desktopPetColorModeRaw = ChatonColorMode.session.rawValue
