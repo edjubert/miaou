@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.8] - 2026-12-08
 
 ### Added
 
@@ -20,11 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and shakes the airborne snow like a snow globe. Five intensity steps ported
   from CadencR's season mode, off by default, stopped by the Reduce Motion
   setting.
-
-## [0.6.8] - 2026-12-08
-
-### Added
-
 - Optional **Santa hat** on the desktop cat: a white brim across the head, a red
   cone and a white pompom, six dot rows tall and drawn over the crown so it
   reads as worn. The companion grows three dot rows taller to fit it, so the cat
