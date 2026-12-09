@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Update check**: at launch, at most once a day, the app compares its
+  bundled version with the newest tag published on GitHub's releases API and
+  announces a newer one in the menu window. Settings → Mises à jour turns the
+  automatic check off, checks on demand and shows the last check time. The
+  download action opens the release page: Miaou does not update itself. This
+  is the app's only network call, one unauthenticated GET of public data.
+
 ## [0.6.10] - 2026-12-09
 
 ### Fixed

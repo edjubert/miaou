@@ -144,6 +144,22 @@
 "error.bad_json" = "miaou returned unexpected JSON";
 "error.invalid_anchor_cost" = "Enter a valid, non-negative cost.";
 
+/* Updates */
+"update.headline" = "Updates";
+"update.automatic" = "Check for updates automatically";
+"update.check" = "Check for updates";
+"update.checking" = "Checking…";
+"update.up_to_date" = "Miaou %@ is the latest version.";
+"update.available" = "Version %@ is available.";
+"update.download" = "Download";
+"update.dev" = "Development build (%@): nothing to compare.";
+"update.last_check" = "Last check: %@";
+"update.never" = "Never checked.";
+"update.failed" = "Check failed: %@";
+"update.failure.http" = "GitHub answered HTTP %d.";
+"update.failure.payload" = "Unexpected reply from GitHub.";
+"update.footnote" = "One request to GitHub's public releases API. No credentials, no usage data.";
+
 /* Desktop widget */
 "widget.description" = "Monthly cost, budget and local Mistral Vibe activity.";
 "widget.open_app" = "Open Miaou";

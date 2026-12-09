@@ -119,6 +119,8 @@ struct MainWindow: View {
     @AppStorage("snowScreens") private var snowScreensRaw = DesktopPetScreenMode.primary.rawValue
     @AppStorage("analyticsTab") private var analyticsTab: String = "daily"
     @AppStorage("language") private var languageRaw: String = "system"
+    @AppStorage(UpdateChecker.automaticKey) private var checkForUpdates = true
+    @ObservedObject private var updates = UpdateChecker.shared
     @State private var loginError: String?
     @State private var section: MainSection? = .graphs
     @State private var sessionSelection: String?
@@ -707,6 +709,27 @@ struct MainWindow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            Section(L10n.t("update.headline")) {
+                Toggle(L10n.t("update.automatic"), isOn: $checkForUpdates)
+                    .onChange(of: checkForUpdates) { enabled in
+                        // Turning the setting back on catches up at once
+                        // instead of waiting for the next launch.
+                        if enabled { updates.checkIfDue() }
+                    }
+                HStack(spacing: 8) {
+                    Button(L10n.t("update.check")) { updates.check() }
+                        .disabled(updates.isChecking)
+                    if updates.isChecking {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Spacer()
+                }
+                updateStatus
+                Text(L10n.t("update.footnote"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section {
                 Button(L10n.t("settings.reset")) { resetSettings() }
             }
@@ -740,5 +763,67 @@ struct MainWindow: View {
         desktopPetSpeed = Double(DesktopPetMotion.walkingSpeed)
         desktopPetSleepModeRaw = DesktopPetSleepMode.edge.rawValue
         languageRaw = "system"
+    }
+
+    /// Result of the last check. Only the settings explain the outcome:
+    /// the menu bar just announces an available release.
+    @ViewBuilder private var updateStatus: some View {
+        switch updates.state {
+        case .idle:
+            Text(updates.lastCheck.map { L10n.t("update.last_check", checkDate($0)) }
+                 ?? L10n.t("update.never"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        case .checking:
+            Text(L10n.t("update.checking"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        case .done(.upToDate(let installed)):
+            Text(L10n.t("update.up_to_date", installed))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            lastCheckLine
+        case .done(.available(_, let release)):
+            HStack(spacing: 8) {
+                Text(L10n.t("update.available", release.version))
+                    .font(.caption)
+                Button(L10n.t("update.download")) {
+                    NSWorkspace.shared.open(release.url)
+                }
+                .font(.caption)
+            }
+            lastCheckLine
+        case .done(.unknown(let installed)):
+            Text(L10n.t("update.dev", installed))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        case .failed(let failure):
+            Text(L10n.t("update.failed", failureText(failure)))
+                .font(.caption)
+                .foregroundStyle(.red)
+        }
+    }
+
+    @ViewBuilder private var lastCheckLine: some View {
+        if let last = updates.lastCheck {
+            Text(L10n.t("update.last_check", checkDate(last)))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func failureText(_ failure: UpdateFailure) -> String {
+        switch failure {
+        case .httpStatus(let status): return L10n.t("update.failure.http", status)
+        case .malformedPayload: return L10n.t("update.failure.payload")
+        case .transport(let message): return message
+        }
+    }
+
+    private func checkDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = L10n.locale
+        formatter.setLocalizedDateFormatFromTemplate("d MMM HH:mm")
+        return formatter.string(from: date)
     }
 }

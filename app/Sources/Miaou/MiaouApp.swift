@@ -153,6 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApplication.shared.activate(ignoringOtherApps: true)
         MiaouWidgetRefreshRouter.refresh = { AppModel.shared.refresh() }
         AppModel.shared.refresh()
+        UpdateChecker.shared.checkIfDue()
         desktopPet.start()
         snow.start()
     }
@@ -261,6 +262,7 @@ extension ChatonAnimationMode {
 
 struct MenuContent: View {
     @EnvironmentObject private var model: AppModel
+    @ObservedObject private var updates = UpdateChecker.shared
     @Environment(\.openWindow) private var openWindow
     @State private var anchorCostText: String = ""
     @State private var anchorError: String?
@@ -300,6 +302,14 @@ struct MenuContent: View {
                 }
                 .font(.caption)
             }
+            if let release = updates.available {
+                Button {
+                    NSWorkspace.shared.open(release.url)
+                } label: {
+                    Label(L10n.t("update.available", release.version), systemImage: "arrow.down.circle")
+                }
+                .font(.caption)
+            }
             Divider()
             HStack {
                 Button(L10n.t("refresh.button")) { model.refresh() }
@@ -329,7 +339,12 @@ struct MenuContent: View {
         }
         .padding(12)
         .frame(minWidth: 300)
-        .onAppear { model.refresh() }
+        .onAppear {
+            model.refresh()
+            // Opening the panel is also a chance to catch up: the app can
+            // stay up for days without a relaunch.
+            updates.checkIfDue()
+        }
     }
 
     private func budgetSection(_ dashboard: DashboardReport) -> some View {
