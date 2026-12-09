@@ -1,7 +1,6 @@
 /* Menu window */
 "settings.headline" = "Réglages";
 "bar.picker" = "Barre de menu";
-"icon.toggle" = "Icone";
 "dock.toggle" = "Afficher dans le Dock";
 "icon.headline" = "Icone";
 "login.toggle" = "Lancer au démarrage";
@@ -48,6 +47,7 @@
 "iconStyle.logo" = "Logo";
 "iconStyle.chaton" = "Chaton";
 "iconStyle.chonk" = "Le Chonk";
+"iconStyle.none" = "Aucune";
 "colorMode.session" = "Session";
 "colorMode.color" = "Toujours";
 "colorMode.grayscale" = "Gris";

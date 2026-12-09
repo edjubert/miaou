@@ -186,8 +186,10 @@ deeper or shallower than the deepest drift, so the snow tops out in soft
 undulations instead of flattening into a bar.
 
 The option is off by default and the app runs no timer at all while it is off.
-Turning on the **Reduce Motion** accessibility setting stops the snow, whatever
-the app setting says.
+Refreshes follow the display: a display link advances the snow every other
+screen refresh, so the motion stays on cadence instead of drifting with a free
+timer. Turning on the **Reduce Motion** accessibility setting stops the snow,
+whatever the app setting says.
 
 ## Planned features
 
@@ -279,6 +281,12 @@ The menu window has a "Barre de menu" section with a segmented picker:
 envelope) or **Les deux** (`€68.75 (27%)`). The choice persists in
 `UserDefaults` (key `barMode`). Without cost estimation, all modes fall
 back to month tokens. A `•` suffix marks live sessions.
+
+The icon picker offers **Logo**, **Chaton**, **Le Chonk** and **Aucune**. The
+last one keeps the numbers only, with no glyph. Picking it replaces the older
+"show icon" switch, and installs that still carry that switch off read as
+**Aucune**. A bar set to no text keeps a logo, so the item never becomes an
+invisible click target.
 
 The UI ships in English and French. It follows the system language by
 default; the segmented language picker in the settings forces

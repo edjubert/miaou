@@ -52,15 +52,18 @@ struct OpenMainWindowCommand: View {
 /// observed view does.
 struct BarLabel: View {
     @ObservedObject private var model = AppModel.shared
-    @StateObject private var animator = PetAnimator()
+    @StateObject private var animator = PetAnimator(interval: PetAnimator.barInterval)
     @AppStorage("barMode") private var barModeRaw: String = BarMode.percent.rawValue
     @AppStorage("barIcon") private var barIconRaw: String = BarIconStyle.logo.rawValue
     @AppStorage("chatonColor") private var chatonColorRaw: String = ChatonColorMode.session.rawValue
     @AppStorage("barAnimation") private var barAnimationRaw: String = ChatonAnimationMode.session.rawValue
     @AppStorage("showIcon") private var showIcon: Bool = true
 
+    /// Installs from before the "none" style hid the icon with a boolean:
+    /// that flag still means no glyph.
     private var style: BarIconStyle {
-        BarIconStyle(rawValue: barIconRaw) ?? .logo
+        let stored = BarIconStyle(rawValue: barIconRaw) ?? .logo
+        return showIcon || stored == .none ? stored : .none
     }
 
     private var colorMode: ChatonColorMode {
@@ -77,23 +80,25 @@ struct BarLabel: View {
 
     /// A bar without text always keeps its icon.
     private var showsIcon: Bool {
-        showIcon || mode == .none
+        style != .none || mode == .none
     }
 
     /// The glyph actually shown: the chonk when Vibe's active model is
     /// Le Chonk (like the Vibe CLI banner), unless the logo is selected.
     private var pet: BarPet? {
         switch style {
-        case .logo: return nil
+        case .logo, .none: return nil
         case .chonk: return .chonk
         case .chaton: return model.isChonkModel ? .chonk : .chaton
         }
     }
 
     /// The icon style matching the pet: a chonk model turns a chaton
-    /// selection into the chonk glyph.
+    /// selection into the chonk glyph. A bar with no text keeps a glyph even
+    /// when the style asks for none, so the item stays visible.
     private var effectiveStyle: BarIconStyle {
-        pet == .chonk ? .chonk : style
+        if style == .none { return mode == .none ? .logo : .none }
+        return pet == .chonk ? .chonk : style
     }
 
     /// The pet loops according to the animation setting: always, or only
@@ -221,6 +226,7 @@ extension BarIconStyle {
         case .logo: return L10n.t("iconStyle.logo")
         case .chaton: return L10n.t("iconStyle.chaton")
         case .chonk: return L10n.t("iconStyle.chonk")
+        case .none: return L10n.t("iconStyle.none")
         }
     }
 }
