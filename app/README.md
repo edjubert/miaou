@@ -64,6 +64,22 @@ Dev: `swift build --manifest-cache none && swift run --manifest-cache none`
 (uses the CLI from `~/.cargo/bin` or
 `/opt/homebrew/bin`, not the embedded copy).
 
+## Update check
+
+The installed version is stamped from `cli/Cargo.toml` into the bundle by
+`make app`. At launch, and whenever the menu window opens, the app reads the
+newest tag from GitHub's public releases API
+(`/repos/edjubert/miaou/releases/latest`) and compares it with that version,
+at most once a day. This is the app's only outbound request: one
+unauthenticated GET of public data, no credentials and no usage data.
+
+**Settings → Updates** (Mises à jour) turns the automatic check off, checks
+on demand and shows the last check time. When a newer release exists, the
+menu window announces it above the footer, and both places open the GitHub
+release page: Miaou does not update itself. A failed attempt is not recorded,
+so the next launch retries instead of waiting a day. Builds with no version
+to compare (`swift run` reports `dev`) skip the check.
+
 ## Desktop cat (experimental)
 
 Enable **Settings → Desktop cat → Show the cat along the bottom of the screen**.
