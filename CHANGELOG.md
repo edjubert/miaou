@@ -13,8 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   free timer, so its motion stays on cadence. Each flake now only moves its
   position and opts out of the implicit-animation lookup, which cut the
   overlay's cost by a third.
-- The menu bar cat animates at half its previous rate: every frame re-renders
-  the whole status item, which cost an order of magnitude more than the glyph.
+- The menu bar cat animates at a quarter of its previous rate: every frame
+  re-renders the whole status item, which cost an order of magnitude more than
+  the glyph.
 
 ## [Unreleased]
 
