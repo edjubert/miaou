@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.10] - 2026-12-09
+
+### Fixed
+
+- The snow no longer freezes when the screen's display link never delivers a
+  frame, which is the case on some Macs: a watchdog falls back to a 60 Hz timer
+  after a second and a half.
+- App Nap no longer throttles the desktop cat and the snow to a standstill while
+  the app sits in the background, and both stop simulating while the screens
+  sleep.
+
 ## [0.6.9] - 2026-12-09
 
 ### Added
