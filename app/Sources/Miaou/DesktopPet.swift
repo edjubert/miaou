@@ -222,6 +222,10 @@ final class DesktopPetController {
     private var nextSpeechPoll: TimeInterval = 0
     private var timer: Timer?
     private var previousTime: TimeInterval = 0
+    /// App Nap throttles a background app's timers to nothing, which freezes
+    /// a decoration that is supposed to move. An activity assertion keeps the
+    /// app out of it while a companion exists.
+    private var activity: NSObjectProtocol?
 
     func start() {
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
@@ -247,6 +251,8 @@ final class DesktopPetController {
     private func removeCompanions() {
         timer?.invalidate()
         timer = nil
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        activity = nil
         companions.values.forEach { $0.close() }
         companions.removeAll()
         speechPresentation.hide()
@@ -308,7 +314,14 @@ final class DesktopPetController {
                 )
             }
         }
-        if timer == nil { previousTime = ProcessInfo.processInfo.systemUptime }
+        if timer == nil {
+            previousTime = ProcessInfo.processInfo.systemUptime
+            if activity == nil {
+                activity = ProcessInfo.processInfo.beginActivity(
+                    options: [.userInitiatedAllowingIdleSystemSleep],
+                    reason: "Desktop cat walks")
+            }
+        }
         tick()
         guard timer == nil else { return }
         let animation = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.tick() }

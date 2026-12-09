@@ -15,6 +15,10 @@ final class SnowController {
     /// Display-linked driver on macOS 14 and later: frames land on a screen
     /// refresh instead of wherever a free timer happens to fall.
     private var displayLink: AnyObject?
+    /// Set while the link has not proved it delivers frames.
+    private var linkWatchdog: Timer?
+    /// App Nap throttles the display link to nothing, which freezes the snow.
+    private var activity: NSObjectProtocol?
     private var previousTime: TimeInterval = 0
 
     init(pets: DesktopPetController? = nil) {
@@ -42,6 +46,15 @@ final class SnowController {
         .receive(on: RunLoop.main)
         .sink { [weak self] _ in self?.updateSettings() }
         .store(in: &observations)
+        // No point simulating a decoration nobody can see.
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidSleepNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.pauseDriver() }
+            .store(in: &observations)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidWakeNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.resumeDriver() }
+            .store(in: &observations)
         // A desktop switch takes the accumulated snow with it, on the screen
         // that switched only.
         NSWorkspace.shared.notificationCenter.publisher(
@@ -75,6 +88,10 @@ final class SnowController {
         timer = nil
         if #available(macOS 14.0, *) { (displayLink as? CADisplayLink)?.invalidate() }
         displayLink = nil
+        linkWatchdog?.invalidate()
+        linkWatchdog = nil
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        activity = nil
         panels.values.forEach { $0.close() }
         panels.removeAll()
     }
@@ -112,23 +129,66 @@ final class SnowController {
     /// link, and on a 30 Hz timer otherwise. A late main thread then costs a
     /// frame instead of leaving the motion off cadence.
     private func startDriver() {
+        if activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(
+                options: [.userInitiatedAllowingIdleSystemSleep],
+                reason: "Snow overlay")
+        }
         if #available(macOS 14.0, *), let screen = NSScreen.main {
             let link = screen.displayLink(target: self, selector: #selector(displayLinkFired))
             link.add(to: .main, forMode: .common)
             displayLink = link
+            // The link is not guaranteed to deliver: on some machines it
+            // never calls back, which would freeze the snow outright. If no
+            // frame arrives shortly, drop it for a timer at the screen rate.
+            linkWatchdog = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) {
+                [weak self] _ in self?.fallBackToTimer()
+            }
             return
         }
-        let animation = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.tick() }
+        startTimer()
+    }
+
+    private func startTimer() {
+        guard timer == nil else { return }
+        let animation = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in self?.tick() }
         timer = animation
         RunLoop.main.add(animation, forMode: .common)
     }
 
+    /// Screens asleep: stop driving the snow until they come back.
+    private func pauseDriver() {
+        timer?.invalidate()
+        timer = nil
+        linkWatchdog?.invalidate()
+        linkWatchdog = nil
+        if #available(macOS 14.0, *) { (displayLink as? CADisplayLink)?.invalidate() }
+        displayLink = nil
+    }
+
+    private func resumeDriver() {
+        guard !panels.isEmpty, timer == nil, displayLink == nil else { return }
+        previousTime = ProcessInfo.processInfo.systemUptime
+        startDriver()
+    }
+
+    /// No frame from the display link: keep the snow moving on a timer.
+    private func fallBackToTimer() {
+        guard displayLink != nil else { return }
+        if #available(macOS 14.0, *) { (displayLink as? CADisplayLink)?.invalidate() }
+        displayLink = nil
+        startTimer()
+        tick()
+    }
+
     /// The snow advances on every callback of the link, so it runs at the
-    /// screen's own refresh rate: at half rate each flake stays two frames on
-    /// screen, and that stepping reads worse than the extra layer churn
-    /// costs. The field integrates the real elapsed time, so a late frame
-    /// costs one frame instead of drifting.
+    /// screen's own refresh rate. The field integrates the real elapsed time,
+    /// so a late frame costs one frame instead of drifting.
     @objc private func displayLinkFired() {
+        if let linkWatchdog {
+            linkWatchdog.invalidate()
+            self.linkWatchdog = nil
+        }
         tick()
     }
 
