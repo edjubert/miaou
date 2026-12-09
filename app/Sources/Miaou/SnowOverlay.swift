@@ -15,7 +15,6 @@ final class SnowController {
     /// Display-linked driver on macOS 14 and later: frames land on a screen
     /// refresh instead of wherever a free timer happens to fall.
     private var displayLink: AnyObject?
-    private var lastDriven: TimeInterval = 0
     private var previousTime: TimeInterval = 0
 
     init(pets: DesktopPetController? = nil) {
@@ -124,14 +123,12 @@ final class SnowController {
         RunLoop.main.add(animation, forMode: .common)
     }
 
-    /// The link fires at the display cadence and the snow advances on every
-    /// refresh: half-rate motion on a 60 Hz panel shows each flake for two
-    /// frames, which reads as stepping. The field integrates the real elapsed
-    /// time, so a late frame costs one frame instead of drifting.
+    /// The snow advances on every callback of the link, so it runs at the
+    /// screen's own refresh rate: at half rate each flake stays two frames on
+    /// screen, and that stepping reads worse than the extra layer churn
+    /// costs. The field integrates the real elapsed time, so a late frame
+    /// costs one frame instead of drifting.
     @objc private func displayLinkFired() {
-        let now = ProcessInfo.processInfo.systemUptime
-        guard now - lastDriven >= 1 / 61 else { return }
-        lastDriven = now
         tick()
     }
 

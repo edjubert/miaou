@@ -17,8 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   re-renders the whole status item, which cost an order of magnitude more than
   the glyph. At 2.5 seconds per frame the cat still breathes without keeping
   the app awake.
-- The snow advances on every screen refresh instead of every other one: at half
-  rate each flake stayed two frames on screen, which read as stepping.
+- The snow takes its frames from the display link on every callback, so it runs
+  at the screen's own refresh rate: at half rate the motion reads as stepping,
+  which is worse than the extra layer churn.
 
 ## [Unreleased]
 
