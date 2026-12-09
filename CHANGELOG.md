@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-09
+
+### Fixed
+
+- The snow keeps its screen refresh instead of falling back to a plain timer.
+  A display link created before the app has its display connection never
+  delivers a frame, which left the snow on a 60 Hz timer that is not aligned
+  with the screen, and read as small stutters. The link is now retried every
+  fifteen seconds and taken back as soon as it delivers.
+
 ## [0.7.0] - 2026-12-09
 
 ### Added
