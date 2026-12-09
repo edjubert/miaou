@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import QuartzCore
 
 /// One transparent, click-through window per screen: the snow falls over
 /// whatever is behind it, including other apps, and never steals a click.
@@ -11,6 +12,10 @@ final class SnowController {
     private var observations: Set<AnyCancellable> = []
     private var panels: [CGDirectDisplayID: SnowPanel] = [:]
     private var timer: Timer?
+    /// Display-linked driver on macOS 14 and later: frames land on a screen
+    /// refresh instead of wherever a free timer happens to fall.
+    private var displayLink: AnyObject?
+    private var lastDriven: TimeInterval = 0
     private var previousTime: TimeInterval = 0
 
     init(pets: DesktopPetController? = nil) {
@@ -69,6 +74,8 @@ final class SnowController {
     private func removePanels() {
         timer?.invalidate()
         timer = nil
+        if #available(macOS 14.0, *) { (displayLink as? CADisplayLink)?.invalidate() }
+        displayLink = nil
         panels.values.forEach { $0.close() }
         panels.removeAll()
     }
@@ -96,12 +103,36 @@ final class SnowController {
                 panels[display.id] = SnowPanel(display: display, intensity: intensity)
             }
         }
-        if timer == nil { previousTime = ProcessInfo.processInfo.systemUptime }
+        guard timer == nil, displayLink == nil else { return tick() }
+        previousTime = ProcessInfo.processInfo.systemUptime
         tick()
-        guard timer == nil else { return }
+        startDriver()
+    }
+
+    /// Advances the snow on the screen refresh when macOS offers a display
+    /// link, and on a 30 Hz timer otherwise. A late main thread then costs a
+    /// frame instead of leaving the motion off cadence.
+    private func startDriver() {
+        if #available(macOS 14.0, *), let screen = NSScreen.main {
+            let link = screen.displayLink(target: self, selector: #selector(displayLinkFired))
+            link.add(to: .main, forMode: .common)
+            displayLink = link
+            return
+        }
         let animation = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.tick() }
         timer = animation
         RunLoop.main.add(animation, forMode: .common)
+    }
+
+    /// The link fires at the display cadence. Snow moves slowly, so a frame
+    /// every other refresh on a 60 Hz panel is enough: the motion lands on a
+    /// refresh boundary instead of wherever a free timer falls, without
+    /// doubling the work. The field then integrates the real elapsed time.
+    @objc private func displayLinkFired() {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastDriven >= 1 / 30.5 else { return }
+        lastDriven = now
+        tick()
     }
 
     private func tick() {

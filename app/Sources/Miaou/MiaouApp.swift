@@ -52,7 +52,7 @@ struct OpenMainWindowCommand: View {
 /// observed view does.
 struct BarLabel: View {
     @ObservedObject private var model = AppModel.shared
-    @StateObject private var animator = PetAnimator()
+    @StateObject private var animator = PetAnimator(interval: PetAnimator.barInterval)
     @AppStorage("barMode") private var barModeRaw: String = BarMode.percent.rawValue
     @AppStorage("barIcon") private var barIconRaw: String = BarIconStyle.logo.rawValue
     @AppStorage("chatonColor") private var chatonColorRaw: String = ChatonColorMode.session.rawValue

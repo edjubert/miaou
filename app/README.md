@@ -186,8 +186,10 @@ deeper or shallower than the deepest drift, so the snow tops out in soft
 undulations instead of flattening into a bar.
 
 The option is off by default and the app runs no timer at all while it is off.
-Turning on the **Reduce Motion** accessibility setting stops the snow, whatever
-the app setting says.
+Refreshes follow the display: a display link advances the snow every other
+screen refresh, so the motion stays on cadence instead of drifting with a free
+timer. Turning on the **Reduce Motion** accessibility setting stops the snow,
+whatever the app setting says.
 
 ## Planned features
 

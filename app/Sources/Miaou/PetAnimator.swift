@@ -8,6 +8,11 @@ import SwiftUI
 final class PetAnimator: ObservableObject {
     static let frameInterval = PetAnimation.frameInterval
 
+    /// The menu bar label is hosted by a status item, which re-renders the
+    /// whole item on every published frame: twice the CLI cadence halves
+    /// that cost and still reads as an animated cat.
+    static let barInterval = PetAnimation.frameInterval * 2
+
     /// How long an in-loop rest lasts.
     static let restDelay = PetAnimation.restDelay
 
@@ -21,15 +26,20 @@ final class PetAnimator: ObservableObject {
 
     @Published private(set) var frame: Int
 
+    /// Seconds between two frames of the running loop.
+    let interval: TimeInterval
+
     private var timer: Timer?
 
     deinit {
         timer?.invalidate()
     }
 
-    init(restsInLoop: Bool = false, pet: BarPet = .chaton) {
+    init(restsInLoop: Bool = false, pet: BarPet = .chaton,
+         interval: TimeInterval = PetAnimator.frameInterval) {
         self.restsInLoop = restsInLoop
         self.pet = pet
+        self.interval = interval
         self.frame = pet.restFrame
     }
 
@@ -81,7 +91,7 @@ final class PetAnimator: ObservableObject {
 
     private func start() {
         timer = Timer.scheduledTimer(
-            withTimeInterval: Self.frameInterval,
+            withTimeInterval: interval,
             repeats: true
         ) { [weak self] _ in
             self?.tick()
