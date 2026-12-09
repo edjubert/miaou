@@ -17,6 +17,9 @@ final class SnowController {
     private var displayLink: AnyObject?
     /// Set while the link has not proved it delivers frames.
     private var linkWatchdog: Timer?
+    /// Retries the link after a fallback: one created before the app has its
+    /// display connection never delivers a frame.
+    private var linkRetry: Timer?
     /// App Nap throttles the display link to nothing, which freezes the snow.
     private var activity: NSObjectProtocol?
     private var previousTime: TimeInterval = 0
@@ -90,6 +93,8 @@ final class SnowController {
         displayLink = nil
         linkWatchdog?.invalidate()
         linkWatchdog = nil
+        linkRetry?.invalidate()
+        linkRetry = nil
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
         activity = nil
         panels.values.forEach { $0.close() }
@@ -141,8 +146,9 @@ final class SnowController {
             // The link is not guaranteed to deliver: on some machines it
             // never calls back, which would freeze the snow outright. If no
             // frame arrives shortly, drop it for a timer at the screen rate.
-            linkWatchdog = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) {
-                [weak self] _ in self?.fallBackToTimer()
+            linkWatchdog = Timer.scheduledTimer(withTimeInterval: Self.linkWatchdogDelay,
+                                                repeats: false) { [weak self] _ in
+                self?.fallBackToTimer()
             }
             return
         }
@@ -172,13 +178,37 @@ final class SnowController {
         startDriver()
     }
 
-    /// No frame from the display link: keep the snow moving on a timer.
+    /// No frame from the display link: keep the snow moving on a timer, and
+    /// try the link again later rather than downgrading for good.
     private func fallBackToTimer() {
         guard displayLink != nil else { return }
         if #available(macOS 14.0, *) { (displayLink as? CADisplayLink)?.invalidate() }
         displayLink = nil
         startTimer()
         tick()
+        scheduleLinkRetry()
+    }
+
+    private func scheduleLinkRetry() {
+        linkRetry?.invalidate()
+        linkRetry = Timer.scheduledTimer(withTimeInterval: Self.linkRetryInterval,
+                                         repeats: false) { [weak self] _ in
+            self?.retryLink()
+        }
+    }
+
+    private func retryLink() {
+        guard !panels.isEmpty, displayLink == nil else { return }
+        guard #available(macOS 14.0, *), let screen = NSScreen.main else {
+            return scheduleLinkRetry()
+        }
+        let link = screen.displayLink(target: self, selector: #selector(displayLinkFired))
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+        linkWatchdog = Timer.scheduledTimer(withTimeInterval: Self.linkWatchdogDelay,
+                                            repeats: false) { [weak self] _ in
+            self?.fallBackToTimer()
+        }
     }
 
     /// The snow advances on every callback of the link, so it runs at the
@@ -189,8 +219,20 @@ final class SnowController {
             linkWatchdog.invalidate()
             self.linkWatchdog = nil
         }
+        // The link delivers: the timer was only a stand-in.
+        if timer != nil {
+            timer?.invalidate()
+            timer = nil
+        }
+        linkRetry?.invalidate()
+        linkRetry = nil
         tick()
     }
+
+    /// How long a fresh link has to deliver before it is dropped, and how
+    /// long to wait before trying again.
+    static let linkWatchdogDelay: TimeInterval = 1.5
+    static let linkRetryInterval: TimeInterval = 15
 
     private func tick() {
         guard !panels.isEmpty else { return }
