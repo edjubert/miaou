@@ -7,22 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- The snow advances on the screen refresh through a display link instead of a
-  free timer, so its motion stays on cadence. Each flake now only moves its
-  position and opts out of the implicit-animation lookup, which cut the
-  overlay's cost by a third.
-- The menu bar cat animates at a sixteenth of its previous rate: every frame
-  re-renders the whole status item, which cost an order of magnitude more than
-  the glyph. At 2.5 seconds per frame the cat still breathes without keeping
-  the app awake.
-- The snow takes its frames from the display link on every callback, so it runs
-  at the screen's own refresh rate: at half rate the motion reads as stepping,
-  which is worse than the extra layer churn.
-
-## [Unreleased]
-
 ### Added
 
 - Optional **snow** over the whole screen: one transparent click-through window
@@ -36,6 +20,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and shakes the airborne snow like a snow globe. Five intensity steps ported
   from CadencR's season mode, off by default, stopped by the Reduce Motion
   setting.
+- Optional **Santa hat** on the desktop cat: a white brim across the head, a red
+  cone and a white pompom, six dot rows tall and drawn over the crown so it
+  reads as worn. The companion grows three dot rows taller to fit it, so the cat
+  keeps its dot size and stands on the same line, and the hat follows the head
+  when the cat lies down.
+- Add **Force idle** to active sessions in the menu and dashboard, with a
+  persistent override for the current Vibe turn and automatic detection on
+  the next prompt. A restore action cancels manual overrides.
+- A fourth menu bar icon style, **Aucune**, keeps the numbers without a glyph.
+  It replaces the separate "show icon" switch, and an install that still
+  carries that switch off reads as **Aucune**.
+
+### Changed
+
+- The snow takes its frames from a display link on every screen refresh
+  instead of a free-running timer, so its motion stays on cadence at the
+  screen's own rate, and each flake only moves its position instead of
+  rebuilding its frame. Together these cut the overlay's cost by a third.
+- The menu bar cat animates at a sixteenth of its previous rate: every frame
+  re-renders the whole status item, which cost an order of magnitude more than
+  the glyph it moves. At 2.5 seconds per frame the cat still breathes without
+  keeping the app awake.
+
+### Fixed
+
+- The snow no longer freezes when the screen's display link never delivers a
+  frame, which is the case on some Macs: a watchdog falls back to a 60 Hz timer
+  after a second and a half. An activity assertion also keeps App Nap from
+  throttling the cat and the snow to a standstill, and the driver stops while
+  the screens sleep.
+- Verify bundled CLIs expose a distinct activity token for each resumed turn.
 
 ## [0.6.8] - 2026-12-08
 
