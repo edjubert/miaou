@@ -282,6 +282,12 @@ envelope) or **Les deux** (`€68.75 (27%)`). The choice persists in
 `UserDefaults` (key `barMode`). Without cost estimation, all modes fall
 back to month tokens. A `•` suffix marks live sessions.
 
+The icon picker offers **Logo**, **Chaton**, **Le Chonk** and **Aucune**. The
+last one keeps the numbers only, with no glyph. Picking it replaces the older
+"show icon" switch, and installs that still carry that switch off read as
+**Aucune**. A bar set to no text keeps a logo, so the item never becomes an
+invisible click target.
+
 The UI ships in English and French. It follows the system language by
 default; the segmented language picker in the settings forces
 Français or English (key `language`), which also localizes month and

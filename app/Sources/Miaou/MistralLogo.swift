@@ -10,6 +10,8 @@ enum BarIconStyle: String, CaseIterable, Identifiable {
     case chaton
     /// The Chonk glyph (the big cat Vibe shows for the "Le Chonk" model).
     case chonk
+    /// No glyph at all: the menu bar keeps its text only.
+    case none
 
     var id: String { rawValue }
 }
@@ -150,6 +152,11 @@ enum MistralIcon {
             image = rasterize(pixels: pixels, points: chonkBarPoints) { context in
                 Chonk.drawBar(frame: frame, in: context, pixels: pixels, palette: palette)
             }
+        case .none:
+            // The label hides the image for this style; an empty one keeps
+            // the cache and the switch exhaustive.
+            image = rasterize(pixels: CGSize(width: 1, height: 1),
+                              points: NSSize(width: 1, height: 1)) { _ in }
         }
         cache[key] = image
         return image

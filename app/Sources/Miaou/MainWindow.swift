@@ -90,7 +90,6 @@ struct MainWindow: View {
     @AppStorage("barIcon") private var barIconRaw: String = BarIconStyle.logo.rawValue
     @AppStorage("chatonColor") private var chatonColorRaw: String = ChatonColorMode.session.rawValue
     @AppStorage("barAnimation") private var barAnimationRaw: String = ChatonAnimationMode.session.rawValue
-    @AppStorage("showIcon") private var showIcon: Bool = true
     @AppStorage("showInMenuBar") private var showInMenuBar = true
     @AppStorage("showInDock") private var showInDock: Bool = true
     @AppStorage("desktopPetEnabled") private var desktopPetEnabled = false
@@ -126,6 +125,10 @@ struct MainWindow: View {
 
     private var barMode: BarMode {
         BarMode(rawValue: barModeRaw) ?? .percent
+    }
+
+    private var barIcon: BarIconStyle {
+        BarIconStyle(rawValue: barIconRaw) ?? .logo
     }
 
     /// App version from the bundle plist, stamped by `make app` from the
@@ -432,8 +435,10 @@ struct MainWindow: View {
                     get: { barModeRaw },
                     set: { raw in
                         barModeRaw = raw
-                        // A bar without text needs its icon: turn it on.
-                        if BarMode(rawValue: raw) == BarMode.none { showIcon = true }
+                        // A bar without text needs its icon.
+                        if BarMode(rawValue: raw) == BarMode.none, barIcon == .none {
+                            barIconRaw = BarIconStyle.logo.rawValue
+                        }
                     }
                 )) {
                     ForEach(BarMode.allCases) { mode in
@@ -443,8 +448,7 @@ struct MainWindow: View {
                 .pickerStyle(.segmented)
                 .id("barMode-\(languageRaw)")
                 .disabled(!showInMenuBar)
-                Toggle(L10n.t("icon.toggle"), isOn: $showIcon)
-                    .disabled(!showInMenuBar || barMode == .none)
+                // The icon style covers "no icon": no separate switch.
                 Toggle(L10n.t("dock.toggle"), isOn: $showInDock)
                 Toggle(L10n.t("login.toggle"), isOn: Binding(
                     get: { SMAppService.mainApp.status == .enabled },
@@ -495,7 +499,7 @@ struct MainWindow: View {
                 }
                 .pickerStyle(.segmented)
                 .id("barAnimation-\(languageRaw)")
-                .disabled(BarIconStyle(rawValue: barIconRaw) == .logo)
+                .disabled(barIcon != .chaton && barIcon != .chonk)
             }
             Section(L10n.t("desktopPet.headline")) {
                 Toggle(L10n.t("desktopPet.toggle"), isOn: $desktopPetEnabled)
@@ -715,7 +719,6 @@ struct MainWindow: View {
         barIconRaw = BarIconStyle.logo.rawValue
         chatonColorRaw = ChatonColorMode.session.rawValue
         barAnimationRaw = ChatonAnimationMode.session.rawValue
-        showIcon = true
         showInMenuBar = true
         showInDock = true
         desktopPetEnabled = false
