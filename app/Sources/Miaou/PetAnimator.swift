@@ -9,9 +9,10 @@ final class PetAnimator: ObservableObject {
     static let frameInterval = PetAnimation.frameInterval
 
     /// The menu bar label is hosted by a status item, which re-renders the
-    /// whole item on every published frame: four times the CLI cadence cuts
-    /// that cost to a quarter and still reads as an animated cat.
-    static let barInterval = PetAnimation.frameInterval * 4
+    /// whole item on every published frame, so its cadence is a pure cost
+    /// knob: eight times the CLI cadence keeps the cat alive while making
+    /// that redraw rare.
+    static let barInterval = PetAnimation.frameInterval * 16
 
     /// How long an in-loop rest lasts.
     static let restDelay = PetAnimation.restDelay

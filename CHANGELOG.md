@@ -13,9 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   free timer, so its motion stays on cadence. Each flake now only moves its
   position and opts out of the implicit-animation lookup, which cut the
   overlay's cost by a third.
-- The menu bar cat animates at a quarter of its previous rate: every frame
+- The menu bar cat animates at a sixteenth of its previous rate: every frame
   re-renders the whole status item, which cost an order of magnitude more than
-  the glyph.
+  the glyph. At 2.5 seconds per frame the cat still breathes without keeping
+  the app awake.
+- The snow advances on every screen refresh instead of every other one: at half
+  rate each flake stayed two frames on screen, which read as stepping.
 
 ## [Unreleased]
 

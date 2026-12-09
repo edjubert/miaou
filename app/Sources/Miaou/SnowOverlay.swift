@@ -124,13 +124,13 @@ final class SnowController {
         RunLoop.main.add(animation, forMode: .common)
     }
 
-    /// The link fires at the display cadence. Snow moves slowly, so a frame
-    /// every other refresh on a 60 Hz panel is enough: the motion lands on a
-    /// refresh boundary instead of wherever a free timer falls, without
-    /// doubling the work. The field then integrates the real elapsed time.
+    /// The link fires at the display cadence and the snow advances on every
+    /// refresh: half-rate motion on a 60 Hz panel shows each flake for two
+    /// frames, which reads as stepping. The field integrates the real elapsed
+    /// time, so a late frame costs one frame instead of drifting.
     @objc private func displayLinkFired() {
         let now = ProcessInfo.processInfo.systemUptime
-        guard now - lastDriven >= 1 / 30.5 else { return }
+        guard now - lastDriven >= 1 / 61 else { return }
         lastDriven = now
         tick()
     }
