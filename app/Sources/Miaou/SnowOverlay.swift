@@ -616,7 +616,7 @@ final class SnowView: NSView {
             // each property of each flake, which is the bulk of the cost.
             sprite.actions = ["position": NSNull(), "bounds": NSNull(),
                               "opacity": NSNull(), "contents": NSNull(),
-                              "hidden": NSNull()]
+                              "hidden": NSNull(), "transform": NSNull()]
             layer?.addSublayer(sprite)
             flakeLayers.append(sprite)
             spriteVariants.append(weather == .petals ? -1 : 0)
@@ -646,6 +646,13 @@ final class SnowView: NSView {
                 sprite.bounds = CGRect(origin: .zero, size: size)
             }
             sprite.position = CGPoint(x: flake.x, y: flake.y)
+            // A petal turns and tumbles on its own; snow and rain do not.
+            if weather == .petals {
+                let edge = max(0.25, abs(cos(flake.tumble)))
+                sprite.transform = CATransform3DConcat(
+                    CATransform3DMakeRotation(flake.spin, 0, 0, 1),
+                    CATransform3DMakeScale(edge, 1, 1))
+            }
             let alpha = Float(flake.alpha)
             if sprite.opacity != alpha { sprite.opacity = alpha }
         }

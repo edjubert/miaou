@@ -83,6 +83,12 @@ struct Snowflake {
     /// Which sprite the view draws: petals come in several shapes and
     /// colours, flakes and drops ignore it.
     var variant: Int = 0
+    /// A petal turns on itself as it falls: its own angle and speed, and a
+    /// tumble that squashes it sideways as if it showed its edge.
+    var spin: CGFloat = 0
+    var spinSpeed: CGFloat = 0
+    var tumble: CGFloat = 0
+    var tumbleSpeed: CGFloat = 0
 }
 
 /// One screen's snowfall, and the drift it piles up along the bottom edge.
@@ -384,7 +390,11 @@ struct SnowField {
                                 : .random(in: 0.55...1, using: &random),
                 // Only petals carry a variant: drawing one for the snow or
                 // the rain would shift their own sequence for nothing.
-                variant: variant(using: &random)
+                variant: variant(using: &random),
+                spin: petals ? .random(in: 0...(2 * .pi), using: &random) : 0,
+                spinSpeed: petals ? .random(in: -3.2...3.2, using: &random) : 0,
+                tumble: petals ? .random(in: 0...(2 * .pi), using: &random) : 0,
+                tumbleSpeed: petals ? .random(in: 1.6...5.4, using: &random) : 0
             ))
         }
         if flakes.count - puffs >= target { spawnCredit = min(spawnCredit, 1) }
@@ -411,6 +421,8 @@ struct SnowField {
                 continue
             }
             flake.swayPhase += flake.swaySpeed * dt
+            flake.spin += flake.spinSpeed * dt
+            flake.tumble += flake.tumbleSpeed * dt
             let terminal = flake.fallSpeed * profile.fallSpeed
             // Ease toward the terminal speed, as CadencR does: a flake
             // leaving the top of the screen should not appear at full tilt.
