@@ -137,14 +137,20 @@ struct SnowField {
     /// What falls: snow piles up along the bottom edge, rain only runs down.
     let weather: Weather
 
-    init(weather: Weather = .snow) {
+    /// How tall the bed may grow, in points. A tall cat ploughs a deeper bed,
+    /// so the same weather reads the same against it whatever the pet size.
+    let bedHeight: CGFloat
+
+    init(weather: Weather = .snow, bedHeight: CGFloat = SnowField.deepestDrift) {
         self.weather = weather
+        self.bedHeight = bedHeight
     }
 
     /// A field with an existing bank, so the melt can be exercised without
     /// waiting for minutes of snowfall.
     init(drift: [CGFloat]) {
         self.weather = .snow
+        self.bedHeight = SnowField.deepestDrift
         self.drift = drift
     }
 
@@ -454,7 +460,7 @@ struct SnowField {
         for (offset, weight) in weights.enumerated() {
             let column = index + offset - 2
             guard drift.indices.contains(column) else { continue }
-            drift[column] = min(Self.ceiling(forColumn: column),
+            drift[column] = min(ceiling(forColumn: column),
                                 drift[column] + mass * weight)
         }
     }
@@ -462,9 +468,9 @@ struct SnowField {
     /// Depth one column fills to. Slightly different from its neighbours, so
     /// a bank at its maximum keeps a relief instead of flattening into a bar
     /// the moment it saturates.
-    static func ceiling(forColumn column: Int) -> CGFloat {
+    func ceiling(forColumn column: Int) -> CGFloat {
         let relief = sin(CGFloat(column) * 0.7) * 0.6 + sin(CGFloat(column) * 0.23 + 1.7) * 0.4
-        return deepestDrift * (0.85 + 0.15 * relief)
+        return bedHeight * (0.85 + 0.15 * relief)
     }
 
     /// The desktop changed: the bank sinks away in a fraction of a second,

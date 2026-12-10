@@ -341,13 +341,13 @@ final class SnowTests: XCTestCase {
         XCTAssertGreaterThan(heights.max() ?? 0, SnowField.deepestDrift * 0.6)
         for column in heights.indices {
             XCTAssertLessThanOrEqual(heights[column],
-                                     SnowField.ceiling(forColumn: column) + 0.001,
+                                     field.ceiling(forColumn: column) + 0.001,
                                      "column \(column) passed its ceiling")
         }
         XCTAssertGreaterThan((heights.max() ?? 0) - (heights.min() ?? 0), 1.5,
                              "a saturated bank should not be flat")
         // The ceiling itself varies from column to column.
-        let ceilings = (0..<40).map { SnowField.ceiling(forColumn: $0) }
+        let ceilings = (0..<40).map { field.ceiling(forColumn: $0) }
         XCTAssertGreaterThan((ceilings.max() ?? 0) - (ceilings.min() ?? 0), 1,
                              "the ceiling is the same everywhere")
     }

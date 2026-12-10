@@ -112,6 +112,10 @@ final class SnowController {
             return
         }
         let intensity = SnowSettings.intensity(defaults)
+        // The bed follows the cat: a large pet ploughs a taller one.
+        let petWidth = (DesktopPetSize(rawValue: defaults.string(forKey: "desktopPetSize") ?? "")
+            ?? .medium).width
+        let bedHeight = SnowField.deepestDrift * petWidth / DesktopPetSize.medium.width
         let mode = SnowSettings.screens(defaults)
         let displays = mode.displays(from: DesktopPetDisplay.available, primaryID: CGMainDisplayID())
         guard !displays.isEmpty else {
@@ -124,10 +128,11 @@ final class SnowController {
         }
         for display in displays {
             if let panel = panels[display.id] {
-                panel.configure(display: display, intensity: intensity, weather: weather)
+                panel.configure(display: display, intensity: intensity, weather: weather,
+                                bedHeight: bedHeight)
             } else {
                 panels[display.id] = SnowPanel(display: display, intensity: intensity,
-                                               weather: weather)
+                                               weather: weather, bedHeight: bedHeight)
             }
         }
         guard timer == nil, displayLink == nil else { return tick() }
@@ -262,10 +267,11 @@ private final class SnowPanel: NSPanel {
     private let snowView: SnowView
     private(set) var display: DesktopPetDisplay
 
-    init(display: DesktopPetDisplay, intensity: SnowIntensity, weather: Weather) {
+    init(display: DesktopPetDisplay, intensity: SnowIntensity, weather: Weather,
+         bedHeight: CGFloat) {
         self.display = display
         snowView = SnowView(frame: CGRect(origin: .zero, size: display.frame.size),
-                            intensity: intensity, weather: weather)
+                            intensity: intensity, weather: weather, bedHeight: bedHeight)
         super.init(contentRect: display.frame, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
         identifier = NSUserInterfaceItemIdentifier("miaou-snow-\(display.id)")
@@ -288,10 +294,12 @@ private final class SnowPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    func configure(display: DesktopPetDisplay, intensity: SnowIntensity, weather: Weather) {
+    func configure(display: DesktopPetDisplay, intensity: SnowIntensity, weather: Weather,
+                   bedHeight: CGFloat) {
         self.display = display
         snowView.intensity = intensity
         snowView.weather = weather
+        snowView.bedHeight = bedHeight
         guard frame != display.frame else { return }
         setFrame(display.frame, display: false)
         snowView.frame = CGRect(origin: .zero, size: display.frame.size)
@@ -368,6 +376,8 @@ final class SnowView: NSView {
     /// coordinates. Rain splashes there, once.
     var pointerTouch: CGPoint?
 
+    /// Tallest the bed may grow, in points: the pet size sets it.
+    var bedHeight: CGFloat
     private var field: SnowField
     private var random = SystemRandomNumberGenerator()
     /// One shared white disc, scaled by each flake layer.
@@ -484,10 +494,12 @@ final class SnowView: NSView {
     private var flakeLayers: [CALayer] = []
     private var sinceBankUpdate: CGFloat = 1
 
-    init(frame: CGRect, intensity: SnowIntensity, weather: Weather = .snow) {
+    init(frame: CGRect, intensity: SnowIntensity, weather: Weather = .snow,
+         bedHeight: CGFloat = SnowField.deepestDrift) {
         self.intensity = intensity
         self.weather = weather
-        self.field = SnowField(weather: weather)
+        self.bedHeight = bedHeight
+        self.field = SnowField(weather: weather, bedHeight: bedHeight)
         super.init(frame: frame)
         wantsLayer = true
         layer?.isGeometryFlipped = true
@@ -547,7 +559,7 @@ final class SnowView: NSView {
 
     /// Throws the particles away and starts the new weather on a clean field.
     private func reset() {
-        field = SnowField(weather: weather)
+        field = SnowField(weather: weather, bedHeight: bedHeight)
         for sprite in flakeLayers { sprite.removeFromSuperlayer() }
         flakeLayers.removeAll()
         spriteVariants.removeAll()
