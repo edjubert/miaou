@@ -80,6 +80,9 @@ struct Snowflake {
     /// dies out in about a second and leaves the fall untouched.
     var shakeX: CGFloat = 0
     var shakeY: CGFloat = 0
+    /// Which sprite the view draws: petals come in several shapes and
+    /// colours, flakes and drops ignore it.
+    var variant: Int = 0
 }
 
 /// One screen's snowfall, and the drift it piles up along the bottom edge.
@@ -153,7 +156,12 @@ struct SnowField {
                              weather: Weather = .snow) -> Int {
         let calm = (size.width * size.height / 9_000).rounded()
         let base = min(max(calm, CGFloat(calmFlakes)), 160)
-        let width = weather == .rain ? Self.rainDensity(for: intensity) : 1
+        let width: CGFloat
+        switch weather {
+        case .rain: width = Self.rainDensity(for: intensity)
+        case .petals: width = Self.petalDensity
+        case .none, .snow: width = 1
+        }
         let target = base * intensity.profile.density * width
         let cap = weather == .rain ? Self.rainCap : flakeCap
         return min(cap, max(8, Int(target.rounded())))
@@ -173,6 +181,15 @@ struct SnowField {
     /// A drop is cheaper to draw and far less noticeable than a flake, so the
     /// rain may hold more of them without becoming a storm over the windows.
     static let rainCap = 480
+    /// Petals are wider than flakes: fewer of them cover the same screen, and
+    /// the bed needs more of them to grow.
+    static let petalDensity: CGFloat = 1.6
+    /// A petal weighs more than a flake of the same size in the bed: the
+    /// grass grows visibly in a minute instead of a quarter of an hour.
+    static let petalMass: CGFloat = 2.8
+    /// A bed of grass does not sink away like a snow bank: it holds its
+    /// height for a long while.
+    static let petalMelt: CGFloat = 0.35
     /// Height of the band along the bottom edge where the pointer touches the
     /// ground and rain splashes.
     static let splashBand: CGFloat = 48
@@ -196,7 +213,7 @@ struct SnowField {
         guard size.width > 0, size.height > 0 else { return }
         let profile = intensity.profile
         // Rain never settles: there is no bank to fill, clear or melt.
-        guard weather == .snow else {
+        guard weather.settles else {
             spawn(by: dt, size: size, intensity: intensity, using: &random)
             dispatch(by: dt, size: size, profile: profile, using: &random)
             return
@@ -206,7 +223,7 @@ struct SnowField {
         dispatch(by: dt, size: size, profile: profile, using: &random)
         clear(obstacles: obstacles, size: size, using: &random)
         collapse(by: dt)
-        melt(by: dt)
+        melt(by: weather == .petals ? dt * Self.petalMelt : dt)
     }
 
     /// The cat walks through the bank: it clears the snow under itself and
@@ -316,6 +333,7 @@ struct SnowField {
                                                           using random: inout R) {
         let target = Self.targetFlakes(size: size, intensity: intensity, weather: weather)
         let rain = weather == .rain
+        let petals = weather == .petals
         guard flakes.count - puffs < target else { return }
         // Refill at a steady rate instead of all at once, so the first
         // second of a launch does not drop a wall of snow.
@@ -326,16 +344,24 @@ struct SnowField {
                 x: CGFloat.random(in: 0...size.width, using: &random),
                 y: -8,
                 radius: rain ? .random(in: 0.7...1.5, using: &random)
-                             : .random(in: 1.4...3.4, using: &random),
+                        : petals ? .random(in: 2.4...4.4, using: &random)
+                                 : .random(in: 1.4...3.4, using: &random),
                 fallSpeed: rain ? .random(in: 195...350, using: &random)
-                                : .random(in: 45...130, using: &random),
+                          : petals ? .random(in: 28...70, using: &random)
+                                   : .random(in: 45...130, using: &random),
                 swayPhase: CGFloat.random(in: 0...(2 * .pi), using: &random),
                 swaySpeed: rain ? .random(in: 2...5, using: &random)
                                 : .random(in: 1.2...3.6, using: &random),
                 swayAmplitude: rain ? .random(in: 1...6, using: &random)
-                                    : .random(in: 8...30, using: &random),
+                              : petals ? .random(in: 16...44, using: &random)
+                                       : .random(in: 8...30, using: &random),
                 alpha: rain ? .random(in: 0.25...0.55, using: &random)
-                            : .random(in: 0.55...1, using: &random)
+                       : petals ? .random(in: 0.65...0.95, using: &random)
+                                : .random(in: 0.55...1, using: &random),
+                // Only petals carry a variant: drawing one for the snow or
+                // the rain would shift their own sequence for nothing.
+                variant: petals ? Int.random(in: 0..<SnowView.petalVariants,
+                                             using: &random) : 0
             ))
         }
         if flakes.count - puffs >= target { spawnCredit = min(spawnCredit, 1) }
@@ -406,7 +432,7 @@ struct SnowField {
     /// its radius: a screen-wide bank would never show otherwise.
     private mutating func bury(_ flake: Snowflake) {
         let index = min(drift.count - 1, max(0, Int(flake.x / Self.columnWidth)))
-        let mass = flake.radius * 1.6
+        let mass = flake.radius * (weather == .petals ? Self.petalMass : 1.6)
         let weights: [CGFloat] = [0.15, 0.2, 0.3, 0.2, 0.15]
         for (offset, weight) in weights.enumerated() {
             let column = index + offset - 2

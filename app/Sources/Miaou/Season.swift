@@ -14,7 +14,8 @@ enum Season: String, CaseIterable, Identifiable {
     /// Spring equinox to the end of April: the giboulées, rain falling
     /// without piling up, and an umbrella over the cat.
     case aprilShowers
-    /// May to the summer solstice: flowers grow and drift.
+    /// May to the summer solstice: petals fall and a bed of grass and
+    /// flowers grows along the bottom edge.
     case spring
     /// Summer solstice to the autumn equinox: a strip of sea and sand.
     case summer
@@ -59,7 +60,7 @@ enum Season: String, CaseIterable, Identifiable {
         switch self {
         case .winter: return SeasonEffects(weather: .snow, accessory: .skiMask)
         case .aprilShowers: return SeasonEffects(weather: .rain, accessory: .umbrella)
-        case .spring: return SeasonEffects(weather: .none, accessory: .none)
+        case .spring: return SeasonEffects(weather: .petals, accessory: .none)
         case .summer: return SeasonEffects(weather: .none, accessory: .sunglasses)
         case .autumn: return SeasonEffects(weather: .none, accessory: .none)
         case .halloween: return SeasonEffects(weather: .none, accessory: .zombieCat)
@@ -108,6 +109,17 @@ enum Weather: String {
     case snow
     /// Rain streaks. They run down and vanish at the edge, nothing piles up.
     case rain
+    /// Petals drifting down. They settle into a bed of grass and flowers
+    /// along the bottom edge instead of a snow bank.
+    case petals
+
+    /// True when what falls settles along the bottom edge.
+    var settles: Bool {
+        switch self {
+        case .none, .rain: return false
+        case .snow, .petals: return true
+        }
+    }
 }
 
 /// What a season changes on screen.

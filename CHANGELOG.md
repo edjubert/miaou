@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **April showers**: a new window from the spring equinox to the end of April,
   with rain instead of snow. The streaks run off the bottom edge and never pile
   up, and the cat holds an umbrella. Spring now starts on May 1st.
+- **Spring**: petals drift down over the windows and grow tufts of grass along
+  the bottom edge, one tuft in three carrying a grove of flowers in four shapes
+  and four colours.
 - A development switch to force a season: `MIAOU_SEASON` in any build, or
   `seasonDevOverride` behind `-DSEASON_DEV` (`make -C app dev`).
 

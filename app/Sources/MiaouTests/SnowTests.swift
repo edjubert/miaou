@@ -77,6 +77,17 @@ final class SnowTests: XCTestCase {
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "a splash leaves nothing")
     }
 
+    /// Petals drift down slowly and settle into a bed along the bottom edge.
+    func testPetalsSettleIntoABed() {
+        var field = SnowField(weather: .petals)
+        run(&field, seconds: 30, size: screen, intensity: .snow)
+        XCTAssertFalse(field.flakes.isEmpty)
+        XCTAssertGreaterThan(field.drift.max() ?? 0, 0.5, "the bed grows")
+        XCTAssertEqual(field.puffs, 0, "petals throw nothing up")
+        XCTAssertTrue(Weather.petals.settles)
+        XCTAssertFalse(Weather.rain.settles)
+    }
+
     func testEachStepIsASupersetOfTheOneBelow() {
         for (step, profile) in SnowIntensity.allCases.map({ ($0.rawValue, $0.profile) }) {
             guard step > 1, let below = SnowIntensity(rawValue: step - 1)?.profile else { continue }

@@ -176,8 +176,9 @@ Turn **Show the cat along the bottom of the screen** off to hide the companion.
 The desktop decorations follow the calendar: **Season** in the settings names
 today's season, its screen effect and the accessory the cat wears. Three windows
 are drawn: Christmas (Santa hat, snow), winter (snow, goggles, ski jumper and
-skis) and the April showers (rain falling in streaks, a small splash where each
-drop lands and where the pointer touches the bottom edge, an umbrella); the other
+skis), the April showers (rain falling in streaks, a small splash where each drop
+lands and where the pointer touches the bottom edge, an umbrella) and spring
+(petals drifting down into tufts of grass, some of them flowering); the other
 windows are declared and shown as "not drawn yet".
 The full calendar and the plan are in
 [`docs/seasons.md`](../docs/seasons.md).

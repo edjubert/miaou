@@ -2,7 +2,7 @@
 
 The desktop decorations follow the calendar. One `Season` per window of the
 year, each bringing a screen effect and an accessory for the desktop cat. The
-two winter seasons and the April showers are drawn today; the others are
+two winter seasons, the April showers and spring are drawn today; the others are
 declared so the settings and the code already speak about seasons, and so the
 plan below can be picked up later.
 
@@ -16,7 +16,7 @@ so the southern hemisphere simply gets the northern calendar for now.
 | Nov 1 → Dec 24 | Christmas | Snow falling and piling up | Santa hat | yes |
 | Dec 25 → Mar 19 | Winter | Snow falling and piling up | Goggles, ski jumper and skis | yes |
 | Mar 20 → Apr 30 | April showers | Rain falling in streaks, no accumulation, a small splash where each drop lands and where the pointer touches the bottom edge | Umbrella | yes |
-| May 1 → Jun 20 | Spring | Flowers growing and drifting away, no accumulation | None | no |
+| May 1 → Jun 20 | Spring | Petals falling, settling into a bed of grass and flowers | None | yes |
 | Jun 21 → Sep 21 | Summer | A strip of sea and sand along the bottom, about 80 % of the width, with small waves breaking on it | Sunglasses and straw hat | no |
 | Sep 22 → Oct 23 | Autumn | Russet leaves falling to the ground | None | no |
 | Oct 24 → Oct 31 | Halloween | Zombies crawling out of the bottom edge, bats flying, spider webs | Green cat | no |
@@ -38,7 +38,12 @@ so the southern hemisphere simply gets the northern calendar for now.
   and giving them May would leave spring two months long. The umbrella moved
   from autumn to them, since a lone umbrella in October has nothing to stand
   under.
-- `Weather` is a closed set (none, snow, rain) rather than a boolean: rain
+- The spring bed is not a snow bank. The petals grow tufts of grass, one
+  every four columns, and only one tuft in three carries flowers, in groves of
+  two heads: four shapes and four colours, picked from the tuft's index so the
+  mix never repeats in a visible pattern. A continuous drift in green would
+  have read as snow with a filter on it.
+- `Weather` is a closed set (none, snow, rain, petals) rather than a boolean: rain
   reuses the snow field, which already integrates real time and reads the
   season, but it never fills the bank. It does reuse the puff particles,
   short-lived and low, for the ploc of a drop on the edge and of the pointer
@@ -99,9 +104,8 @@ pure so the tests keep pinning the real calendar.
    snow plus a Santa hat, sea plus sunglasses, zombies plus webs.
 2. The sea needs a different field model: a fixed strip with a wave function,
    not falling particles. Reuse the bank renderer for the shoreline.
-3. Flowers and leaves share the snow's particle code with a different spawn
-   source (rising instead of falling for flowers) and no accumulation for
-   leaves, or a thin one.
+3. The autumn leaves share the petals' particle code with their own sprite
+   and a thinner bed.
 4. Halloween needs a second particle layer that walks upward from the bottom
    edge, plus a green tint on the cat glyph and a web overlay.
 5. Each new accessory is one more `CatAccessory` case drawn on the pet's dot

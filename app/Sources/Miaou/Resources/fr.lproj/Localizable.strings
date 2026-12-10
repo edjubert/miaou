@@ -72,14 +72,13 @@
 "season.description.christmas" = "La neige tombe au-dessus des fenêtres et s'accumule en congère au bas de chaque écran. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
 "season.description.winter" = "La neige tombe au-dessus des fenêtres et s'accumule en congère au bas de chaque écran, et le chat part en masque de ski et sur un ski. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
 "season.description.aprilShowers" = "La pluie tombe au-dessus des fenêtres en courts traits et file au bas de chaque écran en éclaboussant là où elle tombe et là où le pointeur la touche. Rien ne s'accumule, et le chat tient un parapluie. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
-"season.description.spring" = "Rien sur l'écran pour cette saison.";
+"season.description.spring" = "Les pétales tombent au-dessus des fenêtres à leur rythme et se posent en un parterre d'herbe et de fleurs au bas de chaque écran. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
 "season.description.summer" = "Rien sur l'écran pour cette saison.";
 "season.description.autumn" = "Rien sur l'écran pour cette saison.";
 "season.description.halloween" = "Rien sur l'écran pour cette saison.";
 "season.accessoryToggle.christmas" = "Porter le chapeau de Noël";
 "season.accessoryToggle.winter" = "Porter le masque de ski";
 "season.accessoryToggle.aprilShowers" = "Tenir le parapluie";
-"season.accessoryToggle.spring" = "Porter les fleurs";
 "season.accessoryToggle.summer" = "Porter les lunettes de soleil";
 "season.accessoryToggle.halloween" = "Être un chat zombie";
 "season.intensity" = "Intensité";

@@ -399,7 +399,69 @@ final class SnowView: NSView {
         return context.makeImage()
     }()
 
+    /// Petals come in four colours and three shapes: one shared sprite per
+    /// pair, so a layer only ever points at an existing bitmap.
+    static let petalVariants = 12
+    private static let petalImages: [CGImage] = {
+        let side: CGFloat = 32
+        let colours: [(CGFloat, CGFloat, CGFloat)] = [
+            (0.98, 0.74, 0.82),   // blossom pink
+            (0.94, 0.52, 0.66),   // rose
+            (0.99, 0.96, 0.94),   // white
+            (0.99, 0.89, 0.60),   // pale butter
+        ]
+        var images: [CGImage] = []
+        for colour in colours {
+            for shape in 0..<3 {
+                guard let context = CGContext(data: nil, width: Int(side), height: Int(side),
+                                              bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                else { continue }
+                context.setFillColor(CGColor(red: colour.0, green: colour.1,
+                                             blue: colour.2, alpha: 1))
+                let box = CGRect(x: 0, y: 0, width: side, height: side)
+                switch shape {
+                case 0:   // a wide petal
+                    context.fillEllipse(in: box.insetBy(dx: 1, dy: 8))
+                case 1:   // a slim petal
+                    context.fillEllipse(in: box.insetBy(dx: 9, dy: 1))
+                default:  // a teardrop: a round head and a pointed tail
+                    context.fillEllipse(in: CGRect(x: 2, y: 10, width: 22, height: 20))
+                    context.move(to: CGPoint(x: 20, y: 16))
+                    context.addLine(to: CGPoint(x: 31, y: 2))
+                    context.addLine(to: CGPoint(x: 13, y: 6))
+                    context.closePath()
+                    context.fillPath()
+                }
+                if let image = context.makeImage() { images.append(image) }
+            }
+        }
+        return images
+    }()
+
+    /// Colours of the bed: three greens for the grass, four blooms above it.
+    /// One shape layer per colour, since a layer holds a single fill.
+    private static let grassColours: [CGColor] = [
+        CGColor(red: 0.42, green: 0.68, blue: 0.34, alpha: 0.9),
+        CGColor(red: 0.27, green: 0.52, blue: 0.26, alpha: 0.9),
+        CGColor(red: 0.52, green: 0.76, blue: 0.40, alpha: 0.9),
+    ]
+    private static let bloomColours: [CGColor] = [
+        CGColor(red: 0.96, green: 0.47, blue: 0.62, alpha: 0.95),
+        CGColor(red: 0.99, green: 0.83, blue: 0.36, alpha: 0.95),
+        CGColor(red: 0.99, green: 0.98, blue: 0.96, alpha: 0.95),
+        CGColor(red: 0.84, green: 0.60, blue: 0.96, alpha: 0.95),
+    ]
+
+    /// Which petal sprite each flake layer currently holds, so a swap only
+    /// happens when the variant really changes.
+    private var spriteVariants: [Int] = []
     private let bankLayer = CAShapeLayer()
+    /// The bed the petals grow: grass blades in three greens, and a flower on
+    /// some of them in four colours.
+    private var growthLayers: [CAShapeLayer] = []
+    private var bloomLayers: [CAShapeLayer] = []
     private var flakeLayers: [CALayer] = []
     private var sinceBankUpdate: CGFloat = 1
 
@@ -417,6 +479,33 @@ final class SnowView: NSView {
         bankLayer.strokeColor = nil
         bankLayer.frame = bounds
         layer?.addSublayer(bankLayer)
+        let grass = Self.grassColours.map(Self.grassLayer)
+        let blooms = Self.bloomColours.map(Self.bloomLayer)
+        growthLayers = grass
+        bloomLayers = blooms
+        for shape in grass + blooms {
+            shape.frame = bounds
+            layer?.addSublayer(shape)
+        }
+    }
+
+    /// One colour of grass: stroked, so a blade reads as a line rather than
+    /// as a block.
+    private static func grassLayer(_ colour: CGColor) -> CAShapeLayer {
+        let shape = CAShapeLayer()
+        shape.fillColor = colour
+        shape.strokeColor = colour
+        shape.lineWidth = 1.2
+        shape.lineCap = .round
+        return shape
+    }
+
+    /// One colour of flower: filled, since a head is a small shape.
+    private static func bloomLayer(_ colour: CGColor) -> CAShapeLayer {
+        let shape = CAShapeLayer()
+        shape.fillColor = colour
+        shape.strokeColor = nil
+        return shape
     }
 
     required init?(coder: NSCoder) { return nil }
@@ -429,6 +518,8 @@ final class SnowView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         bankLayer.frame = bounds
+        growthLayers.forEach { $0.frame = bounds }
+        bloomLayers.forEach { $0.frame = bounds }
         CATransaction.commit()
     }
 
@@ -440,6 +531,7 @@ final class SnowView: NSView {
         field = SnowField(weather: weather)
         for sprite in flakeLayers { sprite.removeFromSuperlayer() }
         flakeLayers.removeAll()
+        spriteVariants.removeAll()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         updateBank()
@@ -460,7 +552,7 @@ final class SnowView: NSView {
         // The bank moves a fraction of a point per second: redrawing it at
         // the frame rate would be wasted work, except while it sinks away.
         // Rain leaves nothing on the ground, so it never redraws it.
-        if weather == .snow, sinceBankUpdate >= 0.25 || field.isCollapsing {
+        if weather.settles, sinceBankUpdate >= 0.25 || field.isCollapsing {
             sinceBankUpdate = 0
             updateBank()
         }
@@ -483,7 +575,10 @@ final class SnowView: NSView {
         let flakes = field.flakes
         while flakeLayers.count < flakes.count {
             let sprite = CALayer()
-            sprite.contents = weather == .rain ? Self.streakImage : Self.flakeImage
+            switch weather {
+            case .rain: sprite.contents = Self.streakImage
+            case .none, .snow, .petals: sprite.contents = Self.flakeImage
+            }
             sprite.magnificationFilter = .linear
             sprite.minificationFilter = .linear
             // Without these, every frame resolves an implicit animation for
@@ -493,6 +588,7 @@ final class SnowView: NSView {
                               "hidden": NSNull()]
             layer?.addSublayer(sprite)
             flakeLayers.append(sprite)
+            spriteVariants.append(weather == .petals ? -1 : 0)
         }
         for (index, sprite) in flakeLayers.enumerated() {
             guard index < flakes.count else {
@@ -501,6 +597,15 @@ final class SnowView: NSView {
             }
             let flake = flakes[index]
             if sprite.isHidden { sprite.isHidden = false }
+            // A petal picks its own shape and colour; the sprite under the
+            // layer only changes when its variant does.
+            if weather == .petals, !Self.petalImages.isEmpty {
+                let variant = abs(flake.variant) % Self.petalImages.count
+                if spriteVariants[index] != variant {
+                    spriteVariants[index] = variant
+                    sprite.contents = Self.petalImages[variant]
+                }
+            }
             // A particle never changes size: bounds are set once, the frame
             // only moves it. A drop is a streak, so it is taller than wide.
             let size = weather == .rain
@@ -520,14 +625,138 @@ final class SnowView: NSView {
     /// whole width would draw a hairline over the entire screen as soon as
     /// one flake lands.
     private func updateBank() {
-        // Rain never piles up: the bank layer stays empty.
-        guard weather == .snow else {
+        let heights = smoothedDrift()
+        let column = SnowField.columnWidth
+        let bottom = bounds.height
+        switch weather {
+        case .snow:
+            growthLayers.forEach { $0.path = nil }
+            bloomLayers.forEach { $0.path = nil }
+            bankLayer.path = Self.bankPath(heights: heights, columnWidth: column,
+                                           bottom: bottom)
+        case .petals:
             bankLayer.path = nil
-            return
+            let tufts = Self.tufts(heights: heights, columnWidth: column)
+            for (index, shape) in growthLayers.enumerated() {
+                shape.path = Self.grassPath(tufts: tufts, bottom: bottom,
+                                            step: growthLayers.count, offset: index)
+            }
+            for (index, shape) in bloomLayers.enumerated() {
+                shape.path = Self.flowerPath(tufts: tufts, bottom: bottom, colour: index,
+                                             of: bloomLayers.count)
+            }
+        case .none, .rain:
+            bankLayer.path = nil
+            growthLayers.forEach { $0.path = nil }
+            bloomLayers.forEach { $0.path = nil }
         }
-        bankLayer.path = Self.bankPath(heights: smoothedDrift(),
-                                       columnWidth: SnowField.columnWidth,
-                                       bottom: bounds.height)
+    }
+
+    /// One tuft of grass: where it stands, how tall, and its slot index, which
+    /// decides whether it flowers.
+    struct Tuft {
+        let x: CGFloat
+        let height: CGFloat
+        let slot: Int
+    }
+
+    /// Columns of one tuft, and slots out of which one carries flowers.
+    static let tuftColumns = 4
+    static let groveEvery = 3
+
+    /// The bed, slot by slot: a tuft wherever the petals have grown, and bare
+    /// screen between them. The snow's continuous bank is exactly what this
+    /// must not look like.
+    static func tufts(heights: [CGFloat], columnWidth: CGFloat) -> [Tuft] {
+        var tufts: [Tuft] = []
+        var index = 0
+        while index < heights.count {
+            let end = min(index + tuftColumns, heights.count)
+            let tallest = heights[index..<end].max() ?? 0
+            if tallest > 0.8 {
+                let slot = index / tuftColumns
+                // Each tuft leans off the slot's middle, so the bed never
+                // lines up into a row.
+                let drift = CGFloat(slot % 3) * columnWidth / 3
+                let x = (CGFloat(index) + CGFloat(tuftColumns) / 2) * columnWidth + drift
+                tufts.append(Tuft(x: x, height: tallest, slot: slot))
+            }
+            index += tuftColumns
+        }
+        return tufts
+    }
+
+    /// The grass: three blades per tuft, leaning left and right.
+    static func grassPath(tufts: [Tuft], bottom: CGFloat,
+                          step: Int = 1, offset: Int = 0) -> CGPath {
+        let path = CGMutablePath()
+        for tuft in tufts where tuft.slot % max(1, step) == offset {
+            let tall = min(tuft.height * 1.4, 14)
+            let blades: [(CGFloat, CGFloat)] = [(-2, tall), (0, tall * 0.8), (2.2, tall * 0.55)]
+            for (spread, height) in blades {
+                path.move(to: CGPoint(x: tuft.x + spread, y: bottom))
+                path.addLine(to: CGPoint(x: tuft.x + spread + (spread > 0 ? 0.8 : -0.6),
+                                         y: bottom - height))
+            }
+        }
+        return path
+    }
+
+    /// The flowers of the groves: one slot out of `groveEvery` carries them,
+    /// two heads of different shapes and colours, once the tuft is tall
+    /// enough to hide a stem.
+    static func flowerPath(tufts: [Tuft], bottom: CGFloat, colour: Int, of count: Int) -> CGPath {
+        let path = CGMutablePath()
+        for tuft in tufts
+        where tuft.slot % max(1, groveEvery) == 1 && tuft.height > 2.5 {
+            let tall = min(tuft.height * 1.4, 14)
+            for head in 0..<2 {
+                let pick = (tuft.slot * 2 + head) % max(1, count)
+                guard pick == colour else { continue }
+                let shape = (tuft.slot + head) % 4
+                let x = tuft.x + (head == 0 ? -1.8 : 2.2)
+                let y = bottom - tall - 1.5 - CGFloat(head) * 1.5
+                let size: CGFloat = head == 0 ? 5.5 : 4
+                path.addPath(Self.flower(shape: shape, at: CGPoint(x: x, y: y), size: size))
+            }
+        }
+        return path
+    }
+
+    /// One flower head: a buttercup, four petals, a star, or a tulip cup.
+    static func flower(shape: Int, at point: CGPoint, size: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        let radius = size / 2
+        switch shape % 4 {
+        case 0:
+            path.addEllipse(in: CGRect(x: point.x - radius, y: point.y - radius,
+                                       width: size, height: size))
+        case 1:
+            for step in 0..<4 {
+                let angle = CGFloat(step) * .pi / 2 + .pi / 4
+                let centre = CGPoint(x: point.x + cos(angle) * radius * 0.62,
+                                     y: point.y + sin(angle) * radius * 0.62)
+                let petal = radius * 0.52
+                path.addEllipse(in: CGRect(x: centre.x - petal, y: centre.y - petal,
+                                           width: petal * 2, height: petal * 2))
+            }
+        case 2:
+            for step in 0..<10 {
+                let angle = CGFloat(step) * .pi / 5 - .pi / 2
+                let reach = step % 2 == 0 ? radius : radius * 0.44
+                let tip = CGPoint(x: point.x + cos(angle) * reach,
+                                  y: point.y + sin(angle) * reach)
+                if step == 0 { path.move(to: tip) } else { path.addLine(to: tip) }
+            }
+            path.closeSubpath()
+        default:
+            path.move(to: CGPoint(x: point.x - radius, y: point.y - radius))
+            path.addLine(to: CGPoint(x: point.x + radius, y: point.y - radius))
+            path.addLine(to: CGPoint(x: point.x + radius * 0.55, y: point.y + radius))
+            path.addLine(to: CGPoint(x: point.x - radius * 0.55, y: point.y + radius))
+            path.closeSubpath()
+        }
+        return path
     }
 
     /// Silhouette of a bank, in the layer's y-down space: from the bottom

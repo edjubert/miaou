@@ -57,6 +57,8 @@ final class SeasonTests: XCTestCase {
         XCTAssertEqual(Set(snowy), [.winter, .christmas])
         let rainy = Season.allCases.filter { $0.effects.weather == .rain }
         XCTAssertEqual(Set(rainy), [.aprilShowers])
+        let petalled = Season.allCases.filter { $0.effects.weather == .petals }
+        XCTAssertEqual(Set(petalled), [.spring])
         // Each season carries its own title, toggle and description.
         for season in Season.allCases {
             XCTAssertFalse(season.label.isEmpty)
