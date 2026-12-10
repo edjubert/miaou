@@ -193,7 +193,7 @@ final class DecorationTests: XCTestCase {
             }
             groundTailColumns.formUnion(tail.map(\.col))
             let ski = pet.decorationDots(for: cells, decoration: .skiGear)
-                .filter { $0.row > anchor.feetRow }
+                .filter { $0.row >= anchor.feetRow }
             XCTAssertTrue(Set(tail.map(\.col)).isDisjoint(with: ski.map(\.col)), "frame \(frame)")
             XCTAssertGreaterThan(ski.map(\.col).min()!, tail.map(\.col).max() ?? -1,
                                  "the tip stays right of the tail, frame \(frame)")
@@ -201,25 +201,26 @@ final class DecorationTests: XCTestCase {
         XCTAssertEqual(groundTailColumns, [2, 3, 4])
     }
 
-    /// One row of ski under the paws, spanning them and sticking out one
-    /// column past them on each side, both tips pale.
+    /// One row of ski under the paws, spanning the paws and sticking out on
+    /// each side, with a pale tip raised one row at both ends.
     func testTheSkisSitUnderThePaws() {
         for pet in BarPet.allCases {
             for frame in 0..<frames(pet).count {
                 let cells = frameCells(pet, frame: frame)
                 let anchor = pet.decorationAnchor(for: cells)
                 let ski = pet.decorationDots(for: cells, decoration: .skiGear)
-                    .filter { $0.row > anchor.feetRow }
-                XCTAssertEqual(Set(ski.map(\.row)), [anchor.feetRow + SkiGear.drop],
-                               "the ski is one row, frame \(frame)")
-                let dots = ski.sorted { $0.col < $1.col }
+                    .filter { $0.row >= anchor.feetRow }
                 let first = anchor.feetLeft - SkiGear.skiOverhang
                 let last = anchor.feetRight + SkiGear.skiOverhang
-                XCTAssertEqual(dots.map(\.col), Array(first...last),
-                               "it overhangs the paws on each side")
-                XCTAssertEqual(dots.filter { $0.tone == .light }.map(\.col), [first, last],
-                               "pale tips")
-                XCTAssertFalse(dots.contains { $0.tone == .motif })
+                let blade = ski.filter { $0.row == anchor.feetRow + SkiGear.drop }
+                XCTAssertEqual(blade.sorted { $0.col < $1.col }.map(\.col), Array(first...last),
+                               "the blade spans the paws, frame \(frame)")
+                XCTAssertFalse(blade.contains { $0.tone != .accent }, "the blade is blue")
+                let tips = ski.filter { $0.row == anchor.feetRow }
+                XCTAssertEqual(tips.sorted { $0.col < $1.col }.map(\.col), [first, last],
+                               "one raised tip per end, frame \(frame)")
+                XCTAssertTrue(tips.allSatisfy { $0.tone == .light }, "the tips are pale")
+                XCTAssertFalse(ski.contains { $0.tone == .motif })
             }
         }
     }

@@ -174,14 +174,15 @@ enum SkiGear {
             }
         }
 
-        // One row of ski under the paws, sticking out past them on each side
-        // with a pale tip, and nothing under the tail.
+        // One row of ski under the paws, sticking out past them on each side,
+        // with a pale tip raised one row at each end, and nothing under the
+        // tail.
         let skiRow = anchor.feetRow + drop
         let first = anchor.feetLeft - skiOverhang
         let last = anchor.feetRight + skiOverhang
-        for c in first...last {
-            let tip = c == first || c == last
-            dots.append(DecorationDot(col: c, row: skiRow, tone: tip ? .light : .accent))
+        add(&dots, first...last, skiRow, .accent)
+        for c in [first, last] {
+            dots.append(DecorationDot(col: c, row: anchor.feetRow, tone: .light))
         }
         return dots
     }
