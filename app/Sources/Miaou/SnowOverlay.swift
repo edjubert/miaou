@@ -402,6 +402,9 @@ final class SnowView: NSView {
     /// Petals come in four colours and three shapes: one shared sprite per
     /// pair, so a layer only ever points at an existing bitmap.
     static let petalVariants = 12
+    /// A cut tuft throws green, not blossom: three more sprites, past the
+    /// petals' own range.
+    static let clippingVariants = 3
     private static let petalImages: [CGImage] = {
         let side: CGFloat = 32
         let colours: [(CGFloat, CGFloat, CGFloat)] = [
@@ -436,6 +439,21 @@ final class SnowView: NSView {
                 }
                 if let image = context.makeImage() { images.append(image) }
             }
+        }
+        // The clippings a cut tuft throws: young, lawn and deep green.
+        let greens: [(CGFloat, CGFloat, CGFloat)] = [
+            (0.58, 0.82, 0.36), (0.35, 0.64, 0.30), (0.24, 0.48, 0.26),
+        ]
+        for colour in greens {
+            guard let context = CGContext(data: nil, width: Int(side), height: Int(side),
+                                          bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { continue }
+            context.setFillColor(CGColor(red: colour.0, green: colour.1,
+                                         blue: colour.2, alpha: 1))
+            context.fillEllipse(in: CGRect(x: 8, y: 6, width: 16, height: 20))
+            if let image = context.makeImage() { images.append(image) }
         }
         return images
     }()

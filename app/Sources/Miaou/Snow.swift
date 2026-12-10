@@ -277,16 +277,26 @@ struct SnowField {
                 velocityX: CGFloat.random(in: -Self.puffSpread...Self.puffSpread, using: &random),
                 life: life,
                 startLife: life,
-                variant: variant(using: &random)
+                variant: clippingVariant(using: &random)
             ))
         }
     }
 
-    /// A petal sprite for the weather: petals and the puffs they throw carry
-    /// one, snow and rain ignore it, so their own random sequence never
-    /// shifts between two runs of the same field.
+    /// A petal sprite for the weather: a falling petal picks a blossom,
+    /// snow and rain ignore it, so their own random sequence never shifts
+    /// between two runs of the same field.
     private func variant<R: RandomNumberGenerator>(using random: inout R) -> Int {
         weather == .petals ? Int.random(in: 0..<SnowView.petalVariants, using: &random) : 0
+    }
+
+    /// What a cut tuft throws: two thirds grass clippings, the rest blossom
+    /// knocked off with them.
+    private func clippingVariant<R: RandomNumberGenerator>(using random: inout R) -> Int {
+        guard weather == .petals else { return 0 }
+        let green = Int.random(in: 0..<3, using: &random) < 2
+        guard green else { return Int.random(in: 0..<SnowView.petalVariants, using: &random) }
+        return SnowView.petalVariants
+            + Int.random(in: 0..<SnowView.clippingVariants, using: &random)
     }
 
     /// A small splash where the pointer touches the ground: a few droplets
@@ -312,7 +322,7 @@ struct SnowField {
                                           using: &random),
                 life: life,
                 startLife: life,
-                variant: variant(using: &random)
+                variant: clippingVariant(using: &random)
             ))
         }
     }
