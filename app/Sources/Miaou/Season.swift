@@ -60,7 +60,7 @@ enum Season: String, CaseIterable, Identifiable {
         switch self {
         case .winter: return SeasonEffects(weather: .snow, accessory: .skiMask)
         case .aprilShowers: return SeasonEffects(weather: .rain, accessory: .umbrella)
-        case .spring: return SeasonEffects(weather: .petals, accessory: .none)
+        case .spring: return SeasonEffects(weather: .petals, accessory: .flowers)
         case .summer: return SeasonEffects(weather: .none, accessory: .sunglasses)
         case .autumn: return SeasonEffects(weather: .none, accessory: .none)
         case .halloween: return SeasonEffects(weather: .none, accessory: .zombieCat)
@@ -137,6 +137,8 @@ enum CatAccessory: String, CaseIterable {
     case skiMask
     case sunglasses
     case umbrella
+    /// A garland of flowers on the head.
+    case flowers
     /// The cat turns green for Halloween.
     case zombieCat
 
@@ -144,7 +146,7 @@ enum CatAccessory: String, CaseIterable {
     /// season can announce itself before its art is drawn.
     var isDrawn: Bool {
         switch self {
-        case .none, .santaHat, .skiMask, .umbrella: return true
+        case .none, .santaHat, .skiMask, .umbrella, .flowers: return true
         default: return false
         }
     }

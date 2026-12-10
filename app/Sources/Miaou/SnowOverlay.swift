@@ -443,9 +443,10 @@ final class SnowView: NSView {
     /// Colours of the bed: three greens for the grass, four blooms above it.
     /// One shape layer per colour, since a layer holds a single fill.
     private static let grassColours: [CGColor] = [
-        CGColor(red: 0.42, green: 0.68, blue: 0.34, alpha: 0.9),
-        CGColor(red: 0.27, green: 0.52, blue: 0.26, alpha: 0.9),
-        CGColor(red: 0.52, green: 0.76, blue: 0.40, alpha: 0.9),
+        CGColor(red: 0.55, green: 0.78, blue: 0.35, alpha: 0.9),   // young green
+        CGColor(red: 0.33, green: 0.62, blue: 0.30, alpha: 0.9),   // lawn
+        CGColor(red: 0.20, green: 0.45, blue: 0.24, alpha: 0.9),   // deep shade
+        CGColor(red: 0.62, green: 0.72, blue: 0.40, alpha: 0.9),   // sun-bleached
     ]
     private static let bloomColours: [CGColor] = [
         CGColor(red: 0.96, green: 0.47, blue: 0.62, alpha: 0.95),
@@ -661,9 +662,14 @@ final class SnowView: NSView {
         let slot: Int
     }
 
-    /// Columns of one tuft, and slots out of which one carries flowers.
+    /// Columns of one tuft.
     static let tuftColumns = 4
-    static let groveEvery = 3
+
+    /// True for the slots that carry flowers. A hash scatters them, so the
+    /// groves land at uneven intervals instead of every third tuft.
+    static func isGrove(_ slot: Int) -> Bool {
+        (slot &* 2_654_435_761) % 97 < 26
+    }
 
     /// The bed, slot by slot: a tuft wherever the petals have grown, and bare
     /// screen between them. The snow's continuous bank is exactly what this
@@ -694,11 +700,21 @@ final class SnowView: NSView {
                           step: Int = 1, offset: Int = 0) -> CGPath {
         let path = CGMutablePath()
         for (index, height) in heights.enumerated()
-        where height > 0.8 && index % max(1, step) == offset {
-            let x = CGFloat(index) * columnWidth + columnWidth / 2
-            let tall = min(height * 1.4, 14)
-            path.move(to: CGPoint(x: x, y: bottom))
-            path.addLine(to: CGPoint(x: x + (index % 2 == 0 ? 1.1 : -0.9), y: bottom - tall))
+        where height > 0.6 && index % max(1, step) == offset {
+            let base = CGFloat(index) * columnWidth
+            let tall = min(height * 1.4, 15)
+            // Two blades per column, each with its own lean and reach: a lawn
+            // that overlaps itself, not a comb. The numbers come from the
+            // index, so the same tuft looks the same from one frame to the
+            // next instead of flickering.
+            for blade in 0..<2 {
+                let seed = (index &* 131 &+ blade &* 67) & 0xFF
+                let lean = CGFloat(seed % 11) / 2 - 2.5
+                let reach = tall * (0.5 + CGFloat((seed / 11) % 6) / 10)
+                let x = base + columnWidth * (blade == 0 ? 0.25 : 0.75)
+                path.move(to: CGPoint(x: x, y: bottom))
+                path.addLine(to: CGPoint(x: x + lean, y: bottom - reach))
+            }
         }
         return path
     }
@@ -710,12 +726,12 @@ final class SnowView: NSView {
         // Four heads make the grove read as one; a couple of them stood alone
         // looked like stray dots.
         let heads = 4
-        let spread: [CGFloat] = [-4.2, 0.4, 4.4, -1.6]
-        let lift: [CGFloat] = [0, 2.4, 0.9, -3.2]
-        let sizes: [CGFloat] = [8, 7, 6, 6]
+        let spread: [CGFloat] = [-7.5, 0.4, 7.6, -3.4]
+        let lift: [CGFloat] = [0, 2.8, 0.9, -2.4]
+        let sizes: [CGFloat] = [8.5, 7.5, 6.5, 6]
         let path = CGMutablePath()
         for tuft in tufts
-        where tuft.slot % max(1, groveEvery) == 1 && tuft.height > 2.5 {
+        where Self.isGrove(tuft.slot) && tuft.height > 2.5 {
             let tall = min(tuft.height * 1.4, 14)
             for head in 0..<heads {
                 let pick = (tuft.slot * heads + head) % max(1, count)

@@ -72,7 +72,8 @@
 "season.description.christmas" = "Snow falls above the windows and piles up as a drift along the bottom of each screen. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
 "season.description.winter" = "Snow falls above the windows and piles up as a drift along the bottom of each screen, and the cat wears a ski mask and stands on a ski. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
 "season.description.aprilShowers" = "Rain falls above the windows in short streaks and runs off the bottom of each screen, splashing where it lands and where the pointer touches it. Nothing piles up, and the cat holds an umbrella. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
-"season.description.spring" = "Petals drift down over the windows at their own pace and settle into a bed of grass and flowers along the bottom of each screen. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
+"season.accessoryToggle.spring" = "Wear the flower crown";
+"season.description.spring" = "Petals drift down over the windows at their own pace and grow a fringe of grass along the bottom of each screen, with groves of flowers, and the cat wears a flower crown. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
 "season.description.summer" = "Nothing on screen for this season.";
 "season.description.autumn" = "Nothing on screen for this season.";
 "season.description.halloween" = "Nothing on screen for this season.";
