@@ -120,10 +120,10 @@ runs along the face and keeps the cat's own dots from the top of the goggles
 down, so the pull wraps the face instead of eating its outline. The ski is one
 row of blue, spanning the paws of the reference pose and sticking out two columns
 past them on each side. A pale tip rises one row at each end. The poles are two
-pale uprights of three dot rows, one at each end of the ski, crossed halfway up
-by a blue shaft that runs along the pet. Uprights, shaft and ski keep the same
-cells through the whole animation. The ski is the ground contact, so the crop
-ends on its bottom row, and it widens to hold both ends.
+pale uprights of three dot rows, one at each end of the ski, with a blue shaft
+on top of them that runs along the body and stops at the head. Uprights, shaft
+and ski keep the same cells through the whole animation. The ski is the ground
+contact, so the crop ends on its bottom row, and it widens to hold both ends.
 
 The dot outline surrounds a transparent glass body: Liquid Glass on macOS 26,
 with a native blur fallback on earlier versions. **Glass intensity** adjusts

@@ -241,10 +241,10 @@ final class DecorationTests: XCTestCase {
                 XCTAssertEqual(uprights.count, SkiGear.poleRows * 2, "frame \(frame)")
                 XCTAssertTrue(uprights.allSatisfy { $0.tone == .light }, "pale uprights")
                 let shaftRow = anchor.feetRow - SkiGear.shaftRise
-                let shaft = ((ends[0] + 1)..<ends[1]).map { ($0, shaftRow) }
+                let shaft = ((ends[0] + 1)...anchor.bodyRight).map { ($0, shaftRow) }
                 for (col, row) in shaft {
                     XCTAssertEqual(gear.last { $0.col == col && $0.row == row }?.tone, .accent,
-                                   "the shaft joins both ends, frame \(frame)")
+                                   "the shaft runs up to the head, frame \(frame)")
                 }
                 let keys = Set(uprights.map { $0.col * 32 + $0.row })
                     .union(shaft.map { $0.0 * 32 + $0.1 })
