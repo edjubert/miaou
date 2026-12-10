@@ -84,13 +84,13 @@ enum PetDecoration: String, CaseIterable {
     }
 }
 
-/// Winter gear: a balaclava pulled over the head with a pale goggle band, and
-/// one ski under the paws with both tips curled up. Rimless on purpose: the
-/// cat keeps its dotted look.
+/// Winter gear: ski goggles on the eyes, and two skis carried upright on the
+/// shoulder. Nothing hangs under the paws: the pet stands on the screen's
+/// bottom edge, so anything below it would be off screen.
 enum SkiGear {
-    /// One row above the crown for the hood, one under the paws for the ski.
-    static let rise = 1
-    static let drop = 1
+    /// Skis are long: the tips stand four rows above the crown.
+    static let rise = 4
+    static let drop = 0
 
     /// Both glyphs keep their eyes four rows under the crown.
     static let goggleDrop = 4
@@ -100,26 +100,24 @@ enum SkiGear {
         let row = anchor.headRow
         var dots: [DecorationDot] = []
 
-        // Hood over the skull and the ears: narrow on top, then the width of
-        // the head. The face stays visible, which keeps the cat readable.
-        add(&dots, (col - 1)...(col + 1), row - 1, .accent)
-        add(&dots, (col - 3)...(col + 3), row, .accent)
-        add(&dots, (col - 4)...(col + 4), row + 1, .accent)
-        add(&dots, (col - 4)...(col + 4), row + 2, .accent)
+        // Goggles: a pale band over the eyes, framed by the strap at both
+        // ends and one cell of frame above each corner.
+        let eye = row + goggleDrop
+        add(&dots, (col - 2)...(col + 2), eye, .light)
+        for c in [col - 3, col + 3] {
+            dots.append(DecorationDot(col: c, row: eye, tone: .accent))
+            dots.append(DecorationDot(col: c, row: eye - 1, tone: .accent))
+        }
 
-        // Goggles on the eye row, pale glass with the strap running to the
-        // sides of the head.
-        let goggleRow = row + goggleDrop
-        add(&dots, (col - 1)...(col + 1), goggleRow, .light)
-        dots.append(DecorationDot(col: col - 4, row: goggleRow, tone: .accent))
-        dots.append(DecorationDot(col: col + 4, row: goggleRow, tone: .accent))
-
-        // The ski: one plank under the whole footprint, a cell wider on each
-        // side than the paws, tips curled one row up at both ends.
-        let skiRow = anchor.feetRow + 1
-        add(&dots, (anchor.feetLeft - 1)...(anchor.feetRight + 1), skiRow, .accent)
-        dots.append(DecorationDot(col: anchor.feetLeft - 1, row: skiRow - 1, tone: .light))
-        dots.append(DecorationDot(col: anchor.feetRight + 1, row: skiRow - 1, tone: .light))
+        // Two skis carried on the shoulder, leaning back over the cat: a
+        // diagonal each, two columns apart, pale tip at the top.
+        for start in [col - 10, col - 8] {
+            for step in 0...(rise + 3) {
+                let tip = step == rise + 3
+                dots.append(DecorationDot(col: start + step, row: row + 3 - step,
+                                          tone: tip ? .light : .accent))
+            }
+        }
         return dots
     }
 

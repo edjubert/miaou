@@ -21,16 +21,16 @@ final class DecorationTests: XCTestCase {
         }
     }
 
-    /// A ski sits under the paws, so the crop grows downward too, and the cat
-    /// stands one row higher on screen instead of sinking into the ski.
-    func testTheSkiGearGrowsTheCropOnBothSides() {
+    /// The gear lives above the crown: the pet stands on the screen's bottom
+    /// edge, so anything under the paws would never be visible.
+    func testTheSkiGearGrowsTheCropUpwardOnly() {
         for pet in BarPet.allCases {
             let window = pet.window(for: .skiGear)
             XCTAssertEqual(window.minY, pet.barWindow.minY - CGFloat(PetDecoration.skiGear.rise))
-            XCTAssertEqual(window.maxY, pet.barWindow.maxY + CGFloat(PetDecoration.skiGear.drop))
+            XCTAssertEqual(window.maxY, pet.barWindow.maxY)
         }
-        XCTAssertEqual(PetDecoration.skiGear.rise, 1)
-        XCTAssertEqual(PetDecoration.skiGear.drop, 1)
+        XCTAssertEqual(PetDecoration.skiGear.rise, 4)
+        XCTAssertEqual(PetDecoration.skiGear.drop, 0)
     }
 
     func testTheSkiGearDotsSitAroundThePet() {
@@ -39,41 +39,32 @@ final class DecorationTests: XCTestCase {
             let anchor = pet.decorationAnchor(for: cells)
             let dots = pet.decorationDots(for: cells, decoration: .skiGear)
             XCTAssertFalse(dots.isEmpty)
-            // The hood reaches one row above the head, the ski one row under
-            // the paws, and nothing goes past either.
-            XCTAssertEqual(dots.map(\.row).min(), anchor.headRow - 1)
-            XCTAssertEqual(dots.map(\.row).max(), anchor.feetRow + 1)
-            // The goggle band is pale, the rest of the gear is the accent.
+            // Skis reach the top of the crop, nothing goes under the paws.
+            XCTAssertEqual(dots.map(\.row).min(), anchor.headRow - PetDecoration.skiGear.rise)
+            // The lowest dot is the goggle band on the eyes.
+            XCTAssertEqual(dots.map(\.row).max(), anchor.headRow + SkiGear.goggleDrop)
             XCTAssertTrue(dots.contains { $0.tone == .light })
             XCTAssertTrue(dots.contains { $0.tone == .accent })
-            // Every dot stays inside the crop the size helper reserves.
             let window = pet.window(for: .skiGear)
             for dot in dots {
-                let rects = pet.cellRects([(col: dot.col, row: dot.row)], size: CGSize(width: 280, height: 280),
+                let rects = pet.cellRects([(col: dot.col, row: dot.row)],
+                                          size: CGSize(width: 280, height: 280),
                                           scale: 0, window: window)
                 XCTAssertEqual(rects.count, 1)
             }
         }
     }
 
-    /// The ski spans the whole footprint, so it reads as one plank under the
-    /// cat rather than a dot or two.
-    func testTheSkiIsWiderThanTheCatAndTheHoodWiderThanTheHead() {
+    /// Two skis stand on the shoulder, leaning back over the cat, two
+    /// columns apart, each ending on a pale tip.
+    func testTwoSkisLeanOverTheShoulder() {
         let cells = frameCells(.chaton, frame: 0)
         let anchor = BarPet.chaton.decorationAnchor(for: cells)
         let dots = BarPet.chaton.decorationDots(for: cells, decoration: .skiGear)
-        let ski = dots.filter { $0.row == anchor.feetRow + 1 }
-        XCTAssertGreaterThan(ski.count, 12)
-        // The hood narrows towards the crown, so the widest row sits one
-        // cell under it.
-        let hood = dots.filter { $0.row == anchor.headRow + 1 }
-        XCTAssertGreaterThan(hood.count, 6)
-        XCTAssertEqual(hood.map(\.col).min(), anchor.headCol - 4)
-        XCTAssertEqual(hood.map(\.col).max(), anchor.headCol + 4)
-        // Goggles sit on the eye row, pale, with the strap on both sides.
-        let goggles = dots.filter { $0.row == anchor.headRow + SkiGear.goggleDrop }
-        XCTAssertTrue(goggles.contains { $0.tone == .light })
-        XCTAssertEqual(goggles.filter { $0.tone == .accent }.map(\.col).sorted(),
-                       [anchor.headCol - 4, anchor.headCol + 4])
+        let tips = dots.filter { $0.tone == .light && $0.row < anchor.headRow }
+        XCTAssertEqual(tips.count, 2, "one pale tip per ski")
+        XCTAssertEqual(tips.map(\.row).max(), anchor.headRow - PetDecoration.skiGear.rise)
+        let skiColumns = Set(dots.filter { $0.row <= anchor.headRow }.map(\.col))
+        XCTAssertGreaterThan(skiColumns.count, 2, "the skis lean, they are not one column")
     }
 }
