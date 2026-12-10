@@ -127,11 +127,9 @@ enum SkiGear {
     static let barePaws = 2
     /// Columns the ski reaches past the paws on each side.
     static let skiOverhang = 2
-    /// Rows a ski pole rises above the blade, on each of its end columns.
-    /// They hold still while the cat moves, like the ski they stand on.
-    static let poleRows = 3
-    /// Rows above the paws the blue shaft runs, on top of those uprights, and
-    /// no further than the head so it never crosses the face.
+    /// Rows above the paws the blue shaft runs. It holds still while the cat
+    /// moves, like the ski, and stops at the head so it never crosses the
+    /// face.
     static let shaftRise = 3
 
     static func dots(anchor: DecorationAnchor, body: [(col: Int, row: Int)],
@@ -180,27 +178,24 @@ enum SkiGear {
             }
         }
 
-        // One row of ski under the paws, sticking out past them on each side,
-        // with a pale tip raised one row at each end, and nothing under the
-        // tail.
+        // One blade under the paws, its pale tips raised one row at each end,
+        // one column outside the blade, and nothing under the tail.
         let skiRow = anchor.feetRow + drop
         let first = anchor.feetLeft - skiOverhang
         let last = anchor.feetRight + skiOverhang
-        add(&dots, first...last, skiRow, .accent)
+        add(&dots, (first + 1)...(last - 1), skiRow, .accent)
         for c in [first, last] {
             dots.append(DecorationDot(col: c, row: anchor.feetRow, tone: .light))
         }
 
-        // Ski poles: a pale upright of three cells at each end of the ski,
-        // with a blue shaft on top of them. The shaft stops at the head, so it
-        // follows the body only. Both come from the stance, so they keep the
-        // same cells in every pose.
-        add(&dots, (first + 1)...anchor.bodyRight, anchor.feetRow - shaftRise, .accent)
-        for c in [first, last] {
-            for r in (anchor.feetRow - poleRows)..<anchor.feetRow {
-                dots.append(DecorationDot(col: c, row: r, tone: .light))
-            }
-        }
+        // One ski pole on the tail side: a blue shaft along the body, pale at
+        // its outer end and one cell under it for the grip. The shaft stops at
+        // the head. Everything comes from the stance, so it keeps the same
+        // cells in every pose.
+        let shaftRow = anchor.feetRow - shaftRise
+        add(&dots, first...anchor.bodyRight, shaftRow, .accent)
+        dots.append(DecorationDot(col: first - 1, row: shaftRow, tone: .light))
+        dots.append(DecorationDot(col: first, row: shaftRow + 1, tone: .light))
         return dots
     }
 
