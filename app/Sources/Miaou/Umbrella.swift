@@ -7,9 +7,9 @@ import AppKit
 ///
 /// Shape, four rows from the crown up: a dome three rows tall that widens
 /// towards the rim, a pale rim across the whole canopy, and a pale shaft
-/// between the rim and the top of the head, its handle turning back one cell
-/// so the umbrella does not float. A real umbrella leans over its owner, but
-/// on nine cells a symmetric dome is what reads as one.
+/// between the rim and the crown of the head, two cells tall so the umbrella
+/// reads as held. A real umbrella leans over its owner, but on nine cells a
+/// symmetric dome is what reads as one.
 enum Umbrella {
     /// Two tones only: the wet canvas and its trim. A third shade would
     /// blur the silhouette at small sizes.
@@ -49,9 +49,11 @@ enum Umbrella {
         add((col - 1)...(col + 1), row - rise, .canvas)
         add((col - 3)...(col + 3), row - rise + 1, .canvas)
         add((col - 4)...(col + 4), row - rise + 2, .trim)
-        // The shaft, and the hook of its handle turning back over the head.
-        add(col...col, row - 1, .trim)
-        dots.append(Dot(col: col - 1, row: row - 1, tone: .trim))
+        // The shaft runs down to the crown of the head, two cells, so the
+        // umbrella reads as held rather than floating above it.
+        for r in (row - 1)...row {
+            dots.append(Dot(col: col, row: r, tone: .trim))
+        }
         return dots
     }
 
