@@ -136,17 +136,20 @@ enum SeasonDevOverride {
     static let environmentKey = "MIAOU_SEASON"
 
     static var forced: Season? {
-        #if DEBUG
+        // The environment variable is the portable switch: it only exists for
+        // a process someone launched on purpose from a terminal, which a
+        // double-clicked release never is.
         if let raw = ProcessInfo.processInfo.environment[environmentKey],
            let season = Season(rawValue: raw) {
             return season
         }
+        // The preferences switch needs a build made for it, so a release
+        // cannot be talked into the wrong theme by a stale default.
+        #if SEASON_DEV
         if let raw = UserDefaults.standard.string(forKey: defaultsKey) {
             return Season(rawValue: raw)
         }
-        return nil
-        #else
-        return nil
         #endif
+        return nil
     }
 }

@@ -52,18 +52,17 @@ invented when the art lands.
 
 ## Dev override
 
-Only compiled into debug builds, so a release cannot be talked into showing the
-wrong theme:
+Two switches, deliberately small:
 
 ```bash
-# In-process, honoured on the next settings refresh:
+# At launch, in any build: only a process started from a terminal sees it.
+MIAOU_SEASON=winter ~/Applications/Miaou.app/Contents/MacOS/Miaou
+
+# Through the preferences, in a build made for it, so a release cannot be
+# talked into the wrong theme by a stale default:
+make -C app dev
 defaults write com.edjubert.Miaou seasonDevOverride halloween
-
-# Or at launch, without touching the preferences:
-MIAOU_SEASON=summer swift run --manifest-cache none
-
-# Back to the calendar:
-defaults delete com.edjubert.Miaou seasonDevOverride
+defaults delete com.edjubert.Miaou seasonDevOverride   # back to the calendar
 ```
 
 `Season.effective()` applies the override, `Season.current(at:calendar:)` stays
