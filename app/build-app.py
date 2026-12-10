@@ -65,7 +65,7 @@ def project(identity, team):
     widget_sources = [APP / "Widget/MiaouWidget.swift"] + shared + [
         APP / "Sources/Miaou" / name for name in [
             "L10n.swift", "MistralLogo.swift", "PetGlyph.swift", "SantaHat.swift",
-            "Chaton.swift", "Chonk.swift"]]
+            "Decoration.swift", "Chaton.swift", "Chonk.swift"]]
     references = {
         path: obj("PBXFileReference", lastKnownFileType="sourcecode.swift",
                   path=str(path), sourceTree="<absolute>")
