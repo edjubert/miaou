@@ -41,6 +41,10 @@ protocol PetGlyph {
 
     /// Columns the head spans, used to centre that hat.
     static var crownColumns: ClosedRange<Int> { get }
+
+    /// Columns of the torso, between the tail and the head: the winter jumper
+    /// covers them and leaves both ends of the cat bare.
+    static var bodyColumns: ClosedRange<Int> { get }
 }
 
 /// A protocol extension cannot store properties; the shared CIContext
@@ -466,6 +470,14 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Columns of the torso, between the tail and the head.
+    var bodyColumns: ClosedRange<Int> {
+        switch self {
+        case .chaton: return Chaton.bodyColumns
+        case .chonk: return Chonk.bodyColumns
+        }
+    }
+
     /// Cells of the reference pose, the one the pet rests on.
     private var restCells: [(col: Int, row: Int)] {
         switch self {
@@ -487,7 +499,9 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         let stance = widestRun(in: standing)
         return DecorationAnchor(headRow: crown, headCol: middle, feetRow: feet,
                                 feetLeft: stance?.first ?? middle,
-                                feetRight: stance?.last ?? middle)
+                                feetRight: stance?.last ?? middle,
+                                bodyLeft: bodyColumns.lowerBound,
+                                bodyRight: bodyColumns.upperBound)
     }
 
     /// Cells of a decoration for one pose: the anchor places it, the

@@ -130,4 +130,8 @@ enum Chonk: PetGlyph {
     /// lowering the head also lowers the optional Santa hat.
     static let crownTop = 0
     static let crownColumns = 16...22
+
+    /// Torso columns: the tail swings up to col 6 and the face starts at
+    /// col 16, so the winter jumper covers 7-15 and leaves both bare.
+    static let bodyColumns = 7...15
 }

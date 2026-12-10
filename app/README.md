@@ -112,11 +112,13 @@ It keeps its red and white tones in color mode and turns gray with the dots
 otherwise.
 
 The winter gear draws three things on the same grid: blue goggles closed all the
-way round a pale lens, a white ski jumper with a red snowflake on the chest, and
-a thick ski under the paws: one blue band two dot rows tall, with a pale end
-across its full thickness at each side. The ski is the ground contact, and the
-crop ends on its bottom row. It spans exactly the paws of the reference pose,
-never wider, and leaves the tail clear throughout the animation.
+way round a pale lens, a white ski jumper with a red snowflake, and a ski under
+the paws. The jumper covers the whole torso, from the back down to two dot rows
+above the ground, which keeps the paws bare, and it stops before the head and
+past the tail, so neither ever wears any of it. The ski is one row of blue,
+spanning the paws of the reference pose and sticking out one column past them on
+each side, where its tips are pale. It is the ground contact, and the crop ends
+on its bottom row.
 
 The dot outline surrounds a transparent glass body: Liquid Glass on macOS 26,
 with a native blur fallback on earlier versions. **Glass intensity** adjusts

@@ -43,11 +43,11 @@ final class DecorationTests: XCTestCase {
             XCTAssertEqual(window.minY, pet.barWindow.minY)
             XCTAssertEqual(window.minX, pet.barWindow.minX)
             XCTAssertEqual(window.maxX, pet.barWindow.maxX)
-            XCTAssertEqual(window.maxY - pet.barWindow.maxY, 1.5,
-                           "two ski rows replace the half-cell bottom margin")
+            XCTAssertEqual(window.maxY - pet.barWindow.maxY, 0.5,
+                           "one ski row replaces the half-cell bottom margin")
         }
         XCTAssertEqual(PetDecoration.skiGear.rise, 0)
-        XCTAssertEqual(PetDecoration.skiGear.drop, 2)
+        XCTAssertEqual(PetDecoration.skiGear.drop, 1)
     }
 
     /// Every dot of a decoration stays inside the crop the pet asks for, so
@@ -95,31 +95,44 @@ final class DecorationTests: XCTestCase {
         XCTAssertEqual(tone(col + 3, eye), .accent)
     }
 
-    /// The jumper is one white patch on the chest, solid, with a red
-    /// snowflake on it.
-    func testTheJumperIsAPatchOnTheChest() {
+    /// The jumper covers the whole torso: every cell of the silhouette
+    /// between the tail and the head, down to the two rows the paws need.
+    func testTheJumperCoversTheWholeBody() {
         for pet in BarPet.allCases {
-            let cells = frameCells(pet, frame: 0)
-            let anchor = pet.decorationAnchor(for: cells)
-            let body = Set(silhouette(pet, frame: 0).map { $0.col * 32 + $0.row })
-            let dots = pet.decorationDots(for: cells, decoration: .skiGear)
-            let waist = anchor.feetRow - 2
-            let top = waist - SkiGear.jumperRows + 1
-            // Goggles and ski tips are pale too, but they stay on the head
-            // and under the paws.
-            let knit = dots.filter {
-                $0.tone != .accent && $0.col < anchor.headCol - 4 && $0.row < anchor.feetRow
+            for frame in 0..<frames(pet).count {
+                let cells = frameCells(pet, frame: frame)
+                let anchor = pet.decorationAnchor(for: cells)
+                let body = Set(silhouette(pet, frame: frame).map { $0.col * 32 + $0.row })
+                let knit = pet.decorationDots(for: cells, decoration: .skiGear).filter {
+                    pet.bodyColumns.contains($0.col) && $0.row < anchor.feetRow
+                }
+                let waist = anchor.feetRow - SkiGear.barePaws
+                let expected = body.filter { cell in
+                    cell % 32 <= waist && pet.bodyColumns.contains(cell / 32)
+                }
+                XCTAssertEqual(Set(knit.map { $0.col * 32 + $0.row }), expected,
+                               "the knit holds the whole body, frame \(frame)")
+                XCTAssertEqual(knit.count, expected.count, "one dot per cell")
+                XCTAssertEqual(knit.filter { $0.tone == .motif }.count, 5,
+                               "one snowflake, frame \(frame)")
+                XCTAssertTrue(knit.contains { $0.tone == .light })
             }
-            XCTAssertEqual(Set(knit.map(\.row)), Set(top...waist), "the patch holds its rows")
-            XCTAssertTrue(knit.allSatisfy { body.contains($0.col * 32 + $0.row) },
-                          "the knit follows the body")
-            let columns = Set(knit.map(\.col)).sorted()
-            XCTAssertGreaterThanOrEqual(columns.count, 3)
-            XCTAssertLessThanOrEqual(columns.count, SkiGear.jumperWidth)
-            XCTAssertEqual(columns.last! - columns.first! + 1, columns.count, "no hole in it")
-            XCTAssertEqual(knit.count, columns.count * SkiGear.jumperRows, "a solid patch")
-            XCTAssertEqual(knit.filter { $0.tone == .motif }.count, 5, "one snowflake")
-            XCTAssertTrue(knit.contains { $0.tone == .light })
+        }
+    }
+
+    /// The torso stops before the head and past the tail, so the jumper
+    /// never lands on either.
+    func testTheBodyColumnsSitBetweenTailAndHead() {
+        XCTAssertEqual(BarPet.chaton.bodyColumns, 9...12)
+        XCTAssertEqual(BarPet.chonk.bodyColumns, 7...15)
+        // Highest column the tail reaches, over every tail pose of the
+        // animation the glyph is transcribed from.
+        let tailEnd: [BarPet: Int] = [.chaton: 8, .chonk: 6]
+        for pet in BarPet.allCases {
+            XCTAssertEqual(pet.bodyColumns.upperBound, pet.crownColumns.lowerBound - 1,
+                           "the head stays bare")
+            XCTAssertGreaterThan(pet.bodyColumns.lowerBound, tailEnd[pet]!,
+                                 "the tail stays bare")
         }
     }
 
@@ -135,42 +148,44 @@ final class DecorationTests: XCTestCase {
         }
     }
 
-    /// The ski clears the chonk's tail throughout its swing.
+    /// The ski's left tip stops one column past the paws, which still
+    /// leaves the chonk's tail alone at the ground.
     func testTheChonkSkiClearsTheTail() {
         let pet = BarPet.chonk
         var groundTailColumns = Set<Int>()
         for frame in 0..<frames(pet).count {
             let cells = frameCells(pet, frame: frame)
             let anchor = pet.decorationAnchor(for: cells)
-            let tail = cells.filter { $0.col < 7 }
-            groundTailColumns.formUnion(tail.filter { $0.row == anchor.feetRow }.map(\.col))
+            let tail = cells.filter {
+                $0.col < pet.bodyColumns.lowerBound && $0.row == anchor.feetRow
+            }
+            groundTailColumns.formUnion(tail.map(\.col))
             let ski = pet.decorationDots(for: cells, decoration: .skiGear)
-                .filter { $0.row >= anchor.feetRow }
+                .filter { $0.row > anchor.feetRow }
             XCTAssertTrue(Set(tail.map(\.col)).isDisjoint(with: ski.map(\.col)), "frame \(frame)")
+            XCTAssertGreaterThan(ski.map(\.col).min()!, (tail.map(\.col).max() ?? -1) + 1,
+                                 "one empty column at least, frame \(frame)")
         }
         XCTAssertEqual(groundTailColumns, [2, 3, 4])
     }
 
-    /// Both rows span the paws in every pose, flush with them, and the pale
-    /// ends are as thick as the band.
+    /// One row of ski under the paws, spanning them and sticking out one
+    /// column past them on each side, both tips pale.
     func testTheSkisSitUnderThePaws() {
         for pet in BarPet.allCases {
             for frame in 0..<frames(pet).count {
                 let cells = frameCells(pet, frame: frame)
                 let anchor = pet.decorationAnchor(for: cells)
                 let ski = pet.decorationDots(for: cells, decoration: .skiGear)
-                    .filter { $0.row >= anchor.feetRow }
-                let upper = anchor.feetRow + 1
-                let lower = anchor.feetRow + 2
-                let columns = Array(anchor.feetLeft...anchor.feetRight)
-                XCTAssertEqual(Set(ski.map(\.row)), [upper, lower])
-                for row in [upper, lower] {
-                    let dots = ski.filter { $0.row == row }.sorted { $0.col < $1.col }
-                    XCTAssertEqual(dots.map(\.col), columns)
-                    let tips = dots.filter { $0.tone == .light }.map(\.col)
-                    XCTAssertEqual(tips, [anchor.feetLeft, anchor.feetRight])
-                    XCTAssertFalse(dots.contains { $0.tone == .motif })
-                }
+                    .filter { $0.row > anchor.feetRow }
+                XCTAssertEqual(Set(ski.map(\.row)), [anchor.feetRow + SkiGear.drop],
+                               "the ski is one row, frame \(frame)")
+                let dots = ski.sorted { $0.col < $1.col }
+                XCTAssertEqual(dots.map(\.col), Array((anchor.feetLeft - 1)...(anchor.feetRight + 1)),
+                               "it overhangs the paws by one column each side")
+                XCTAssertEqual(dots.filter { $0.tone == .light }.map(\.col),
+                               [anchor.feetLeft - 1, anchor.feetRight + 1], "pale tips")
+                XCTAssertFalse(dots.contains { $0.tone == .motif })
             }
         }
     }

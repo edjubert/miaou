@@ -24,6 +24,10 @@ struct DecorationAnchor {
     let feetRow: Int
     let feetLeft: Int
     let feetRight: Int
+    /// Columns of the torso, between the tail and the head: the jumper stops
+    /// on them so both stay bare.
+    let bodyLeft: Int
+    let bodyRight: Int
 }
 
 /// What the cat can wear. A decoration may grow above the crown (a hat, a
@@ -91,7 +95,7 @@ enum PetDecoration: String, CaseIterable {
     }
 }
 
-/// Winter gear: blue goggles on the eyes, an ugly jumper on the chest, and a
+/// Winter gear: blue goggles on the eyes, an ugly jumper on the body, and a
 /// ski under the paws, seen from the side. The ski is the ground contact, so
 /// the crop ends on it and the pet stands on it instead of sinking into the
 /// edge.
@@ -99,14 +103,13 @@ enum SkiGear {
     /// The gear stays on the head, the body and the paws: nothing grows
     /// above the crown.
     static let rise = 0
-    /// Two rows under the paws, ending the crop on the bottom of the ski.
-    static let drop = 2
+    /// One row under the paws, ending the crop on the bottom of the ski.
+    static let drop = 1
 
     /// Both glyphs keep their eyes four rows under the crown.
     static let goggleDrop = 4
-    /// Size of the knit patch on the chest, in cells.
-    static let jumperRows = 3
-    static let jumperWidth = 5
+    /// Rows the jumper leaves bare above the ground, for the paws.
+    static let barePaws = 2
 
     static func dots(anchor: DecorationAnchor, body: [(col: Int, row: Int)]) -> [DecorationDot] {
         let col = anchor.headCol
@@ -123,38 +126,33 @@ enum SkiGear {
             dots.append(DecorationDot(col: c, row: eye, tone: .accent))
         }
 
-        // Ugly jumper: a white knit patch on the chest, under the chin, with
-        // one red snowflake in the middle. It only sits where the body is
-        // solid across its rows, so it reads as one piece of cloth.
-        let waist = anchor.feetRow - 2
-        let top = waist - jumperRows + 1
-        var solid: Set<Int>?
-        for bandRow in top...waist {
-            let columns = Set(body.filter { $0.row == bandRow && $0.col < col - 4 }.map(\.col))
-            solid = solid.map { $0.intersection(columns) } ?? columns
+        // Ugly jumper: white knit over the whole torso, from the top of the
+        // back down to the rows the paws need. It follows the silhouette and
+        // stops on the body columns, so the head and the tail stay bare. One
+        // red snowflake sits in the middle of it.
+        let waist = anchor.feetRow - barePaws
+        let knit = body.filter {
+            $0.row <= waist && $0.col >= anchor.bodyLeft && $0.col <= anchor.bodyRight
         }
-        if let patch = widestRun(in: solid ?? []), patch.count >= 3 {
-            let width = min(jumperWidth, patch.count)
-            let first = patch[patch.count - width]
-            let middleRow = top + (jumperRows - 1) / 2
-            let middleCol = first + (width - 1) / 2
-            for c in first..<(first + width) {
-                for r in top...waist {
-                    let arm = abs(c - middleCol) == abs(r - middleRow)
-                        && abs(c - middleCol) <= 1
-                    dots.append(DecorationDot(col: c, row: r, tone: arm ? .motif : .light))
-                }
+        let tops = knit.map(\.row), sides = knit.map(\.col)
+        if let top = tops.min(), let bottom = tops.max(),
+           let left = sides.min(), let right = sides.max() {
+            let middleRow = (top + bottom) / 2
+            let middleCol = (left + right) / 2
+            for cell in knit {
+                let flake = abs(cell.col - middleCol) == abs(cell.row - middleRow)
+                    && abs(cell.col - middleCol) <= 1
+                dots.append(DecorationDot(col: cell.col, row: cell.row,
+                                          tone: flake ? .motif : .light))
             }
         }
 
-        // One thick band, two rows tall, under the paws and nowhere else.
-        // Its ends are pale across the full thickness, flush with the paws.
-        let columns = anchor.feetLeft...anchor.feetRight
-        for row in (anchor.feetRow + 1)...(anchor.feetRow + drop) {
-            for c in columns {
-                let isEnd = c == columns.lowerBound || c == columns.upperBound
-                dots.append(DecorationDot(col: c, row: row, tone: isEnd ? .light : .accent))
-            }
+        // One row of ski under the paws, with a pale tip sticking out one
+        // column past them on each side, and nothing under the tail.
+        let skiRow = anchor.feetRow + drop
+        for c in (anchor.feetLeft - 1)...(anchor.feetRight + 1) {
+            let tip = c == anchor.feetLeft - 1 || c == anchor.feetRight + 1
+            dots.append(DecorationDot(col: c, row: skiRow, tone: tip ? .light : .accent))
         }
         return dots
     }
