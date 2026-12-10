@@ -113,10 +113,9 @@ otherwise.
 
 The winter gear draws three things on the same grid: blue goggles closed all the
 way round a pale lens, a white ski jumper with a red snowflake on the chest, and
-a ski under the paws. The ski is the ground contact, so a decorated cat rests on
-it instead of sinking into the screen edge as the bare pet does; the crop ends
-on the ski and the cat stands one dot row higher. Its width is the stance of the
-rest pose, so a tail dragging on the ground line never stretches it.
+a two-row ski under the paws, with a pale tip at each end. The ski is the ground
+contact, and the crop ends on its bottom row. Both rows span the paws of the
+reference pose and leave the tail clear throughout the animation.
 
 The dot outline surrounds a transparent glass body: Liquid Glass on macOS 26,
 with a native blur fallback on earlier versions. **Glass intensity** adjusts

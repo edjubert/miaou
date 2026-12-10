@@ -20,8 +20,7 @@ struct DecorationDot {
 struct DecorationAnchor {
     let headRow: Int
     let headCol: Int
-    /// Bottom row of the reference pose, which the skis sit under, and the
-    /// columns the pet stands on.
+    /// Bottom row of the current pose and paw columns of the reference pose.
     let feetRow: Int
     let feetLeft: Int
     let feetRight: Int
@@ -100,8 +99,8 @@ enum SkiGear {
     /// The gear stays on the head, the body and the paws: nothing grows
     /// above the crown.
     static let rise = 0
-    /// One row under the paws, for the skis, and the crop ends there.
-    static let drop = 1
+    /// Two rows under the paws, ending the crop on the bottom of the ski.
+    static let drop = 2
 
     /// Both glyphs keep their eyes four rows under the crown.
     static let goggleDrop = 4
@@ -148,28 +147,15 @@ enum SkiGear {
             }
         }
 
-        // Skis: one plank under the paws, the tips curled up at both ends.
-        let plank = anchor.feetRow + 1
-        add(&dots, anchor.feetLeft...anchor.feetRight, plank, .accent)
-        for c in [anchor.feetLeft - 1, anchor.feetRight + 1] {
-            dots.append(DecorationDot(col: c, row: plank - 1, tone: .light))
+        // Both rows stay under the paws, with pale tips on the upper row.
+        let columns = anchor.feetLeft...anchor.feetRight
+        let upper = anchor.feetRow + 1
+        for c in columns {
+            let isTip = c == columns.lowerBound || c == columns.upperBound
+            dots.append(DecorationDot(col: c, row: upper, tone: isTip ? .light : .accent))
         }
+        add(&dots, columns, anchor.feetRow + drop, .accent)
         return dots
-    }
-
-    /// Longest block of consecutive columns.
-    private static func widestRun(in columns: Set<Int>) -> [Int]? {
-        var run: [Int] = []
-        var best: [Int] = []
-        for col in columns.sorted() {
-            if run.last.map({ col == $0 + 1 }) == true {
-                run.append(col)
-            } else {
-                run = [col]
-            }
-            if run.count > best.count { best = run }
-        }
-        return best.isEmpty ? nil : best
     }
 
     private static func add(_ dots: inout [DecorationDot], _ columns: ClosedRange<Int>,
@@ -178,4 +164,19 @@ enum SkiGear {
             dots.append(DecorationDot(col: c, row: row, tone: tone))
         }
     }
+}
+
+/// Longest block of consecutive columns, with ties going to the leftmost run.
+func widestRun(in columns: Set<Int>) -> [Int]? {
+    var run: [Int] = []
+    var best: [Int] = []
+    for col in columns.sorted() {
+        if run.last.map({ col == $0 + 1 }) == true {
+            run.append(col)
+        } else {
+            run = [col]
+        }
+        if run.count > best.count { best = run }
+    }
+    return best.isEmpty ? nil : best
 }

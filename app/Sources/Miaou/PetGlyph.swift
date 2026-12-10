@@ -122,8 +122,7 @@ extension PetGlyph {
     private static var minRow: Int { cells.map(\.row).min()! }
     private static var maxRow: Int { cells.map(\.row).max()! }
 
-    /// Row the pet stands on: the crop of a decoration hanging under the
-    /// paws ends one row below it.
+    /// Row the pet stands on, before any rows added by a decoration.
     static var pawsRow: Int { maxRow }
 
     /// Margins that center the pose in the square grid.
@@ -476,19 +475,19 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 
     /// Where the decoration hangs for one pose: it follows a nodding head
-    /// down instead of floating above it. The stance comes from the
-    /// reference pose, so a tail hanging to the ground in one frame never
-    /// stretches what sits under the paws.
+    /// down instead of floating above it. The widest run on the reference
+    /// pose's bottom row gives a stable stance and excludes the chonk's tail.
     func decorationAnchor(for cells: [(col: Int, row: Int)]) -> DecorationAnchor {
         let crown = cells.filter { crownColumns.contains($0.col) }.map(\.row).min() ?? crownTop
         let middle = (crownColumns.lowerBound + crownColumns.upperBound) / 2
         let feet = cells.map(\.row).max() ?? crownTop
         let rest = restCells
         let restFeet = rest.map(\.row).max() ?? feet
-        let standing = rest.filter { $0.row == restFeet }.map(\.col)
+        let standing = Set(rest.filter { $0.row == restFeet }.map(\.col))
+        let stance = widestRun(in: standing)
         return DecorationAnchor(headRow: crown, headCol: middle, feetRow: feet,
-                                feetLeft: standing.min() ?? middle,
-                                feetRight: standing.max() ?? middle)
+                                feetLeft: stance?.first ?? middle,
+                                feetRight: stance?.last ?? middle)
     }
 
     /// Cells of a decoration for one pose: the anchor places it, the

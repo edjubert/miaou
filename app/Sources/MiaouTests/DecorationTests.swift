@@ -41,11 +41,13 @@ final class DecorationTests: XCTestCase {
         for pet in BarPet.allCases {
             let window = pet.window(for: .skiGear)
             XCTAssertEqual(window.minY, pet.barWindow.minY)
+            XCTAssertEqual(window.minX, pet.barWindow.minX)
             XCTAssertEqual(window.maxX, pet.barWindow.maxX)
-            XCTAssertGreaterThan(window.maxY, pet.barWindow.maxY, "the skis need a row")
+            XCTAssertEqual(window.maxY - pet.barWindow.maxY, 1.5,
+                           "two ski rows replace the half-cell bottom margin")
         }
         XCTAssertEqual(PetDecoration.skiGear.rise, 0)
-        XCTAssertEqual(PetDecoration.skiGear.drop, 1)
+        XCTAssertEqual(PetDecoration.skiGear.drop, 2)
     }
 
     /// Every dot of a decoration stays inside the crop the pet asks for, so
@@ -62,6 +64,8 @@ final class DecorationTests: XCTestCase {
                 let rects = pet.cellRects(dots.map { (col: $0.col, row: $0.row) },
                                           size: size, window: window)
                 for rect in rects {
+                    XCTAssertGreaterThanOrEqual(rect.minX, 0)
+                    XCTAssertLessThanOrEqual(rect.maxX, size.width)
                     XCTAssertGreaterThanOrEqual(rect.minY, 0)
                     XCTAssertLessThanOrEqual(rect.maxY, size.height)
                 }
@@ -119,57 +123,54 @@ final class DecorationTests: XCTestCase {
         }
     }
 
-    /// The skis are as wide as the rest pose's stance, whatever the pose does
-    /// with its tail.
+    /// The widest run on the reference pose's bottom row sets the stance.
     func testTheStanceComesFromTheRestPose() {
         for pet in BarPet.allCases {
-            let rest = frames(pet)[0]
-            let restFeet = rest.map(\.row).max() ?? 0
-            let standing = rest.filter { $0.row == restFeet }.map(\.col)
+            let standing = pet == .chonk ? 7...22 : 9...20
             for frame in 0..<frames(pet).count {
                 let anchor = pet.decorationAnchor(for: frameCells(pet, frame: frame))
-                XCTAssertEqual(anchor.feetLeft, standing.min())
-                XCTAssertEqual(anchor.feetRight, standing.max())
+                XCTAssertEqual(anchor.feetLeft, standing.lowerBound)
+                XCTAssertEqual(anchor.feetRight, standing.upperBound)
             }
         }
     }
 
-    /// The chonk drags its tail on the ground line in some poses: the skis
-    /// must not stretch or shrink with it.
-    func testATailOnTheGroundDoesNotMoveTheSkis() {
+    /// The ski clears the chonk's tail throughout its swing.
+    func testTheChonkSkiClearsTheTail() {
         let pet = BarPet.chonk
-        let rest = frames(pet)[0]
-        let restFeet = rest.map(\.row).max() ?? 0
-        let standing = rest.filter { $0.row == restFeet }.map(\.col)
-        var shorter = false
+        var groundTailColumns = Set<Int>()
         for frame in 0..<frames(pet).count {
             let cells = frameCells(pet, frame: frame)
             let anchor = pet.decorationAnchor(for: cells)
-            let plank = pet.decorationDots(for: cells, decoration: .skiGear)
-                .filter { $0.row == anchor.feetRow + 1 }
-                .map(\.col)
-            XCTAssertEqual(plank.min(), standing.min(), "the plank keeps its columns")
-            XCTAssertEqual(plank.max(), standing.max(), "the plank keeps its columns")
-            shorter = shorter || cells.filter { $0.row == anchor.feetRow }.count < standing.count
+            let tail = cells.filter { $0.col < 7 }
+            groundTailColumns.formUnion(tail.filter { $0.row == anchor.feetRow }.map(\.col))
+            let ski = pet.decorationDots(for: cells, decoration: .skiGear)
+                .filter { $0.row >= anchor.feetRow }
+            XCTAssertTrue(Set(tail.map(\.col)).isDisjoint(with: ski.map(\.col)), "frame \(frame)")
         }
-        XCTAssertTrue(shorter, "some pose lifts the tail off the ground")
+        XCTAssertEqual(groundTailColumns, [2, 3, 4])
     }
 
-    /// One ski plank as wide as the stance, with a pale tip curled up at
-    /// both ends.
+    /// Both rows span the paws in every pose, with pale tips on the upper row.
     func testTheSkisSitUnderThePaws() {
         for pet in BarPet.allCases {
-            let cells = frameCells(pet, frame: 0)
-            let anchor = pet.decorationAnchor(for: cells)
-            let dots = pet.decorationDots(for: cells, decoration: .skiGear)
-            let plank = anchor.feetRow + 1
-            let ski = dots.filter { $0.row == plank }
-            XCTAssertEqual(ski.map(\.col).min(), anchor.feetLeft)
-            XCTAssertEqual(ski.map(\.col).max(), anchor.feetRight)
-            XCTAssertTrue(ski.allSatisfy { $0.tone == .accent })
-            let tips = dots.filter { $0.row == anchor.feetRow && $0.tone == .light }
-            XCTAssertEqual(Set(tips.map(\.col)), [anchor.feetLeft - 1, anchor.feetRight + 1])
-            XCTAssertEqual(dots.map(\.row).max(), plank, "nothing lower than the skis")
+            for frame in 0..<frames(pet).count {
+                let cells = frameCells(pet, frame: frame)
+                let anchor = pet.decorationAnchor(for: cells)
+                let ski = pet.decorationDots(for: cells, decoration: .skiGear)
+                    .filter { $0.row >= anchor.feetRow }
+                let upper = anchor.feetRow + 1
+                let lower = anchor.feetRow + 2
+                let columns = Array(anchor.feetLeft...anchor.feetRight)
+                XCTAssertEqual(Set(ski.map(\.row)), [upper, lower])
+                for row in [upper, lower] {
+                    let dots = ski.filter { $0.row == row }.sorted { $0.col < $1.col }
+                    XCTAssertEqual(dots.map(\.col), columns)
+                    let tips = dots.filter { $0.tone == .light }.map(\.col)
+                    XCTAssertEqual(tips, row == upper ? [anchor.feetLeft, anchor.feetRight] : [])
+                    XCTAssertFalse(dots.contains { $0.tone == .motif })
+                }
+            }
         }
     }
 }
