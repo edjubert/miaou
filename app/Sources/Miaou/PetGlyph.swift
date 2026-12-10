@@ -131,14 +131,17 @@ extension PetGlyph {
         marginY + CGFloat(row - minRow)
     }
 
-    /// The bar crop grown upward to fit the Santa hat: it starts half a
-    /// cell above the hat's highest row and keeps the bottom of the bar
-    /// crop, so the pet still stands on the same line.
-    static var hatWindow: CGRect {
-        let top = cellTop(row: crownTop - SantaHat.rise) - 0.5
+    /// The bar crop grown to fit a decoration: half a cell above its highest
+    /// row, and as many rows below the bar crop as it needs under the paws.
+    static func window(for decoration: PetDecoration) -> CGRect {
+        let top = cellTop(row: crownTop - decoration.rise) - 0.5
+        let bottom = barWindow.maxY + CGFloat(decoration.drop)
         return CGRect(x: barWindow.minX, y: top, width: barWindow.width,
-                      height: barWindow.maxY - top)
+                      height: bottom - top)
     }
+
+    /// The bar crop grown upward to fit the Santa hat.
+    static var hatWindow: CGRect { window(for: .santaHat) }
 
     static func draw(in context: CGContext, size: CGFloat, palette: [NSColor]) {
         draw(cells: cells, in: context,
@@ -458,12 +461,30 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The Santa hat hanging from the head of one pose: it follows a
-    /// nodding head down instead of floating above it.
-    func hatDots(for cells: [(col: Int, row: Int)]) -> [SantaHat.Dot] {
+    /// Where the decoration hangs for one pose: it follows a nodding head
+    /// down instead of floating above it.
+    func decorationAnchor(for cells: [(col: Int, row: Int)]) -> DecorationAnchor {
         let crown = cells.filter { crownColumns.contains($0.col) }.map(\.row).min() ?? crownTop
         let middle = (crownColumns.lowerBound + crownColumns.upperBound) / 2
-        return SantaHat.dots(crownRow: crown, crownCol: middle)
+        let feet = cells.map(\.row).max() ?? crownTop
+        let standing = cells.filter { $0.row == feet }.map(\.col)
+        return DecorationAnchor(headRow: crown, headCol: middle, feetRow: feet,
+                                feetLeft: standing.min() ?? middle,
+                                feetRight: standing.max() ?? middle)
+    }
+
+    /// Cells of a decoration for one pose.
+    func decorationDots(for cells: [(col: Int, row: Int)],
+                        decoration: PetDecoration) -> [DecorationDot] {
+        decoration.dots(anchor: decorationAnchor(for: cells))
+    }
+
+    /// The bar crop grown to fit a decoration.
+    func window(for decoration: PetDecoration) -> CGRect {
+        switch self {
+        case .chaton: return Chaton.window(for: decoration)
+        case .chonk: return Chonk.window(for: decoration)
+        }
     }
 
     /// The bar crop grown upward to fit the hat.

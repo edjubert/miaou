@@ -72,9 +72,9 @@ enum DesktopPetSize: String, CaseIterable {
     }
 
     /// Height follows the pet's proportions, with the extra headroom the
-    /// Santa hat needs when it is on.
-    func dimensions(for pet: BarPet, hat: Bool = false) -> CGSize {
-        let window = hat ? pet.hatWindow : pet.barWindow
+    /// decoration needs when it is on.
+    func dimensions(for pet: BarPet, decoration: PetDecoration = .none) -> CGSize {
+        let window = pet.window(for: decoration)
         return CGSize(width: width, height: width * window.height / window.width)
     }
 }
@@ -274,11 +274,15 @@ final class DesktopPetController {
         companions.values.map(\.frame)
     }
 
-    /// The cat wears the season's accessory when the setting allows it. Only
-    /// the Santa hat is drawn today, so the other seasons simply show nothing.
-    static func santaHat(_ defaults: UserDefaults) -> Bool {
-        defaults.bool(forKey: "desktopPetSantaHat")
-            && Season.effective().effects.accessory.available == .santaHat
+    /// The decoration the cat wears: the season's accessory when the setting
+    /// allows it, and only if that accessory is drawn.
+    static func decoration(_ defaults: UserDefaults) -> PetDecoration {
+        guard defaults.bool(forKey: "desktopPetSantaHat") else { return .none }
+        switch Season.effective().effects.accessory.available {
+        case .santaHat: return .santaHat
+        case .skiMask: return .skiGear
+        default: return .none
+        }
     }
 
     private func updateSettings() {
@@ -287,7 +291,7 @@ final class DesktopPetController {
             return
         }
         let selection = selectedPet
-        let hat = Self.santaHat(defaults)
+        let decoration = Self.decoration(defaults)
         let selectedSize = DesktopPetSize(
             rawValue: defaults.string(forKey: "desktopPetSize") ?? ""
         ) ?? .medium
@@ -307,10 +311,11 @@ final class DesktopPetController {
         }
         for display in displays {
             if let companion = companions[display.id] {
-                companion.configure(display: display, pet: selection, size: selectedSize, hat: hat)
+                companion.configure(display: display, pet: selection, size: selectedSize,
+                                    decoration: decoration)
             } else {
                 companions[display.id] = DesktopPetCompanion(
-                    display: display, pet: selection, size: selectedSize, hat: hat,
+                    display: display, pet: selection, size: selectedSize, decoration: decoration,
                     startingFraction: displays.count > 1 ? .random(in: 0.2...0.8) : 0.2,
                     direction: displays.count > 1 && Bool.random() ? -1 : 1
                 )
@@ -444,22 +449,23 @@ private final class DesktopPetCompanion {
     var isBuiltIn: Bool { display.isBuiltIn }
     private var pet: BarPet
     private var sizeClass: DesktopPetSize
-    private var hat: Bool
+    private var decoration: PetDecoration
     private let panel: DesktopPetPanel
     private var artwork: DesktopPetView
     private var motion = DesktopPetMotion()
     private var speechPanel: DesktopPetPanel?
     private var speechView: DesktopPetSpeechView?
 
-    init(display: DesktopPetDisplay, pet: BarPet, size: DesktopPetSize, hat: Bool,
-         startingFraction: CGFloat, direction: CGFloat) {
+    init(display: DesktopPetDisplay, pet: BarPet, size: DesktopPetSize,
+         decoration: PetDecoration, startingFraction: CGFloat, direction: CGFloat) {
         self.display = display
         self.pet = pet
-        self.hat = hat
+        self.decoration = decoration
         sizeClass = size
-        let dimensions = size.dimensions(for: pet, hat: hat)
+        let dimensions = size.dimensions(for: pet, decoration: decoration)
         artwork = DesktopPetView(pet: pet, size: dimensions,
-                                 backingScaleFactor: display.backingScaleFactor, hat: hat)
+                                 backingScaleFactor: display.backingScaleFactor,
+                                 decoration: decoration)
         panel = DesktopPetPanel(contentRect: CGRect(origin: .zero, size: dimensions),
                                 identifier: "miaou-desktop-pet-\(display.id)",
                                 title: L10n.t("desktopPet.headline"))
@@ -473,18 +479,20 @@ private final class DesktopPetCompanion {
         panel.orderFrontRegardless()
     }
 
-    func configure(display: DesktopPetDisplay, pet: BarPet, size: DesktopPetSize, hat: Bool) {
+    func configure(display: DesktopPetDisplay, pet: BarPet, size: DesktopPetSize,
+                   decoration: PetDecoration) {
         // A display can move in global coordinates when another is connected.
         // Preserve the current hop/walk on that display.
         motion.translate(by: display.frame.minX - self.display.frame.minX)
         self.display = display
-        guard self.pet != pet || sizeClass != size || self.hat != hat else { return }
+        guard self.pet != pet || sizeClass != size || self.decoration != decoration else { return }
         self.pet = pet
-        self.hat = hat
+        self.decoration = decoration
         sizeClass = size
-        let dimensions = size.dimensions(for: pet, hat: hat)
+        let dimensions = size.dimensions(for: pet, decoration: decoration)
         artwork = DesktopPetView(pet: pet, size: dimensions,
-                                 backingScaleFactor: display.backingScaleFactor, hat: hat)
+                                 backingScaleFactor: display.backingScaleFactor,
+                                 decoration: decoration)
         panel.contentView = artwork
         panel.setContentSize(dimensions)
     }
@@ -546,7 +554,7 @@ private final class DesktopPetCompanion {
             speechView = view
         }
         // The bubble's border dots match the cat's pixels.
-        let metrics = pet.dotMetrics(size: sizeClass.dimensions(for: pet, hat: hat),
+        let metrics = pet.dotMetrics(size: sizeClass.dimensions(for: pet, decoration: decoration),
                                      scale: display.backingScaleFactor)
         if let view = speechView {
             view.dotPitch = metrics.cell
@@ -611,11 +619,12 @@ enum DesktopPetGlass {
 final class DesktopPetView: NSView {
     private struct Pose {
         let dots: [(rect: CGRect, row: Int)]
-        let hat: [(rect: CGRect, tone: SantaHat.Tone)]
+        let decoration: [(rect: CGRect, tone: DecorationTone)]
         let glass: CGPath
     }
 
     private let pet: BarPet
+    private let selected: PetDecoration
     private let poses: [Pose]
     private let walking: [Int]
     private let dots: DesktopPetDots
@@ -624,12 +633,14 @@ final class DesktopPetView: NSView {
     private var shownFrame = -1
     private var shownMirrored = false
 
-    init(pet: BarPet, size: CGSize, backingScaleFactor: CGFloat = 0, hat: Bool = false) {
+    init(pet: BarPet, size: CGSize, backingScaleFactor: CGFloat = 0,
+         decoration selected: PetDecoration = .none) {
         self.pet = pet
+        self.selected = selected
         let frames = pet == .chonk ? Chonk.frames : Chaton.frames
-        // The Santa hat hangs above the pose, so its variant crops the
-        // same square three rows higher and the cat keeps its dot size.
-        let window = hat ? pet.hatWindow : pet.barWindow
+        // A decoration hangs above the crown and under the paws, so its crop
+        // grows on both sides and the cat keeps its dot size.
+        let window = pet.window(for: selected)
         // Snap the vertical flip to the device grid so dot rows land on
         // whole device pixels like the columns do.
         let pixelHeight = backingScaleFactor > 0
@@ -651,13 +662,17 @@ final class DesktopPetView: NSView {
             for rect in glass {
                 path.addRect(native(rect))
             }
-            // The hat is dots only: no glass behind it, it would outline
-            // nothing on the desktop.
-            let hatDots = hat ? pet.hatDots(for: frames[index]) : []
-            let hatRects = pet.cellRects(hatDots.map { (col: $0.col, row: $0.row) },
-                                         size: size, scale: backingScaleFactor, window: window)
+            // A decoration is dots only: no glass behind it, it would
+            // outline nothing on the desktop.
+            let decorationDots = selected == .none
+                ? [] : pet.decorationDots(for: frames[index], decoration: selected)
+            let decorationRects = pet.cellRects(decorationDots.map { (col: $0.col, row: $0.row) },
+                                                size: size, scale: backingScaleFactor,
+                                                window: window)
             return Pose(dots: geometry.map { (native($0.rect), $0.row) },
-                        hat: zip(hatRects, hatDots).map { (native($0), $1.tone) },
+                        decoration: zip(decorationRects, decorationDots).map {
+                            (native($0), $1.tone)
+                        },
                         glass: path)
         }
         // Raised ears distinguish awake head poses in both recorded grids.
@@ -711,7 +726,8 @@ final class DesktopPetView: NSView {
         mask.path = mirrored ? pose.glass.copy(using: &transform) : pose.glass
         CATransaction.commit()
         dots.dots = pose.dots
-        dots.hat = pose.hat
+        dots.decoration = pose.decoration
+        dots.paint = selected
         dots.mirrored = mirrored
         dots.needsDisplay = true
     }
@@ -719,7 +735,8 @@ final class DesktopPetView: NSView {
 
 private final class DesktopPetDots: NSView {
     var dots: [(rect: CGRect, row: Int)] = []
-    var hat: [(rect: CGRect, tone: SantaHat.Tone)] = []
+    var decoration: [(rect: CGRect, tone: DecorationTone)] = []
+    var paint: PetDecoration = .none
     var gridHeight = 10
     var mirrored = false
     var colored = false {
@@ -741,9 +758,9 @@ private final class DesktopPetDots: NSView {
             context.setFillColor(palette[min(4, dot.row * 5 / gridHeight)].cgColor)
             context.fill(dot.rect)
         }
-        // The hat keeps its own two tones, gray with a gray cat.
-        for dot in hat {
-            context.setFillColor(SantaHat.color(dot.tone, colored: colored).cgColor)
+        // A decoration keeps its own two tones, gray with a gray cat.
+        for dot in decoration {
+            context.setFillColor(paint.color(dot.tone, colored: colored).cgColor)
             context.fill(dot.rect)
         }
     }

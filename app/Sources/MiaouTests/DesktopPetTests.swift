@@ -533,22 +533,28 @@ final class DesktopPetTests: XCTestCase {
         }
     }
 
-    func testSantaHatIsOffByDefaultAndReadsTheStoredValue() {
+    /// The season's accessory only shows when the setting allows it and the
+    /// calendar asks for it.
+    func testTheDecorationFollowsTheSettingAndTheSeason() {
         let defaults = UserDefaults(suiteName: "miaou-test-santa-hat")!
         defaults.removeObject(forKey: "desktopPetSantaHat")
-        XCTAssertFalse(DesktopPetController.santaHat(defaults))
+        defer { defaults.removeObject(forKey: "desktopPetSantaHat") }
+        // December: the Christmas hat, drawn, off by default.
+        XCTAssertEqual(Season.current(at: Date(timeIntervalSince1970: 1_797_000_000)),
+                       .christmas)
+        XCTAssertEqual(DesktopPetController.decoration(defaults), .none)
         defaults.set(true, forKey: "desktopPetSantaHat")
-        XCTAssertTrue(DesktopPetController.santaHat(defaults))
-        defaults.removeObject(forKey: "desktopPetSantaHat")
+        XCTAssertEqual(DesktopPetController.decoration(defaults), .santaHat)
     }
 
     /// The hat is drawn on top of the pose: the dots view gains the hat
     /// dots and keeps every pet dot.
     func testSantaHatDrawsTheHatDots() throws {
         for pet in BarPet.allCases {
-            let hatted = DesktopPetSize.medium.dimensions(for: pet, hat: true)
+            let hatted = DesktopPetSize.medium.dimensions(for: pet, decoration: .santaHat)
             let plain = DesktopPetSize.medium.dimensions(for: pet)
-            let withHat = DesktopPetView(pet: pet, size: hatted, backingScaleFactor: 1, hat: true)
+            let withHat = DesktopPetView(pet: pet, size: hatted, backingScaleFactor: 1,
+                           decoration: .santaHat)
             withHat.show(frame: 0, mirrored: false, colored: true, glassTransparency: 1)
             let withoutHat = DesktopPetView(pet: pet, size: plain, backingScaleFactor: 1)
             withoutHat.show(frame: 0, mirrored: false, colored: true, glassTransparency: 1)
@@ -558,7 +564,8 @@ final class DesktopPetTests: XCTestCase {
             // edge per dot.
             let petCells = pet.visibleDots(frame: 0)
             let pose = petCells.map { (col: $0 / 32, row: $0 % 32) }
-            let hatCells = Set(pet.hatDots(for: pose).map { $0.col * 32 + $0.row })
+            let hatCells = Set(pet.decorationDots(for: pose, decoration: .santaHat)
+                .map { $0.col * 32 + $0.row })
             let uncovered = hatCells.subtracting(petCells).count
             let metrics = pet.dotMetrics(size: hatted, scale: 1)
             let pixelScale = CGFloat(try bitmap(withHat.subviews[1]).pixelsHigh) / hatted.height

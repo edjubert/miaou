@@ -61,12 +61,12 @@ final class SantaHatTests: XCTestCase {
     /// The chaton lowers its head for frames 11-20 (eyes closed): the hat
     /// follows it instead of floating one row above.
     func testHatFollowsANoddingHead() {
-        XCTAssertEqual(BarPet.chaton.hatDots(for: Chaton.frames[0]).map(\.row).max(), 3)
-        XCTAssertEqual(BarPet.chaton.hatDots(for: Chaton.frames[14]).map(\.row).max(), 4)
-        XCTAssertEqual(BarPet.chaton.hatDots(for: Chaton.frames[26]).map(\.row).max(), 3)
+        XCTAssertEqual(BarPet.chaton.decorationDots(for: Chaton.frames[0], decoration: .santaHat).map(\.row).max(), 3)
+        XCTAssertEqual(BarPet.chaton.decorationDots(for: Chaton.frames[14], decoration: .santaHat).map(\.row).max(), 4)
+        XCTAssertEqual(BarPet.chaton.decorationDots(for: Chaton.frames[26], decoration: .santaHat).map(\.row).max(), 3)
         // The chonk wakes up: its ears rise, and the hat rises with them.
-        XCTAssertEqual(BarPet.chonk.hatDots(for: Chonk.frames[0]).map(\.row).max(), 3)
-        XCTAssertEqual(BarPet.chonk.hatDots(for: Chonk.frames[16]).map(\.row).max(), 2)
+        XCTAssertEqual(BarPet.chonk.decorationDots(for: Chonk.frames[0], decoration: .santaHat).map(\.row).max(), 3)
+        XCTAssertEqual(BarPet.chonk.decorationDots(for: Chonk.frames[16], decoration: .santaHat).map(\.row).max(), 2)
     }
 
     /// The taller crop keeps the width and the bottom of the bar crop, so
@@ -86,7 +86,7 @@ final class SantaHatTests: XCTestCase {
         for pet in BarPet.allCases {
             for size in DesktopPetSize.allCases {
                 let plain = size.dimensions(for: pet)
-                let hatted = size.dimensions(for: pet, hat: true)
+                let hatted = size.dimensions(for: pet, decoration: .santaHat)
                 XCTAssertGreaterThan(hatted.height, plain.height)
                 XCTAssertEqual(hatted.width, plain.width)
                 let plainPitch = pet.dotMetrics(size: plain).cell
@@ -102,10 +102,11 @@ final class SantaHatTests: XCTestCase {
     func testHatDotsStayInsideTheView() {
         for pet in BarPet.allCases {
             for size in DesktopPetSize.allCases {
-                let dimensions = size.dimensions(for: pet, hat: true)
+                let dimensions = size.dimensions(for: pet, decoration: .santaHat)
                 for scale in [CGFloat(0), 1, 2] {
                     for frame in [0, pet.restFrame, pet.frameCount - 1] {
-                        let dots = pet.hatDots(for: frameCells(pet, frame: frame))
+                        let dots = pet.decorationDots(for: frameCells(pet, frame: frame),
+                                              decoration: .santaHat)
                         let rects = pet.cellRects(dots.map { (col: $0.col, row: $0.row) },
                                                   size: dimensions, scale: scale,
                                                   window: pet.hatWindow)

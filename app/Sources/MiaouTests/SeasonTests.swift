@@ -70,7 +70,8 @@ final class SeasonTests: XCTestCase {
     func testUndrawnAccessoriesFallBackToNothing() {
         XCTAssertEqual(CatAccessory.santaHat.available, .santaHat)
         XCTAssertEqual(CatAccessory.none.available, .none)
-        for accessory in [CatAccessory.skiMask, .sunglasses, .umbrella, .zombieCat] {
+        XCTAssertEqual(CatAccessory.skiMask.available, .skiMask)
+        for accessory in [CatAccessory.sunglasses, .umbrella, .zombieCat] {
             XCTAssertEqual(accessory.available, .none, "\(accessory) is not drawn yet")
         }
         XCTAssertEqual(Season.current(at: date(12, 24), calendar: calendar)

@@ -116,7 +116,7 @@ enum CatAccessory: String, CaseIterable {
     /// season can announce itself before its art is drawn.
     var isDrawn: Bool {
         switch self {
-        case .none, .santaHat: return true
+        case .none, .santaHat, .skiMask: return true
         default: return false
         }
     }
