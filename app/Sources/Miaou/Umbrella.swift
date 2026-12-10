@@ -37,7 +37,8 @@ enum Umbrella {
 
     /// Cells of the umbrella for a crown whose top row is `row` and whose
     /// middle column is `middle`. Widths from the crown up: a shaft, then the
-    /// rim, then 9, 7 and 3 dots as the dome closes.
+    /// rim, then 13, 9 and 5 dots as the dome closes, two cells narrower on
+    /// each side per row.
     static func dots(crownRow row: Int, crownCol middle: Int) -> [Dot] {
         let col = middle - behind
         var dots: [Dot] = []
@@ -46,9 +47,9 @@ enum Umbrella {
                 dots.append(Dot(col: c, row: row, tone: tone))
             }
         }
-        add((col - 1)...(col + 1), row - rise, .canvas)
-        add((col - 3)...(col + 3), row - rise + 1, .canvas)
-        add((col - 4)...(col + 4), row - rise + 2, .trim)
+        add((col - 2)...(col + 2), row - rise, .canvas)
+        add((col - 4)...(col + 4), row - rise + 1, .canvas)
+        add((col - 6)...(col + 6), row - rise + 2, .trim)
         // The shaft runs down to the crown of the head, two cells, so the
         // umbrella reads as held rather than floating above it.
         for r in (row - 1)...row {
