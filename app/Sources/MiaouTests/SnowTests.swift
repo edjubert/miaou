@@ -52,6 +52,11 @@ final class SnowTests: XCTestCase {
         // A drop is a streak: much thinner than a flake, and faster.
         let radius = field.flakes.map(\.radius).max() ?? 0
         XCTAssertLessThanOrEqual(radius, 1.5)
+        // The two softest steps stay gentle, the three above scale up.
+        XCTAssertLessThan(SnowField.rainDensity(for: .flurry), 2)
+        XCTAssertEqual(SnowField.rainDensity(for: .snow), 3.4)
+        XCTAssertEqual(SnowField.rainDensity(for: .blizzard),
+                       SnowField.rainDensity(for: .snow))
         // Thinner particles, so the same screen asks for more of them.
         XCTAssertGreaterThan(SnowField.targetFlakes(size: screen, intensity: .snow,
                                                     weather: .rain),

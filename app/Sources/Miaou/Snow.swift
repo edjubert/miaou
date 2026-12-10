@@ -153,15 +153,23 @@ struct SnowField {
                              weather: Weather = .snow) -> Int {
         let calm = (size.width * size.height / 9_000).rounded()
         let base = min(max(calm, CGFloat(calmFlakes)), 160)
-        let width = weather == .rain ? Self.rainDensity : 1
+        let width = weather == .rain ? Self.rainDensity(for: intensity) : 1
         let target = base * intensity.profile.density * width
         let cap = weather == .rain ? Self.rainCap : flakeCap
         return min(cap, max(8, Int(target.rounded())))
     }
 
     /// Rain drops cover far less of the screen than snow flakes: a thin streak
-    /// reads as almost nothing, so every step asks for more of them.
-    static let rainDensity: CGFloat = 3.4
+    /// reads as almost nothing, so the count is scaled up. The two softest
+    /// steps scale less: a drizzle with the same multiplier fills the screen
+    /// and reads as a storm.
+    static func rainDensity(for intensity: SnowIntensity) -> CGFloat {
+        switch intensity {
+        case .flurry: return 1.2
+        case .light: return 2.0
+        case .snow, .storm, .blizzard: return 3.4
+        }
+    }
     /// A drop is cheaper to draw and far less noticeable than a flake, so the
     /// rain may hold more of them without becoming a storm over the windows.
     static let rainCap = 480
