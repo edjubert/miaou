@@ -224,4 +224,31 @@ final class DecorationTests: XCTestCase {
             }
         }
     }
+
+    /// A pale pole stands on each end of the ski and keeps the same cells in
+    /// every pose: it never moves with the cat.
+    func testTheSkiPolesStandStill() {
+        for pet in BarPet.allCases {
+            var reference: Set<Int>?
+            for frame in 0..<frames(pet).count {
+                let cells = frameCells(pet, frame: frame)
+                let anchor = pet.decorationAnchor(for: cells)
+                let ends = [anchor.feetLeft - SkiGear.skiOverhang,
+                            anchor.feetRight + SkiGear.skiOverhang]
+                let poles = pet.decorationDots(for: cells, decoration: .skiGear).filter {
+                    ends.contains($0.col) && $0.row < anchor.feetRow
+                }
+                XCTAssertEqual(poles.count, SkiGear.poleRows * 2, "frame \(frame)")
+                XCTAssertTrue(poles.allSatisfy { $0.tone == .light }, "pale poles")
+                XCTAssertEqual(Set(poles.map(\.col)), Set(ends),
+                               "one on each end of the ski, frame \(frame)")
+                let keys = Set(poles.map { $0.col * 32 + $0.row })
+                if let reference {
+                    XCTAssertEqual(keys, reference, "the poles hold still, frame \(frame)")
+                } else {
+                    reference = keys
+                }
+            }
+        }
+    }
 }
