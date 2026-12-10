@@ -668,7 +668,7 @@ final class SnowView: NSView {
     /// True for the slots that carry flowers. A hash scatters them, so the
     /// groves land at uneven intervals instead of every third tuft.
     static func isGrove(_ slot: Int) -> Bool {
-        (slot &* 2_654_435_761) % 97 < 26
+        (slot &* 2_654_435_761) % 97 < 11
     }
 
     /// The bed, slot by slot: a tuft wherever the petals have grown, and bare
