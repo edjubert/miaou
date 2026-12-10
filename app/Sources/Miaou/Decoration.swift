@@ -188,8 +188,11 @@ enum SkiGear {
             dots.append(DecorationDot(col: c, row: anchor.feetRow, tone: .light))
         }
 
-        // Ski poles: one line standing on each end of the ski, on the tip's
-        // own column, so they keep the same cells in every pose.
+        // Ski poles: a pale upright of three cells at each end of the ski,
+        // joined by a blue shaft lying along the pet one row above the paws.
+        // Both come from the stance, so they keep the same cells in every
+        // pose.
+        add(&dots, (first + 1)...(last - 1), anchor.feetRow - 1, .accent)
         for c in [first, last] {
             for r in (anchor.feetRow - poleRows)..<anchor.feetRow {
                 dots.append(DecorationDot(col: c, row: r, tone: .light))

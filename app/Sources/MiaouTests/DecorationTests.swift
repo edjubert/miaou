@@ -106,10 +106,10 @@ final class DecorationTests: XCTestCase {
                 let cells = frameCells(pet, frame: frame)
                 let anchor = pet.decorationAnchor(for: cells)
                 let body = Set(silhouette(pet, frame: frame).map { $0.col * 32 + $0.row })
-                let knit = pet.decorationDots(for: cells, decoration: .skiGear).filter {
-                    pet.bodyColumns.contains($0.col) && $0.row < anchor.feetRow
-                }
                 let waist = anchor.feetRow - SkiGear.barePaws
+                let knit = pet.decorationDots(for: cells, decoration: .skiGear).filter {
+                    pet.bodyColumns.contains($0.col) && $0.row <= waist
+                }
                 let faceTop = anchor.headRow + SkiGear.goggleDrop - 1
                 let marked = Set(cells.map { $0.col * 32 + $0.row })
                 let expected = body.filter { cell in
@@ -235,13 +235,17 @@ final class DecorationTests: XCTestCase {
                 let anchor = pet.decorationAnchor(for: cells)
                 let ends = [anchor.feetLeft - SkiGear.skiOverhang,
                             anchor.feetRight + SkiGear.skiOverhang]
-                let poles = pet.decorationDots(for: cells, decoration: .skiGear).filter {
-                    ends.contains($0.col) && $0.row < anchor.feetRow
+                let gear = pet.decorationDots(for: cells, decoration: .skiGear)
+                let uprights = gear.filter { ends.contains($0.col) && $0.row < anchor.feetRow }
+                XCTAssertEqual(uprights.count, SkiGear.poleRows * 2, "frame \(frame)")
+                XCTAssertTrue(uprights.allSatisfy { $0.tone == .light }, "pale uprights")
+                let shaft = gear.filter {
+                    $0.row == anchor.feetRow - 1 && $0.col > ends[0] && $0.col < ends[1]
                 }
-                XCTAssertEqual(poles.count, SkiGear.poleRows * 2, "frame \(frame)")
-                XCTAssertTrue(poles.allSatisfy { $0.tone == .light }, "pale poles")
-                XCTAssertEqual(Set(poles.map(\.col)), Set(ends),
-                               "one on each end of the ski, frame \(frame)")
+                XCTAssertEqual(shaft.count, ends[1] - ends[0] - 1,
+                               "the shaft joins both ends, frame \(frame)")
+                XCTAssertTrue(shaft.allSatisfy { $0.tone == .accent }, "blue shaft")
+                let poles = uprights + shaft
                 let keys = Set(poles.map { $0.col * 32 + $0.row })
                 if let reference {
                     XCTAssertEqual(keys, reference, "the poles hold still, frame \(frame)")
