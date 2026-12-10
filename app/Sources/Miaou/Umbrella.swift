@@ -32,7 +32,7 @@ enum Umbrella {
 
     /// Columns the canopy sits behind the middle of the head. An umbrella
     /// leans back over its owner, so the face stays uncovered.
-    static let behind = 1
+    static let behind = 3
 
     /// Cells of the umbrella for a crown whose top row is `row` and whose
     /// middle column is `middle`. Widths from the crown up: a shaft, then the
