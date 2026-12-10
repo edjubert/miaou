@@ -155,11 +155,16 @@ struct SnowField {
         let base = min(max(calm, CGFloat(calmFlakes)), 160)
         let width = weather == .rain ? Self.rainDensity : 1
         let target = base * intensity.profile.density * width
-        return min(flakeCap, max(8, Int(target.rounded())))
+        let cap = weather == .rain ? Self.rainCap : flakeCap
+        return min(cap, max(8, Int(target.rounded())))
     }
 
-    /// Rain drops cover far less of the screen than snow flakes.
-    static let rainDensity: CGFloat = 2.2
+    /// Rain drops cover far less of the screen than snow flakes: a thin streak
+    /// reads as almost nothing, so every step asks for more of them.
+    static let rainDensity: CGFloat = 3.4
+    /// A drop is cheaper to draw and far less noticeable than a flake, so the
+    /// rain may hold more of them without becoming a storm over the windows.
+    static let rainCap = 480
     /// Height of the band along the bottom edge where the pointer touches the
     /// ground and rain splashes.
     static let splashBand: CGFloat = 48
@@ -314,7 +319,7 @@ struct SnowField {
                 y: -8,
                 radius: rain ? .random(in: 0.7...1.5, using: &random)
                              : .random(in: 1.4...3.4, using: &random),
-                fallSpeed: rain ? .random(in: 150...280, using: &random)
+                fallSpeed: rain ? .random(in: 195...350, using: &random)
                                 : .random(in: 45...130, using: &random),
                 swayPhase: CGFloat.random(in: 0...(2 * .pi), using: &random),
                 swaySpeed: rain ? .random(in: 2...5, using: &random)
