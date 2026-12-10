@@ -64,9 +64,16 @@ final class DecorationTests: XCTestCase {
         let dots = BarPet.chaton.decorationDots(for: cells, decoration: .skiGear)
         let ski = dots.filter { $0.row == anchor.feetRow + 1 }
         XCTAssertGreaterThan(ski.count, 12)
-        let hood = dots.filter { $0.row == anchor.headRow }
+        // The hood narrows towards the crown, so the widest row sits one
+        // cell under it.
+        let hood = dots.filter { $0.row == anchor.headRow + 1 }
         XCTAssertGreaterThan(hood.count, 6)
         XCTAssertEqual(hood.map(\.col).min(), anchor.headCol - 4)
         XCTAssertEqual(hood.map(\.col).max(), anchor.headCol + 4)
+        // Goggles sit on the eye row, pale, with the strap on both sides.
+        let goggles = dots.filter { $0.row == anchor.headRow + SkiGear.goggleDrop }
+        XCTAssertTrue(goggles.contains { $0.tone == .light })
+        XCTAssertEqual(goggles.filter { $0.tone == .accent }.map(\.col).sorted(),
+                       [anchor.headCol - 4, anchor.headCol + 4])
     }
 }
