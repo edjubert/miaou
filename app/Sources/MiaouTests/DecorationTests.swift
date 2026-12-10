@@ -225,39 +225,4 @@ final class DecorationTests: XCTestCase {
             }
         }
     }
-
-    /// The pole is a blue shaft along the body, capped by a pale grip at its
-    /// outer end and one pale cell under it. It keeps the same cells in every
-    /// pose: it never moves with the cat.
-    func testTheSkiPoleStandsStill() {
-        for pet in BarPet.allCases {
-            var reference: Set<Int>?
-            for frame in 0..<frames(pet).count {
-                let cells = frameCells(pet, frame: frame)
-                let anchor = pet.decorationAnchor(for: cells)
-                let first = anchor.feetLeft - SkiGear.skiOverhang
-                let shaftRow = anchor.feetRow - SkiGear.shaftRise
-                let gear = pet.decorationDots(for: cells, decoration: .skiGear)
-                let shaft = first...anchor.bodyRight
-                for col in shaft {
-                    XCTAssertEqual(gear.last { $0.col == col && $0.row == shaftRow }?.tone,
-                                   .accent, "the shaft runs up to the head, frame \(frame)")
-                }
-                let pale = gear.filter {
-                    $0.row < anchor.feetRow && $0.tone == .light
-                        && $0.col < pet.bodyColumns.lowerBound
-                }
-                XCTAssertEqual(Set(pale.map(\.col)),
-                               Set([first - 1, first]), "grip and its tail, frame \(frame)")
-                XCTAssertEqual(pale.count, 2, "grip and tail only, frame \(frame)")
-                let keys = Set(pale.map { $0.col * 32 + $0.row })
-                    .union(shaft.map { $0 * 32 + shaftRow })
-                if let reference {
-                    XCTAssertEqual(keys, reference, "the pole holds still, frame \(frame)")
-                } else {
-                    reference = keys
-                }
-            }
-        }
-    }
 }

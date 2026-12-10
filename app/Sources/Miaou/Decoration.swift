@@ -127,10 +127,6 @@ enum SkiGear {
     static let barePaws = 2
     /// Columns the ski reaches past the paws on each side.
     static let skiOverhang = 2
-    /// Rows above the paws the blue shaft runs. It holds still while the cat
-    /// moves, like the ski, and stops at the head so it never crosses the
-    /// face.
-    static let shaftRise = 3
 
     static func dots(anchor: DecorationAnchor, body: [(col: Int, row: Int)],
                      solid: Set<Int>) -> [DecorationDot] {
@@ -187,15 +183,6 @@ enum SkiGear {
         for c in [first, last] {
             dots.append(DecorationDot(col: c, row: anchor.feetRow, tone: .light))
         }
-
-        // One ski pole on the tail side: a blue shaft along the body, pale at
-        // its outer end and one cell under it for the grip. The shaft stops at
-        // the head. Everything comes from the stance, so it keeps the same
-        // cells in every pose.
-        let shaftRow = anchor.feetRow - shaftRise
-        add(&dots, first...anchor.bodyRight, shaftRow, .accent)
-        dots.append(DecorationDot(col: first - 1, row: shaftRow, tone: .light))
-        dots.append(DecorationDot(col: first, row: shaftRow + 1, tone: .light))
         return dots
     }
 
