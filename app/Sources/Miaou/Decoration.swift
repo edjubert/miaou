@@ -28,6 +28,10 @@ struct DecorationAnchor {
     /// on them so both stay bare.
     let bodyLeft: Int
     let bodyRight: Int
+    /// True when `bodyRight` runs along the face: the knit then leaves that
+    /// column's dots to the cat, from the top of the goggles down, so the
+    /// pull wraps the face instead of eating its outline.
+    let wrapsFace: Bool
 }
 
 /// What the cat can wear. A decoration may grow above the crown (a hat, a
@@ -56,8 +60,10 @@ enum PetDecoration: String, CaseIterable {
 
     /// Dots of the decoration for one pose: `body` is the pose's silhouette,
     /// which lets a knit follow the shape of the cat instead of hanging in
-    /// the air.
-    func dots(anchor: DecorationAnchor, body: [(col: Int, row: Int)]) -> [DecorationDot] {
+    /// the air, and `solid` holds the pose's own cells, which the knit keeps
+    /// where it runs along the face.
+    func dots(anchor: DecorationAnchor, body: [(col: Int, row: Int)],
+              solid: Set<Int>) -> [DecorationDot] {
         switch self {
         case .none:
             return []
@@ -67,7 +73,7 @@ enum PetDecoration: String, CaseIterable {
                               tone: $0.tone == .felt ? .accent : .light)
             }
         case .skiGear:
-            return SkiGear.dots(anchor: anchor, body: body)
+            return SkiGear.dots(anchor: anchor, body: body, solid: solid)
         }
     }
 
@@ -111,7 +117,8 @@ enum SkiGear {
     /// Rows the jumper leaves bare above the ground, for the paws.
     static let barePaws = 2
 
-    static func dots(anchor: DecorationAnchor, body: [(col: Int, row: Int)]) -> [DecorationDot] {
+    static func dots(anchor: DecorationAnchor, body: [(col: Int, row: Int)],
+                     solid: Set<Int>) -> [DecorationDot] {
         let col = anchor.headCol
         let row = anchor.headRow
         var dots: [DecorationDot] = []
@@ -130,9 +137,18 @@ enum SkiGear {
         // back down to the rows the paws need. It follows the silhouette and
         // stops on the body columns, so the head and the tail stay bare. One
         // red snowflake sits in the middle of it.
+        //
+        // Where its last column runs along the face, the cat's own dots stay
+        // the cat's colour below the top of the goggles: the pull wraps the
+        // face instead of eating its outline.
         let waist = anchor.feetRow - barePaws
-        let knit = body.filter {
-            $0.row <= waist && $0.col >= anchor.bodyLeft && $0.col <= anchor.bodyRight
+        let faceTop = eye - 1
+        let knit = body.filter { cell in
+            guard cell.row <= waist,
+                  cell.col >= anchor.bodyLeft, cell.col <= anchor.bodyRight else { return false }
+            let alongFace = anchor.wrapsFace && cell.col == anchor.bodyRight
+                && cell.row >= faceTop
+            return !(alongFace && solid.contains(cell.col * 32 + cell.row))
         }
         let tops = knit.map(\.row), sides = knit.map(\.col)
         if let top = tops.min(), let bottom = tops.max(),

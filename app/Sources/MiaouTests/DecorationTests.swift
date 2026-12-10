@@ -96,7 +96,8 @@ final class DecorationTests: XCTestCase {
     }
 
     /// The jumper covers the whole torso: every cell of the silhouette
-    /// between the tail and the head, down to the two rows the paws need.
+    /// between the tail and the head, down to the two rows the paws need,
+    /// except the cat's own dots where the knit runs along the face.
     func testTheJumperCoversTheWholeBody() {
         for pet in BarPet.allCases {
             for frame in 0..<frames(pet).count {
@@ -107,8 +108,13 @@ final class DecorationTests: XCTestCase {
                     pet.bodyColumns.contains($0.col) && $0.row < anchor.feetRow
                 }
                 let waist = anchor.feetRow - SkiGear.barePaws
+                let faceTop = anchor.headRow + SkiGear.goggleDrop - 1
+                let marked = Set(cells.map { $0.col * 32 + $0.row })
                 let expected = body.filter { cell in
-                    cell % 32 <= waist && pet.bodyColumns.contains(cell / 32)
+                    let col = cell / 32, row = cell % 32
+                    guard row <= waist, pet.bodyColumns.contains(col) else { return false }
+                    let alongFace = anchor.wrapsFace && col == anchor.bodyRight && row >= faceTop
+                    return !(alongFace && marked.contains(cell))
                 }
                 XCTAssertEqual(Set(knit.map { $0.col * 32 + $0.row }), expected,
                                "the knit holds the whole body, frame \(frame)")
@@ -118,6 +124,28 @@ final class DecorationTests: XCTestCase {
                 XCTAssertTrue(knit.contains { $0.tone == .light })
             }
         }
+    }
+
+    /// The knit runs along the face on the chonk: it keeps the cat's own
+    /// dots from the top of the goggles down, and covers the rest of the
+    /// column as usual.
+    func testTheJumperKeepsTheFaceEdgeDots() {
+        let pet = BarPet.chonk
+        let cells = frameCells(pet, frame: Chonk.frames.count - 1)
+        let anchor = pet.decorationAnchor(for: cells)
+        let dots = pet.decorationDots(for: cells, decoration: .skiGear)
+        let edge = anchor.bodyRight
+        let eye = anchor.headRow + SkiGear.goggleDrop
+        func knit(_ col: Int, _ row: Int) -> DecorationDot? {
+            dots.first { $0.col == col && $0.row == row }
+        }
+        for row in (eye - 1)...(anchor.feetRow - SkiGear.barePaws) {
+            let own = cells.contains { $0.col == edge && $0.row == row }
+            XCTAssertEqual(knit(edge, row) == nil, own,
+                           "the pull is white only between the cat's dots, row \(row)")
+        }
+        XCTAssertNotNil(knit(edge, eye - 2), "the knit still covers the back above the face")
+        XCTAssertFalse(BarPet.chaton.wrapsFace, "the chaton's pull stops short of its face")
     }
 
     /// The torso stops before the head and past the tail, so the jumper
@@ -130,10 +158,12 @@ final class DecorationTests: XCTestCase {
         let tailEnd: [BarPet: Int] = [.chaton: 8, .chonk: 6]
         for pet in BarPet.allCases {
             XCTAssertEqual(pet.bodyColumns.upperBound, pet.crownColumns.lowerBound - 1,
-                           "the pull runs along the head, clear of its face")
+                           "the pull stops short of the face's columns")
             XCTAssertGreaterThan(pet.bodyColumns.lowerBound, tailEnd[pet]!,
                                  "the tail stays bare")
         }
+        XCTAssertTrue(BarPet.chonk.wrapsFace)
+        XCTAssertFalse(BarPet.chaton.wrapsFace)
     }
 
     /// The widest run on the reference pose's bottom row sets the stance.

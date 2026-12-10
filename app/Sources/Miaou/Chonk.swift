@@ -132,7 +132,8 @@ enum Chonk: PetGlyph {
     static let crownColumns = 16...22
 
     /// Torso columns: the tail swings up to col 6 and the face starts at
-    /// col 16, so the winter jumper covers 7-15. Its right edge runs along
-    /// the head, which is what makes the pull wrap the face.
+    /// col 16, so the winter jumper covers 7-15. Col 15 is the face's own
+    /// edge, and the pull keeps its dots.
     static let bodyColumns = 7...15
+    static let wrapsFace = true
 }

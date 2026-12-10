@@ -478,6 +478,14 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// True when the torso's last column runs along the face.
+    var wrapsFace: Bool {
+        switch self {
+        case .chaton: return Chaton.wrapsFace
+        case .chonk: return Chonk.wrapsFace
+        }
+    }
+
     /// Cells of the reference pose, the one the pet rests on.
     private var restCells: [(col: Int, row: Int)] {
         switch self {
@@ -501,11 +509,13 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
                                 feetLeft: stance?.first ?? middle,
                                 feetRight: stance?.last ?? middle,
                                 bodyLeft: bodyColumns.lowerBound,
-                                bodyRight: bodyColumns.upperBound)
+                                bodyRight: bodyColumns.upperBound,
+                                wrapsFace: wrapsFace)
     }
 
     /// Cells of a decoration for one pose: the anchor places it, the
-    /// silhouette lets a knit cover the body itself.
+    /// silhouette lets a knit cover the body itself, and the pose's own cells
+    /// stay visible where the knit runs along the face.
     func decorationDots(for cells: [(col: Int, row: Int)],
                         decoration: PetDecoration) -> [DecorationDot] {
         let body: [(col: Int, row: Int)]
@@ -513,7 +523,8 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         case .chaton: body = Chaton.silhouette(cells)
         case .chonk: body = Chonk.silhouette(cells)
         }
-        return decoration.dots(anchor: decorationAnchor(for: cells), body: body)
+        let solid = Set(cells.map { $0.col * 32 + $0.row })
+        return decoration.dots(anchor: decorationAnchor(for: cells), body: body, solid: solid)
     }
 
     /// The bar crop grown to fit a decoration.
