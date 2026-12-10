@@ -198,7 +198,7 @@ struct SnowField {
     static let petalDensity: CGFloat = 1.6
     /// A petal weighs more than a flake of the same size in the bed: the
     /// grass grows visibly in a minute instead of a quarter of an hour.
-    static let petalMass: CGFloat = 2.8
+    static let petalMass: CGFloat = 6.5
     /// Height of the band along the bottom edge where the pointer touches the
     /// ground and rain splashes.
     static let splashBand: CGFloat = 48
