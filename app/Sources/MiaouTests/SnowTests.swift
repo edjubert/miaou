@@ -85,6 +85,10 @@ final class SnowTests: XCTestCase {
         XCTAssertGreaterThan(field.drift.max() ?? 0, 0.5, "the bed grows")
         XCTAssertEqual(field.puffs, 0, "petals throw nothing up")
         XCTAssertTrue(Weather.petals.settles)
+        // Grass never melts: the bed holds whatever the petals gave it.
+        let bed = field.drift.max() ?? 0
+        run(&field, seconds: 30, size: screen, intensity: .snow)
+        XCTAssertGreaterThanOrEqual(field.drift.max() ?? 0, bed)
         XCTAssertFalse(Weather.rain.settles)
     }
 
