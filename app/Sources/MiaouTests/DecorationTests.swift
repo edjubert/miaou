@@ -151,7 +151,8 @@ final class DecorationTests: XCTestCase {
         XCTAssertEqual(groundTailColumns, [2, 3, 4])
     }
 
-    /// Both rows span the paws in every pose, with pale tips on the upper row.
+    /// Both rows span the paws in every pose, flush with them, and the pale
+    /// ends are as thick as the band.
     func testTheSkisSitUnderThePaws() {
         for pet in BarPet.allCases {
             for frame in 0..<frames(pet).count {
@@ -167,7 +168,7 @@ final class DecorationTests: XCTestCase {
                     let dots = ski.filter { $0.row == row }.sorted { $0.col < $1.col }
                     XCTAssertEqual(dots.map(\.col), columns)
                     let tips = dots.filter { $0.tone == .light }.map(\.col)
-                    XCTAssertEqual(tips, row == upper ? [anchor.feetLeft, anchor.feetRight] : [])
+                    XCTAssertEqual(tips, [anchor.feetLeft, anchor.feetRight])
                     XCTAssertFalse(dots.contains { $0.tone == .motif })
                 }
             }

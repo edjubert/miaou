@@ -147,14 +147,15 @@ enum SkiGear {
             }
         }
 
-        // Both rows stay under the paws, with pale tips on the upper row.
+        // One thick band, two rows tall, under the paws and nowhere else.
+        // Its ends are pale across the full thickness, flush with the paws.
         let columns = anchor.feetLeft...anchor.feetRight
-        let upper = anchor.feetRow + 1
-        for c in columns {
-            let isTip = c == columns.lowerBound || c == columns.upperBound
-            dots.append(DecorationDot(col: c, row: upper, tone: isTip ? .light : .accent))
+        for row in (anchor.feetRow + 1)...(anchor.feetRow + drop) {
+            for c in columns {
+                let isEnd = c == columns.lowerBound || c == columns.upperBound
+                dots.append(DecorationDot(col: c, row: row, tone: isEnd ? .light : .accent))
+            }
         }
-        add(&dots, columns, anchor.feetRow + drop, .accent)
         return dots
     }
 
