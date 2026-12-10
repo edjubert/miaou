@@ -742,15 +742,15 @@ final class SnowView: NSView {
         where height > 0.6 && index % max(1, step) == offset {
             let base = CGFloat(index) * columnWidth
             let tall = min(height * 1.4, 15)
-            // Two blades per column, each with its own lean and reach: a lawn
-            // that overlaps itself, not a comb. The numbers come from the
+            // Three blades per column, each with its own lean and reach: a
+            // lawn that overlaps itself, not a comb. The numbers come from the
             // index, so the same tuft looks the same from one frame to the
             // next instead of flickering.
-            for blade in 0..<2 {
+            for blade in 0..<3 {
                 let seed = (index &* 131 &+ blade &* 67) & 0xFF
                 let lean = CGFloat(seed % 11) / 2 - 2.5
                 let reach = tall * (0.5 + CGFloat((seed / 11) % 6) / 10)
-                let x = base + columnWidth * (blade == 0 ? 0.25 : 0.75)
+                let x = base + columnWidth * (blade == 0 ? 0.16 : blade == 1 ? 0.5 : 0.84)
                 path.move(to: CGPoint(x: x, y: bottom))
                 path.addLine(to: CGPoint(x: x + lean, y: bottom - reach))
             }
