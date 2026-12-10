@@ -124,13 +124,13 @@ final class DecorationTests: XCTestCase {
     /// never lands on either.
     func testTheBodyColumnsSitBetweenTailAndHead() {
         XCTAssertEqual(BarPet.chaton.bodyColumns, 9...12)
-        XCTAssertEqual(BarPet.chonk.bodyColumns, 7...15)
+        XCTAssertEqual(BarPet.chonk.bodyColumns, 7...14)
         // Highest column the tail reaches, over every tail pose of the
         // animation the glyph is transcribed from.
         let tailEnd: [BarPet: Int] = [.chaton: 8, .chonk: 6]
         for pet in BarPet.allCases {
-            XCTAssertEqual(pet.bodyColumns.upperBound, pet.crownColumns.lowerBound - 1,
-                           "the head stays bare")
+            XCTAssertLessThan(pet.bodyColumns.upperBound, pet.crownColumns.lowerBound,
+                              "the head keeps its own edge")
             XCTAssertGreaterThan(pet.bodyColumns.lowerBound, tailEnd[pet]!,
                                  "the tail stays bare")
         }

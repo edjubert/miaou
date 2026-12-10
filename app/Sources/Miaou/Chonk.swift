@@ -131,7 +131,8 @@ enum Chonk: PetGlyph {
     static let crownTop = 0
     static let crownColumns = 16...22
 
-    /// Torso columns: the tail swings up to col 6 and the face starts at
-    /// col 16, so the winter jumper covers 7-15 and leaves both bare.
-    static let bodyColumns = 7...15
+    /// Torso columns: the tail swings up to col 6, and col 15 is the left
+    /// edge of the head, which keeps the cat's own color. The winter jumper
+    /// covers 7-14 and leaves both bare.
+    static let bodyColumns = 7...14
 }
