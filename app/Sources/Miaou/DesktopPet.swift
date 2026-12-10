@@ -384,6 +384,13 @@ final class DesktopPetController {
                        ?? 0)
     }
 
+    /// Offset actually applied to the panel. A decoration that hangs under
+    /// the paws is the ground contact, so the pet rests on it instead of
+    /// sinking the gear out of sight.
+    static func panelOffset(_ offset: CGFloat, decoration: PetDecoration) -> CGFloat {
+        decoration.drop > 0 ? max(offset, 0) : offset
+    }
+
     /// Walking speed in points per second, clamped to a sane range.
     static func speed(_ defaults: UserDefaults) -> CGFloat {
         let raw = defaults.object(forKey: "desktopPetSpeed") as? Double
@@ -474,8 +481,10 @@ private final class DesktopPetCompanion {
         let maxX = max(area.minX, area.maxX - dimensions.width)
         motion.place(at: area.minX + (maxX - area.minX) * startingFraction, direction: direction)
         panel.setFrameOrigin(CGPoint(x: motion.x,
-                                     y: area.minY + DesktopPetController.bottomOffset(
-                                         UserDefaults.standard, isBuiltIn: display.isBuiltIn)))
+                                     y: area.minY + DesktopPetController.panelOffset(
+                                         DesktopPetController.bottomOffset(
+                                             UserDefaults.standard, isBuiltIn: display.isBuiltIn),
+                                         decoration: decoration)))
         panel.orderFrontRegardless()
     }
 
@@ -529,8 +538,9 @@ private final class DesktopPetCompanion {
             }
         }
         let scale = display.backingScaleFactor
+        let ground = DesktopPetController.panelOffset(bottomOffset, decoration: decoration)
         panel.setFrameOrigin(CGPoint(x: (motion.x * scale).rounded() / scale,
-                                     y: ((area.minY + bottomOffset + elevation) * scale).rounded() / scale))
+                                     y: ((area.minY + ground + elevation) * scale).rounded() / scale))
         artwork.show(frame: frame, mirrored: motion.direction < 0,
                      colored: DesktopPetController.colored(mode: colorMode, live: live,
                                                            resting: motion.isResting),

@@ -14,7 +14,7 @@ so the southern hemisphere simply gets the northern calendar for now.
 | Window | Season | Screen | Cat | Drawn |
 |---|---|---|---|---|
 | Nov 1 → Dec 24 | Christmas | Snow falling and piling up | Santa hat | yes |
-| Dec 25 → Mar 19 | Winter | Snow falling and piling up | Ski mask and skis | snow yes, mask no |
+| Dec 25 → Mar 19 | Winter | Snow falling and piling up | Goggles, ski jumper and skis | yes |
 | Mar 20 → Jun 20 | Spring | Flowers growing and drifting away, no accumulation | None | no |
 | Jun 21 → Sep 21 | Summer | A strip of sea and sand along the bottom, about 80 % of the width, with small waves breaking on it | Sunglasses and straw hat | no |
 | Sep 22 → Oct 23 | Autumn | Umbrella and russet leaves falling to the ground | Umbrella | no |
@@ -74,8 +74,9 @@ pure so the tests keep pinning the real calendar.
   shows (`SeasonEffects`), and the cat accessories (`CatAccessory`). Pure and
   tested: `SeasonTests` pins every boundary.
 - `SnowOverlay.swift`: refuses to start outside a snowy season.
-- `DesktopPet.swift`: `santaHat(_:)` only returns true when the season's
-  accessory is the Santa hat.
+- `Decoration.swift`: what the cat wears, drawn on its own dot grid
+  (`SantaHat`, `SkiGear`).
+- `DesktopPet.swift`: the season's accessory dresses the cat.
 - Settings: the snow section became a **Season** section that names today's
   season, its effect and its accessory.
 

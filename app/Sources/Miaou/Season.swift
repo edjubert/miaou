@@ -8,7 +8,8 @@ import Foundation
 /// The windows follow the calendar, not the weather: the app never guesses
 /// where the user lives.
 enum Season: String, CaseIterable, Identifiable {
-    /// Late December to the spring equinox: ski mask, skis, snow.
+    /// Late December to the spring equinox: goggles, ski jumper, skis,
+    /// snow.
     case winter
     /// Spring equinox to the summer solstice: flowers grow and drift.
     case spring

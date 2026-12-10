@@ -40,6 +40,16 @@ final class DesktopPetTests: XCTestCase {
         XCTAssertEqual(fast.x, 110, accuracy: 0.001)
     }
 
+    /// The gear under the paws is the ground contact: the pet stops sinking
+    /// into the screen edge, so the skis stay whole.
+    func testADecorationUnderThePawsLiftsThePetOutOfTheEdge() {
+        XCTAssertEqual(DesktopPetController.panelOffset(-10, decoration: .skiGear), 0)
+        XCTAssertEqual(DesktopPetController.panelOffset(-3, decoration: .skiGear), 0)
+        XCTAssertEqual(DesktopPetController.panelOffset(4, decoration: .skiGear), 4)
+        XCTAssertEqual(DesktopPetController.panelOffset(-10, decoration: .none), -10)
+        XCTAssertEqual(DesktopPetController.panelOffset(-10, decoration: .santaHat), -10)
+    }
+
     func testBottomOffsetIsPerScreenKindWithLegacyGlobalFallback() {
         let defaults = UserDefaults(suiteName: "miaou-test-bottom-offset")!
         for key in ["desktopPetBottomOffsetBuiltIn", "desktopPetBottomOffsetExternal",

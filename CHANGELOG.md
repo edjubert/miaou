@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Seasonal themes**: the desktop decorations follow the calendar. Both winter
+  seasons are drawn. Christmas dresses the cat in a Santa hat. Winter gives it
+  blue goggles closed all the way round, a white ski jumper with a red
+  snowflake and a ski under the paws, which lifts it out of the screen edge so
+  the gear stays whole. The settings only ever speak about today's season: one
+  section, its own wording, nothing about the others. `docs/seasons.md` holds
+  the calendar and what each window will bring.
+- A development switch to force a season: `MIAOU_SEASON` in any build, or
+  `seasonDevOverride` behind `-DSEASON_DEV` (`make -C app dev`).
+
 ## [0.7.1] - 2026-12-09
 
 ### Fixed

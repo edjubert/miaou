@@ -122,6 +122,10 @@ extension PetGlyph {
     private static var minRow: Int { cells.map(\.row).min()! }
     private static var maxRow: Int { cells.map(\.row).max()! }
 
+    /// Row the pet stands on: the crop of a decoration hanging under the
+    /// paws ends one row below it.
+    static var pawsRow: Int { maxRow }
+
     /// Margins that center the pose in the square grid.
     private static var marginX: CGFloat { (square - CGFloat(maxCol - minCol + 1)) / 2 }
     private static var marginY: CGFloat { (square - CGFloat(maxRow - minRow + 1)) / 2 }
@@ -132,10 +136,12 @@ extension PetGlyph {
     }
 
     /// The bar crop grown to fit a decoration: half a cell above its highest
-    /// row, and as many rows below the bar crop as it needs under the paws.
+    /// row, and, for what sits under the paws, as many rows as the gear asks
+    /// for past the row the pet stands on.
     static func window(for decoration: PetDecoration) -> CGRect {
         let top = cellTop(row: crownTop - decoration.rise) - 0.5
-        let bottom = barWindow.maxY + CGFloat(decoration.drop)
+        let bottom = max(barWindow.maxY,
+                         cellTop(row: pawsRow + 1 + decoration.drop))
         return CGRect(x: barWindow.minX, y: top, width: barWindow.width,
                       height: bottom - top)
     }
@@ -461,22 +467,40 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Cells of the reference pose, the one the pet rests on.
+    private var restCells: [(col: Int, row: Int)] {
+        switch self {
+        case .chaton: return Chaton.cells
+        case .chonk: return Chonk.cells
+        }
+    }
+
     /// Where the decoration hangs for one pose: it follows a nodding head
-    /// down instead of floating above it.
+    /// down instead of floating above it. The stance comes from the
+    /// reference pose, so a tail hanging to the ground in one frame never
+    /// stretches what sits under the paws.
     func decorationAnchor(for cells: [(col: Int, row: Int)]) -> DecorationAnchor {
         let crown = cells.filter { crownColumns.contains($0.col) }.map(\.row).min() ?? crownTop
         let middle = (crownColumns.lowerBound + crownColumns.upperBound) / 2
         let feet = cells.map(\.row).max() ?? crownTop
-        let standing = cells.filter { $0.row == feet }.map(\.col)
+        let rest = restCells
+        let restFeet = rest.map(\.row).max() ?? feet
+        let standing = rest.filter { $0.row == restFeet }.map(\.col)
         return DecorationAnchor(headRow: crown, headCol: middle, feetRow: feet,
                                 feetLeft: standing.min() ?? middle,
                                 feetRight: standing.max() ?? middle)
     }
 
-    /// Cells of a decoration for one pose.
+    /// Cells of a decoration for one pose: the anchor places it, the
+    /// silhouette lets a knit cover the body itself.
     func decorationDots(for cells: [(col: Int, row: Int)],
                         decoration: PetDecoration) -> [DecorationDot] {
-        decoration.dots(anchor: decorationAnchor(for: cells))
+        let body: [(col: Int, row: Int)]
+        switch self {
+        case .chaton: body = Chaton.silhouette(cells)
+        case .chonk: body = Chonk.silhouette(cells)
+        }
+        return decoration.dots(anchor: decorationAnchor(for: cells), body: body)
     }
 
     /// The bar crop grown to fit a decoration.

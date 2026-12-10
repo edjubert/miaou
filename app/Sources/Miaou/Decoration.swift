@@ -1,9 +1,11 @@
 import AppKit
 
-/// The two tones a decoration uses: its main colour and its pale trim.
+/// The tones a decoration uses: its main colour, its pale trim, and the warm
+/// motif a knit shows.
 enum DecorationTone {
     case accent
     case light
+    case motif
 }
 
 /// One dot of a decoration, on the pet's own grid.
@@ -49,7 +51,10 @@ enum PetDecoration: String, CaseIterable {
         }
     }
 
-    func dots(anchor: DecorationAnchor) -> [DecorationDot] {
+    /// Dots of the decoration for one pose: `body` is the pose's silhouette,
+    /// which lets a knit follow the shape of the cat instead of hanging in
+    /// the air.
+    func dots(anchor: DecorationAnchor, body: [(col: Int, row: Int)]) -> [DecorationDot] {
         switch self {
         case .none:
             return []
@@ -59,7 +64,7 @@ enum PetDecoration: String, CaseIterable {
                               tone: $0.tone == .felt ? .accent : .light)
             }
         case .skiGear:
-            return SkiGear.dots(anchor: anchor)
+            return SkiGear.dots(anchor: anchor, body: body)
         }
     }
 
@@ -79,46 +84,92 @@ enum PetDecoration: String, CaseIterable {
                                : NSColor(white: 0.42, alpha: 1)
             case .light:
                 return NSColor(white: 0.96, alpha: 1)
+            case .motif:
+                return colored ? NSColor(red: 0.76, green: 0.14, blue: 0.17, alpha: 1)
+                               : NSColor(white: 0.58, alpha: 1)
             }
         }
     }
 }
 
-/// Winter gear: ski goggles on the eyes, and two skis carried upright on the
-/// shoulder. Nothing hangs under the paws: the pet stands on the screen's
-/// bottom edge, so anything below it would be off screen.
+/// Winter gear: blue goggles on the eyes, an ugly jumper on the chest, and a
+/// ski under the paws, seen from the side. The ski is the ground contact, so
+/// the crop ends on it and the pet stands on it instead of sinking into the
+/// edge.
 enum SkiGear {
-    /// Skis are long: the tips stand four rows above the crown.
-    static let rise = 4
-    static let drop = 0
+    /// The gear stays on the head, the body and the paws: nothing grows
+    /// above the crown.
+    static let rise = 0
+    /// One row under the paws, for the skis, and the crop ends there.
+    static let drop = 1
 
     /// Both glyphs keep their eyes four rows under the crown.
     static let goggleDrop = 4
+    /// Size of the knit patch on the chest, in cells.
+    static let jumperRows = 3
+    static let jumperWidth = 5
 
-    static func dots(anchor: DecorationAnchor) -> [DecorationDot] {
+    static func dots(anchor: DecorationAnchor, body: [(col: Int, row: Int)]) -> [DecorationDot] {
         let col = anchor.headCol
         let row = anchor.headRow
         var dots: [DecorationDot] = []
 
-        // Goggles: a pale band over the eyes, framed by the strap at both
-        // ends and one cell of frame above each corner.
+        // Goggles: pale glass on the eyes, and a blue frame that closes all
+        // the way round, one row above and one below the glass.
         let eye = row + goggleDrop
+        add(&dots, (col - 3)...(col + 3), eye - 1, .accent)
         add(&dots, (col - 2)...(col + 2), eye, .light)
+        add(&dots, (col - 3)...(col + 3), eye + 1, .accent)
         for c in [col - 3, col + 3] {
             dots.append(DecorationDot(col: c, row: eye, tone: .accent))
-            dots.append(DecorationDot(col: c, row: eye - 1, tone: .accent))
         }
 
-        // Two skis carried on the shoulder, leaning back over the cat: a
-        // diagonal each, two columns apart, pale tip at the top.
-        for start in [col - 10, col - 8] {
-            for step in 0...(rise + 3) {
-                let tip = step == rise + 3
-                dots.append(DecorationDot(col: start + step, row: row + 3 - step,
-                                          tone: tip ? .light : .accent))
+        // Ugly jumper: a white knit patch on the chest, under the chin, with
+        // one red snowflake in the middle. It only sits where the body is
+        // solid across its rows, so it reads as one piece of cloth.
+        let waist = anchor.feetRow - 2
+        let top = waist - jumperRows + 1
+        var solid: Set<Int>?
+        for bandRow in top...waist {
+            let columns = Set(body.filter { $0.row == bandRow && $0.col < col - 4 }.map(\.col))
+            solid = solid.map { $0.intersection(columns) } ?? columns
+        }
+        if let patch = widestRun(in: solid ?? []), patch.count >= 3 {
+            let width = min(jumperWidth, patch.count)
+            let first = patch[patch.count - width]
+            let middleRow = top + (jumperRows - 1) / 2
+            let middleCol = first + (width - 1) / 2
+            for c in first..<(first + width) {
+                for r in top...waist {
+                    let arm = abs(c - middleCol) == abs(r - middleRow)
+                        && abs(c - middleCol) <= 1
+                    dots.append(DecorationDot(col: c, row: r, tone: arm ? .motif : .light))
+                }
             }
         }
+
+        // Skis: one plank under the paws, the tips curled up at both ends.
+        let plank = anchor.feetRow + 1
+        add(&dots, anchor.feetLeft...anchor.feetRight, plank, .accent)
+        for c in [anchor.feetLeft - 1, anchor.feetRight + 1] {
+            dots.append(DecorationDot(col: c, row: plank - 1, tone: .light))
+        }
         return dots
+    }
+
+    /// Longest block of consecutive columns.
+    private static func widestRun(in columns: Set<Int>) -> [Int]? {
+        var run: [Int] = []
+        var best: [Int] = []
+        for col in columns.sorted() {
+            if run.last.map({ col == $0 + 1 }) == true {
+                run.append(col)
+            } else {
+                run = [col]
+            }
+            if run.count > best.count { best = run }
+        }
+        return best.isEmpty ? nil : best
     }
 
     private static func add(_ dots: inout [DecorationDot], _ columns: ClosedRange<Int>,

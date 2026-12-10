@@ -111,6 +111,13 @@ line. The hat follows the head when the cat lies down and mirrors with the walk.
 It keeps its red and white tones in color mode and turns gray with the dots
 otherwise.
 
+The winter gear draws three things on the same grid: blue goggles closed all the
+way round a pale lens, a white ski jumper with a red snowflake on the chest, and
+a ski under the paws. The ski is the ground contact, so a decorated cat rests on
+it instead of sinking into the screen edge as the bare pet does; the crop ends
+on the ski and the cat stands one dot row higher. Its width is the stance of the
+rest pose, so a tail dragging on the ground line never stretches it.
+
 The dot outline surrounds a transparent glass body: Liquid Glass on macOS 26,
 with a native blur fallback on earlier versions. **Glass intensity** adjusts
 the glass effect live, from no glass at 0% on the left to its full native
@@ -161,10 +168,10 @@ Turn **Show the cat along the bottom of the screen** off to hide the companion.
 ## Seasonal effects
 
 The desktop decorations follow the calendar: **Season** in the settings names
-today's season, its screen effect and the accessory the cat wears. Only the
-winter seasons are drawn today, Christmas (Santa hat, snow) and winter (snow,
-the ski mask is still to come); the other windows are declared and shown as
-"not drawn yet". The full calendar and the plan are in
+today's season, its screen effect and the accessory the cat wears. Both winter
+seasons are drawn: Christmas (Santa hat, snow) and winter (snow, goggles, ski
+jumper and skis); the other windows are declared and shown as "not drawn yet".
+The full calendar and the plan are in
 [`docs/seasons.md`](../docs/seasons.md).
 
 Enable **Settings → Season → Show the season's effect across the screen**. One transparent,
