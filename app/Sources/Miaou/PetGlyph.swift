@@ -139,14 +139,15 @@ extension PetGlyph {
     }
 
     /// The bar crop grown to fit a decoration: half a cell above its highest
-    /// row, and, for what sits under the paws, as many rows as the gear asks
-    /// for past the row the pet stands on.
+    /// row, as many rows as the gear asks for past the row the pet stands on,
+    /// and the columns its ski tips reach past the paws.
     static func window(for decoration: PetDecoration) -> CGRect {
         let top = cellTop(row: crownTop - decoration.rise) - 0.5
         let bottom = max(barWindow.maxY,
                          cellTop(row: pawsRow + 1 + decoration.drop))
-        return CGRect(x: barWindow.minX, y: top, width: barWindow.width,
-                      height: bottom - top)
+        let side = CGFloat(decoration.reach)
+        return CGRect(x: barWindow.minX - side, y: top,
+                      width: barWindow.width + side * 2, height: bottom - top)
     }
 
     /// The bar crop grown upward to fit the Santa hat.

@@ -36,18 +36,20 @@ final class DecorationTests: XCTestCase {
     }
 
     /// The gear sits on the head, on the body and under the paws, so the
-    /// crop only grows downward, and ends on the skis.
-    func testTheSkiGearGrowsTheCropDownwardOnly() {
+    /// crop grows downward, ends on the skis, and widens for their tips.
+    func testTheSkiGearGrowsTheCropAroundTheSkis() {
         for pet in BarPet.allCases {
             let window = pet.window(for: .skiGear)
             XCTAssertEqual(window.minY, pet.barWindow.minY)
-            XCTAssertEqual(window.minX, pet.barWindow.minX)
-            XCTAssertEqual(window.maxX, pet.barWindow.maxX)
+            XCTAssertEqual(window.minX, pet.barWindow.minX - 1, "one column for the tip")
+            XCTAssertEqual(window.maxX, pet.barWindow.maxX + 1, "one column for the tip")
             XCTAssertEqual(window.maxY - pet.barWindow.maxY, 0.5,
                            "one ski row replaces the half-cell bottom margin")
         }
         XCTAssertEqual(PetDecoration.skiGear.rise, 0)
         XCTAssertEqual(PetDecoration.skiGear.drop, 1)
+        XCTAssertEqual(PetDecoration.skiGear.reach, 1)
+        XCTAssertEqual(PetDecoration.santaHat.reach, 0)
     }
 
     /// Every dot of a decoration stays inside the crop the pet asks for, so
@@ -193,8 +195,8 @@ final class DecorationTests: XCTestCase {
             let ski = pet.decorationDots(for: cells, decoration: .skiGear)
                 .filter { $0.row > anchor.feetRow }
             XCTAssertTrue(Set(tail.map(\.col)).isDisjoint(with: ski.map(\.col)), "frame \(frame)")
-            XCTAssertGreaterThan(ski.map(\.col).min()!, (tail.map(\.col).max() ?? -1) + 1,
-                                 "one empty column at least, frame \(frame)")
+            XCTAssertGreaterThan(ski.map(\.col).min()!, tail.map(\.col).max() ?? -1,
+                                 "the tip stays right of the tail, frame \(frame)")
         }
         XCTAssertEqual(groundTailColumns, [2, 3, 4])
     }
@@ -211,10 +213,12 @@ final class DecorationTests: XCTestCase {
                 XCTAssertEqual(Set(ski.map(\.row)), [anchor.feetRow + SkiGear.drop],
                                "the ski is one row, frame \(frame)")
                 let dots = ski.sorted { $0.col < $1.col }
-                XCTAssertEqual(dots.map(\.col), Array((anchor.feetLeft - 1)...(anchor.feetRight + 1)),
-                               "it overhangs the paws by one column each side")
-                XCTAssertEqual(dots.filter { $0.tone == .light }.map(\.col),
-                               [anchor.feetLeft - 1, anchor.feetRight + 1], "pale tips")
+                let first = anchor.feetLeft - SkiGear.skiOverhang
+                let last = anchor.feetRight + SkiGear.skiOverhang
+                XCTAssertEqual(dots.map(\.col), Array(first...last),
+                               "it overhangs the paws on each side")
+                XCTAssertEqual(dots.filter { $0.tone == .light }.map(\.col), [first, last],
+                               "pale tips")
                 XCTAssertFalse(dots.contains { $0.tone == .motif })
             }
         }

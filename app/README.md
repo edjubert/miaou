@@ -118,9 +118,9 @@ above the ground, which keeps the paws bare, and it stops before the head and
 past the tail, so neither ever wears any of it. On the chonk its last column
 runs along the face and keeps the cat's own dots from the top of the goggles
 down, so the pull wraps the face instead of eating its outline. The ski is one
-row of blue, spanning the paws of the reference pose and sticking out one column
+row of blue, spanning the paws of the reference pose and sticking out two columns
 past them on each side, where its tips are pale. It is the ground contact, and
-the crop ends on its bottom row.
+the crop ends on its bottom row and widens to hold both tips.
 
 The dot outline surrounds a transparent glass body: Liquid Glass on macOS 26,
 with a native blur fallback on earlier versions. **Glass intensity** adjusts

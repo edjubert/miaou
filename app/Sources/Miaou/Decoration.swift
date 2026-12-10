@@ -58,6 +58,15 @@ enum PetDecoration: String, CaseIterable {
         }
     }
 
+    /// Columns the decoration reaches past the paws on each side, beyond the
+    /// one the bar crop already leaves: the panel widens with them.
+    var reach: Int {
+        switch self {
+        case .none, .santaHat: return 0
+        case .skiGear: return SkiGear.skiOverhang - 1
+        }
+    }
+
     /// Dots of the decoration for one pose: `body` is the pose's silhouette,
     /// which lets a knit follow the shape of the cat instead of hanging in
     /// the air, and `solid` holds the pose's own cells, which the knit keeps
@@ -116,6 +125,8 @@ enum SkiGear {
     static let goggleDrop = 4
     /// Rows the jumper leaves bare above the ground, for the paws.
     static let barePaws = 2
+    /// Columns the ski reaches past the paws on each side.
+    static let skiOverhang = 2
 
     static func dots(anchor: DecorationAnchor, body: [(col: Int, row: Int)],
                      solid: Set<Int>) -> [DecorationDot] {
@@ -163,11 +174,13 @@ enum SkiGear {
             }
         }
 
-        // One row of ski under the paws, with a pale tip sticking out one
-        // column past them on each side, and nothing under the tail.
+        // One row of ski under the paws, sticking out past them on each side
+        // with a pale tip, and nothing under the tail.
         let skiRow = anchor.feetRow + drop
-        for c in (anchor.feetLeft - 1)...(anchor.feetRight + 1) {
-            let tip = c == anchor.feetLeft - 1 || c == anchor.feetRight + 1
+        let first = anchor.feetLeft - skiOverhang
+        let last = anchor.feetRight + skiOverhang
+        for c in first...last {
+            let tip = c == first || c == last
             dots.append(DecorationDot(col: c, row: skiRow, tone: tip ? .light : .accent))
         }
         return dots
