@@ -276,9 +276,17 @@ struct SnowField {
                 velocityY: -CGFloat.random(in: Self.puffLift, using: &random),
                 velocityX: CGFloat.random(in: -Self.puffSpread...Self.puffSpread, using: &random),
                 life: life,
-                startLife: life
+                startLife: life,
+                variant: variant(using: &random)
             ))
         }
+    }
+
+    /// A petal sprite for the weather: petals and the puffs they throw carry
+    /// one, snow and rain ignore it, so their own random sequence never
+    /// shifts between two runs of the same field.
+    private func variant<R: RandomNumberGenerator>(using random: inout R) -> Int {
+        weather == .petals ? Int.random(in: 0..<SnowView.petalVariants, using: &random) : 0
     }
 
     /// A small splash where the pointer touches the ground: a few droplets
@@ -303,7 +311,8 @@ struct SnowField {
                 velocityX: CGFloat.random(in: -Self.splashSpread...Self.splashSpread,
                                           using: &random),
                 life: life,
-                startLife: life
+                startLife: life,
+                variant: variant(using: &random)
             ))
         }
     }
@@ -359,8 +368,7 @@ struct SnowField {
                                 : .random(in: 0.55...1, using: &random),
                 // Only petals carry a variant: drawing one for the snow or
                 // the rain would shift their own sequence for nothing.
-                variant: petals ? Int.random(in: 0..<SnowView.petalVariants,
-                                             using: &random) : 0
+                variant: variant(using: &random)
             ))
         }
         if flakes.count - puffs >= target { spawnCredit = min(spawnCredit, 1) }
