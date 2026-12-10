@@ -17,7 +17,7 @@ enum SnowIntensity: Int, CaseIterable, Identifiable {
 
     var id: Int { rawValue }
 
-    var label: String { L10n.t("snow.intensity.\(rawValue)") }
+    var label: String { L10n.t("season.intensity.\(rawValue)") }
 
     var profile: SnowProfile {
         switch self {

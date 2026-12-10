@@ -534,8 +534,10 @@ struct MainWindow: View {
                 .pickerStyle(.segmented)
                 .id("desktopPetPet-\(languageRaw)")
                 .disabled(!desktopPetEnabled)
-                Toggle(L10n.t("desktopPet.santaHat"), isOn: $desktopPetSantaHat)
-                    .disabled(!desktopPetEnabled)
+                if let accessory = season.accessoryToggle {
+                    Toggle(accessory, isOn: $desktopPetSantaHat)
+                        .disabled(!desktopPetEnabled)
+                }
                 Picker(L10n.t("widget.chaton.mode"), selection: $desktopPetAnimationRaw) {
                     ForEach(ChatonAnimationMode.allCases, id: \.rawValue) { mode in
                         Text(mode.label).tag(mode.rawValue)
@@ -690,29 +692,31 @@ struct MainWindow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Section(L10n.t("season.headline")) {
-                Toggle(L10n.t("snow.toggle"), isOn: $snowEnabled)
-                Picker(L10n.t("snow.intensity"), selection: $snowIntensity) {
-                    ForEach(SnowIntensity.allCases) { step in
-                        Text("\(step.rawValue)")
-                            .tag(step.rawValue)
-                            .accessibilityLabel(step.label)
+            if season.hasVisibleEffect {
+                Section(season.title) {
+                    Toggle(season.toggle, isOn: $snowEnabled)
+                    Picker(L10n.t("season.intensity"), selection: $snowIntensity) {
+                        ForEach(SnowIntensity.allCases) { step in
+                            Text("\(step.rawValue)")
+                                .tag(step.rawValue)
+                                .accessibilityLabel(step.label)
+                        }
                     }
-                }
-                .pickerStyle(.segmented)
-                .id("snowIntensity-\(languageRaw)")
-                .disabled(!snowEnabled)
-                Picker(L10n.t("desktopPet.screen"), selection: $snowScreensRaw) {
-                    ForEach(DesktopPetScreenMode.allCases, id: \.rawValue) { mode in
-                        Text(mode.label).tag(mode.rawValue)
+                    .pickerStyle(.segmented)
+                    .id("snowIntensity-\(languageRaw)")
+                    .disabled(!snowEnabled)
+                    Picker(L10n.t("desktopPet.screen"), selection: $snowScreensRaw) {
+                        ForEach(DesktopPetScreenMode.allCases, id: \.rawValue) { mode in
+                            Text(mode.label).tag(mode.rawValue)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .id("snowScreens-\(languageRaw)")
+                    .disabled(!snowEnabled)
+                    Text(season.description)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                .pickerStyle(.segmented)
-                .id("snowScreens-\(languageRaw)")
-                .disabled(!snowEnabled)
-                Text(season.effects.message)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
             Section(L10n.t("update.headline")) {
                 Toggle(L10n.t("update.automatic"), isOn: $checkForUpdates)

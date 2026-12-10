@@ -54,6 +54,38 @@
 "colorMode.picker" = "Couleur";
 
 /* Desktop companion */
+/* Seasons */
+"season.title.christmas" = "Mode Noël";
+"season.title.winter" = "Mode Hiver";
+"season.title.spring" = "Mode Printemps";
+"season.title.summer" = "Mode Été";
+"season.title.autumn" = "Mode Automne";
+"season.title.halloween" = "Mode Halloween";
+"season.toggle.christmas" = "Afficher l'effet de Noël sur tout l'écran";
+"season.toggle.winter" = "Afficher l'effet de l'hiver sur tout l'écran";
+"season.toggle.spring" = "Afficher l'effet du printemps sur tout l'écran";
+"season.toggle.summer" = "Afficher l'effet de l'été sur tout l'écran";
+"season.toggle.autumn" = "Afficher l'effet de l'automne sur tout l'écran";
+"season.toggle.halloween" = "Afficher l'effet d'Halloween sur tout l'écran";
+"season.description.christmas" = "La neige tombe au-dessus des fenêtres et s'accumule en congère au bas de chaque écran. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
+"season.description.winter" = "La neige tombe au-dessus des fenêtres et s'accumule en congère au bas de chaque écran. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
+"season.description.spring" = "Rien sur l'écran pour cette saison.";
+"season.description.summer" = "Rien sur l'écran pour cette saison.";
+"season.description.autumn" = "Rien sur l'écran pour cette saison.";
+"season.description.halloween" = "Rien sur l'écran pour cette saison.";
+"season.accessoryToggle.christmas" = "Porter le chapeau de Noël";
+"season.accessoryToggle.winter" = "Porter le masque de ski";
+"season.accessoryToggle.spring" = "Porter les fleurs";
+"season.accessoryToggle.summer" = "Porter les lunettes de soleil";
+"season.accessoryToggle.autumn" = "Porter le parapluie";
+"season.accessoryToggle.halloween" = "Être un chat zombie";
+"season.intensity" = "Intensité";
+"season.intensity.1" = "Doux";
+"season.intensity.2" = "Léger";
+"season.intensity.3" = "Moyen";
+"season.intensity.4" = "Fort";
+"season.intensity.5" = "Intense";
+
 "desktopPet.headline" = "Chat sur le bureau";
 "desktopPet.toggle" = "Afficher le chat au bas de l'écran";
 "desktopPet.screen" = "Écran";
@@ -64,35 +96,8 @@
 "desktopPet.pet" = "Chat";
 /* Snow */
 "snow.headline" = "Neige";
-"snow.intensity" = "Intensité";
 /* Seasons */
-"season.headline" = "Saison";
-"season.winter" = "Hiver";
-"season.spring" = "Printemps";
-"season.summer" = "Été";
-"season.autumn" = "Automne";
-"season.halloween" = "Halloween";
-"season.christmas" = "Noël";
-"season.accessory.none" = "Aucun";
-"season.accessory.santaHat" = "Chapeau de Noël";
-"season.accessory.skiMask" = "Masque de ski";
-"season.accessory.sunglasses" = "Lunettes de soleil";
-"season.accessory.umbrella" = "Parapluie";
-"season.accessory.zombieCat" = "Chat zombie";
-"season.message.santaHat" = "Des flocons tombent au-dessus des fenêtres et s'accumulent en congère au bas de chaque écran. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
-"season.message.skiMask" = "Des flocons tombent au-dessus des fenêtres et s'accumulent en congère au bas de chaque écran. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
-"season.message.none" = "Rien sur l'écran pour cette saison. Le réglage d'accessibilité « Réduire les animations » reste respecté.";
-"season.message.sunglasses" = "Rien sur l'écran pour cette saison. Le réglage d'accessibilité « Réduire les animations » reste respecté.";
-"season.message.umbrella" = "Rien sur l'écran pour cette saison. Le réglage d'accessibilité « Réduire les animations » reste respecté.";
-"season.message.zombieCat" = "Rien sur l'écran pour cette saison. Le réglage d'accessibilité « Réduire les animations » reste respecté.";
-"snow.toggle" = "Afficher l'effet de la saison sur tout l'écran";
-"desktopPet.santaHat" = "Porter l'accessoire de la saison";
 
-"snow.intensity.1" = "Doux";
-"snow.intensity.2" = "Léger";
-"snow.intensity.3" = "Moyen";
-"snow.intensity.4" = "Fort";
-"snow.intensity.5" = "Intense";
 "desktopPet.speech" = "Afficher le dernier message dans une bulle";
 "desktopPet.speech.description" = "Un extrait court de la dernière réponse Vibe terminée apparaît pendant 5 secondes, même si la session se ferme. Chaque nouveau message apparaît une seule fois.";
 "desktopPet.speech.session" = "Session Vibe";

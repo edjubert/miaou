@@ -52,14 +52,17 @@ final class SeasonTests: XCTestCase {
     func testOnlyTheWinterSeasonsAskForSnow() {
         let snowy = Season.allCases.filter { $0.effects.snow }
         XCTAssertEqual(Set(snowy), [.winter, .christmas])
-        // Each season has a name and a message of its own.
-        var messages = Set<String>()
+        // Each season carries its own title, toggle and description.
         for season in Season.allCases {
             XCTAssertFalse(season.label.isEmpty)
-            XCTAssertFalse(season.effects.message.isEmpty)
-            messages.insert(season.effects.message)
+            XCTAssertFalse(season.title.isEmpty)
+            XCTAssertFalse(season.toggle.isEmpty)
+            XCTAssertFalse(season.description.isEmpty)
         }
-        XCTAssertFalse(messages.isEmpty)
+        // The title names the season, so the settings never speak about a
+        // season they are not showing.
+        let titles = Set(Season.allCases.map(\.title))
+        XCTAssertEqual(titles.count, Season.allCases.count)
     }
 
     /// An accessory that is not drawn yet falls back to nothing, so a season

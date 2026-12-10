@@ -25,6 +25,28 @@ enum Season: String, CaseIterable, Identifiable {
 
     var label: String { L10n.t("season.\(rawValue)") }
 
+    /// Settings section title for this season, e.g. "Christmas mode".
+    var title: String { L10n.t("season.title.\(rawValue)") }
+
+    /// Label of the effect toggle, written for this season.
+    var toggle: String { L10n.t("season.toggle.\(rawValue)") }
+
+    /// The paragraph under the toggle, written for this season.
+    var description: String { L10n.t("season.description.\(rawValue)") }
+
+    /// Label of the cat accessory toggle, nil when nothing is drawn for this
+    /// season and the control should stay hidden.
+    var accessoryToggle: String? {
+        effects.accessory.isDrawn ? L10n.t("season.accessoryToggle.\(rawValue)") : nil
+    }
+
+    /// True when the season has something to show today. A season whose
+    /// effects are still to draw keeps its section out of the settings
+    /// instead of announcing an empty theme.
+    var hasVisibleEffect: Bool {
+        effects.snow || effects.accessory.isDrawn
+    }
+
     /// What the season puts on screen today. Effects that are not written
     /// yet are declared but do nothing, so the settings can announce them
     /// without pretending.
@@ -90,8 +112,6 @@ enum CatAccessory: String, CaseIterable {
     /// The cat turns green for Halloween.
     case zombieCat
 
-    var label: String { L10n.t("season.accessory.\(rawValue)") }
-
     /// Accessories that exist today. The others fall back to none, so a
     /// season can announce itself before its art is drawn.
     var isDrawn: Bool {
@@ -128,13 +148,5 @@ enum SeasonDevOverride {
         #else
         return nil
         #endif
-    }
-}
-
-extension SeasonEffects {
-    /// What the settings say about today's season. One sentence per season,
-    /// and no word about the others: the switch is meant to surprise.
-    var message: String {
-        L10n.t("season.message.\(accessory.rawValue)")
     }
 }

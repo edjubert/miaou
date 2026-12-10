@@ -37,15 +37,18 @@ so the southern hemisphere simply gets the northern calendar for now.
 
 ## Wording: keep the mystery
 
-The settings must never announce the catalogue. The season section shows its
-title, the effect toggle, the intensity and the screen choice, then one
-sentence about **today's** season, written for that season alone. No list of
-themes, no "coming soon", no disabled control that would explain itself, and no
-mention of another season's effect. When the calendar flips, the sentence
-changes with the scenery, and that change is the surprise.
+The settings must never announce the catalogue. Everything a season shows is
+written for that season alone, and stored per season: the section title, the
+effect toggle, the paragraph under it and the cat accessory toggle. Nothing
+lists the themes, nothing says "coming soon", nothing is disabled in a way that
+explains itself, and nothing mentions another season's effect. When the
+calendar flips, the title, the toggle, the paragraph and the scenery change
+together, and that change is the surprise.
 
-A season whose effect is not drawn yet says so in a neutral way ("nothing on
-screen for this season") rather than naming what is missing.
+A season whose effects are still to draw keeps its whole section out of the
+settings (`Season.hasVisibleEffect`), rather than showing an empty theme. Its
+strings exist and say "nothing on screen for this season", so nothing has to be
+invented when the art lands.
 
 ## Dev override
 

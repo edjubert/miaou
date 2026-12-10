@@ -54,6 +54,38 @@
 "colorMode.picker" = "Color";
 
 /* Desktop companion */
+/* Seasons */
+"season.title.christmas" = "Christmas mode";
+"season.title.winter" = "Winter mode";
+"season.title.spring" = "Spring mode";
+"season.title.summer" = "Summer mode";
+"season.title.autumn" = "Autumn mode";
+"season.title.halloween" = "Halloween mode";
+"season.toggle.christmas" = "Show the Christmas effect across the screen";
+"season.toggle.winter" = "Show the winter effect across the screen";
+"season.toggle.spring" = "Show the spring effect across the screen";
+"season.toggle.summer" = "Show the summer effect across the screen";
+"season.toggle.autumn" = "Show the autumn effect across the screen";
+"season.toggle.halloween" = "Show the Halloween effect across the screen";
+"season.description.christmas" = "Snow falls above the windows and piles up as a drift along the bottom of each screen. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
+"season.description.winter" = "Snow falls above the windows and piles up as a drift along the bottom of each screen. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
+"season.description.spring" = "Nothing on screen for this season.";
+"season.description.summer" = "Nothing on screen for this season.";
+"season.description.autumn" = "Nothing on screen for this season.";
+"season.description.halloween" = "Nothing on screen for this season.";
+"season.accessoryToggle.christmas" = "Wear the Santa hat";
+"season.accessoryToggle.winter" = "Wear the ski mask";
+"season.accessoryToggle.spring" = "Wear the flowers";
+"season.accessoryToggle.summer" = "Wear the sunglasses";
+"season.accessoryToggle.autumn" = "Wear the umbrella";
+"season.accessoryToggle.halloween" = "Be a zombie cat";
+"season.intensity" = "Intensity";
+"season.intensity.1" = "Soft";
+"season.intensity.2" = "Light";
+"season.intensity.3" = "Medium";
+"season.intensity.4" = "Strong";
+"season.intensity.5" = "Intense";
+
 "desktopPet.headline" = "Desktop cat";
 "desktopPet.toggle" = "Show the cat along the bottom of the screen";
 "desktopPet.screen" = "Screen";
@@ -64,35 +96,8 @@
 "desktopPet.pet" = "Pet";
 /* Snow */
 "snow.headline" = "Snow";
-"snow.intensity" = "Intensity";
 /* Seasons */
-"season.headline" = "Season";
-"season.winter" = "Winter";
-"season.spring" = "Spring";
-"season.summer" = "Summer";
-"season.autumn" = "Autumn";
-"season.halloween" = "Halloween";
-"season.christmas" = "Christmas";
-"season.accessory.none" = "None";
-"season.accessory.santaHat" = "Santa hat";
-"season.accessory.skiMask" = "Ski mask";
-"season.accessory.sunglasses" = "Sunglasses";
-"season.accessory.umbrella" = "Umbrella";
-"season.accessory.zombieCat" = "Zombie cat";
-"season.message.santaHat" = "Snow falls above the windows and piles up as a drift along the bottom of each screen. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
-"season.message.skiMask" = "Snow falls above the windows and piles up as a drift along the bottom of each screen. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
-"season.message.none" = "Nothing on screen for this season. The Reduce Motion accessibility setting is still honoured.";
-"season.message.sunglasses" = "Nothing on screen for this season. The Reduce Motion accessibility setting is still honoured.";
-"season.message.umbrella" = "Nothing on screen for this season. The Reduce Motion accessibility setting is still honoured.";
-"season.message.zombieCat" = "Nothing on screen for this season. The Reduce Motion accessibility setting is still honoured.";
-"snow.toggle" = "Show the season's effect across the screen";
-"desktopPet.santaHat" = "Wear the season's accessory";
 
-"snow.intensity.1" = "Soft";
-"snow.intensity.2" = "Light";
-"snow.intensity.3" = "Medium";
-"snow.intensity.4" = "Strong";
-"snow.intensity.5" = "Intense";
 "desktopPet.speech" = "Show the last message in a speech bubble";
 "desktopPet.speech.description" = "A short excerpt of the latest completed Vibe reply appears for 5 seconds, even if the session closes. Each new message appears once.";
 "desktopPet.speech.session" = "Vibe session";
