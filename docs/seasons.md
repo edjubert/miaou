@@ -1,0 +1,64 @@
+# Seasonal themes
+
+The desktop decorations follow the calendar. One `Season` per window of the
+year, each bringing a screen effect and an accessory for the desktop cat. Only
+the two winter seasons are drawn today; the others are declared so the settings
+and the code already speak about seasons, and so the plan below can be picked
+up later.
+
+## Calendar
+
+Windows are calendar dates, not weather: the app never guesses where you live,
+so the southern hemisphere simply gets the northern calendar for now.
+
+| Window | Season | Screen | Cat | Drawn |
+|---|---|---|---|---|
+| Nov 1 → Dec 24 | Christmas | Snow falling and piling up | Santa hat | yes |
+| Dec 25 → Mar 19 | Winter | Snow falling and piling up | Ski mask and skis | snow yes, mask no |
+| Mar 20 → Jun 20 | Spring | Flowers growing and drifting away, no accumulation | None | no |
+| Jun 21 → Sep 21 | Summer | A strip of sea and sand along the bottom, about 80 % of the width, with small waves breaking on it | Sunglasses and straw hat | no |
+| Sep 22 → Oct 23 | Autumn | Umbrella and russet leaves falling to the ground | Umbrella | no |
+| Oct 24 → Oct 31 | Halloween | Zombies crawling out of the bottom edge, bats flying, spider webs | Green cat | no |
+
+## Decisions taken
+
+- The Halloween window is the eight days around the 31st, so the event stays
+  an event. It used to be described as "Halloween → Christmas", which overlaps
+  the Christmas window that starts on November 1st; the Christmas window wins
+  because it is the longer, calmer one.
+- The solstices and equinoxes are approximated to the day (20 March, 21 June,
+  22 September) rather than computed astronomically: a decoration does not
+  need the ephemeris.
+- An effect or an accessory that is not drawn yet falls back to nothing
+  (`CatAccessory.available`, `SeasonEffects.snow`). A season can therefore
+  announce itself in the settings before its art exists, without pretending.
+- The user setting stays the wish, the calendar has the last word: snow runs
+  only when the setting is on *and* the season calls for it.
+
+## Where it lives
+
+- `Season.swift`: the windows (`Season.current(at:calendar:)`), what a season
+  shows (`SeasonEffects`), and the cat accessories (`CatAccessory`). Pure and
+  tested: `SeasonTests` pins every boundary.
+- `SnowOverlay.swift`: refuses to start outside a snowy season.
+- `DesktopPet.swift`: `santaHat(_:)` only returns true when the season's
+  accessory is the Santa hat.
+- Settings: the snow section became a **Season** section that names today's
+  season, its effect and its accessory.
+
+## Next steps, in the order they make sense
+
+1. Turn `SeasonEffects` into a list of independent effects (`SeasonEffect`
+   protocol with `apply`, `tick`, `clear`) so a season can compose several:
+   snow plus a Santa hat, sea plus sunglasses, zombies plus webs.
+2. The sea needs a different field model: a fixed strip with a wave function,
+   not falling particles. Reuse the bank renderer for the shoreline.
+3. Flowers and leaves share the snow's particle code with a different spawn
+   source (rising instead of falling for flowers) and no accumulation for
+   leaves, or a thin one.
+4. Halloween needs a second particle layer that walks upward from the bottom
+   edge, plus a green tint on the cat glyph and a web overlay.
+5. Each new accessory is one more `CatAccessory` case drawn on the pet's dot
+   grid, next to `SantaHat`.
+6. A "season" setting may be worth it later: follow the calendar (default),
+   force one season, or disable decorations entirely.

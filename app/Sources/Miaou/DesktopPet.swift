@@ -274,9 +274,11 @@ final class DesktopPetController {
         companions.values.map(\.frame)
     }
 
-    /// The optional Santa hat, off by default.
+    /// The cat wears the season's accessory when the setting allows it. Only
+    /// the Santa hat is drawn today, so the other seasons simply show nothing.
     static func santaHat(_ defaults: UserDefaults) -> Bool {
         defaults.bool(forKey: "desktopPetSantaHat")
+            && Season.current().effects.accessory.available == .santaHat
     }
 
     private func updateSettings() {

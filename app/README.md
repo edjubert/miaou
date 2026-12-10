@@ -158,9 +158,16 @@ answers from other sessions never block a new completion.
 Text stays in memory; no model call, archive or widget export is involved.
 Turn **Show the cat along the bottom of the screen** off to hide the companion.
 
-## Snow
+## Seasonal effects
 
-Enable **Settings → Snow → Let it snow across the screen**. One transparent,
+The desktop decorations follow the calendar: **Season** in the settings names
+today's season, its screen effect and the accessory the cat wears. Only the
+winter seasons are drawn today, Christmas (Santa hat, snow) and winter (snow,
+the ski mask is still to come); the other windows are declared and shown as
+"not drawn yet". The full calendar and the plan are in
+[`docs/seasons.md`](../docs/seasons.md).
+
+Enable **Settings → Season → Show the season's effect across the screen**. One transparent,
 click-through window per selected screen draws the snowfall above the other
 apps: nothing takes focus, no click is intercepted, and the menu bar, the Dock
 and the system UI keep working. **Screen** offers the same Primary, Built-in and

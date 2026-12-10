@@ -133,6 +133,11 @@ struct MainWindow: View {
         BarIconStyle(rawValue: barIconRaw) ?? .logo
     }
 
+    /// What the calendar asks for today.
+    private var season: Season {
+        Season.current()
+    }
+
     /// App version from the bundle plist, stamped by `make app` from the
     /// CLI's Cargo.toml version. "dev" when run via `swift run`.
     private var appVersion: String {
@@ -530,7 +535,13 @@ struct MainWindow: View {
                 .id("desktopPetPet-\(languageRaw)")
                 .disabled(!desktopPetEnabled)
                 Toggle(L10n.t("desktopPet.santaHat"), isOn: $desktopPetSantaHat)
-                    .disabled(!desktopPetEnabled)
+                    .disabled(!desktopPetEnabled || !season.effects.accessory.isDrawn)
+                Text(L10n.t("desktopPet.santaHat.description", season.effects.accessory.label,
+                            season.effects.accessory.isDrawn
+                                ? L10n.t("season.accessory.drawn")
+                                : L10n.t("season.accessory.notDrawn")))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Picker(L10n.t("widget.chaton.mode"), selection: $desktopPetAnimationRaw) {
                     ForEach(ChatonAnimationMode.allCases, id: \.rawValue) { mode in
                         Text(mode.label).tag(mode.rawValue)
@@ -685,8 +696,13 @@ struct MainWindow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Section(L10n.t("snow.headline")) {
+            Section(L10n.t("season.headline")) {
+                LabeledContent(L10n.t("season.current"), value: season.label)
+                Text(season.effects.summary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Toggle(L10n.t("snow.toggle"), isOn: $snowEnabled)
+                    .disabled(!season.effects.snow)
                 Picker(L10n.t("snow.intensity"), selection: $snowIntensity) {
                     ForEach(SnowIntensity.allCases) { step in
                         Text("\(step.rawValue)")
