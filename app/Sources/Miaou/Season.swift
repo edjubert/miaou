@@ -39,6 +39,14 @@ enum Season: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The season the app runs with: the calendar, unless a debug build was
+    /// asked to pin one. Tests keep using `current(at:calendar:)`, which stays
+    /// pure.
+    static func effective(at date: Date = Date(), calendar: Calendar = .current,
+                          override: Season? = SeasonDevOverride.forced) -> Season {
+        override ?? current(at: date, calendar: calendar)
+    }
+
     /// The season of a date, in the user's own calendar and time zone.
     static func current(at date: Date = Date(), calendar: Calendar = .current) -> Season {
         let components = calendar.dateComponents([.month, .day], from: date)
@@ -70,11 +78,6 @@ struct SeasonEffects {
     let snow: Bool
     /// Decoration the desktop cat wears.
     let accessory: CatAccessory
-
-    /// One line describing the season, for the settings.
-    var summary: String {
-        L10n.t("season.effects.\(accessory.rawValue)")
-    }
 }
 
 /// What the desktop cat wears, one per season.
@@ -100,4 +103,38 @@ enum CatAccessory: String, CaseIterable {
 
     /// The accessory actually shown: what exists, or nothing.
     var available: CatAccessory { isDrawn ? self : .none }
+}
+
+
+/// Pins a season without waiting for the calendar. Only compiled in debug
+/// builds, so a release cannot be talked into showing the wrong theme:
+///
+///     defaults write com.edjubert.Miaou seasonDevOverride halloween
+///     MIAOU_SEASON=summer swift run
+enum SeasonDevOverride {
+    static let defaultsKey = "seasonDevOverride"
+    static let environmentKey = "MIAOU_SEASON"
+
+    static var forced: Season? {
+        #if DEBUG
+        if let raw = ProcessInfo.processInfo.environment[environmentKey],
+           let season = Season(rawValue: raw) {
+            return season
+        }
+        if let raw = UserDefaults.standard.string(forKey: defaultsKey) {
+            return Season(rawValue: raw)
+        }
+        return nil
+        #else
+        return nil
+        #endif
+    }
+}
+
+extension SeasonEffects {
+    /// What the settings say about today's season. One sentence per season,
+    /// and no word about the others: the switch is meant to surprise.
+    var message: String {
+        L10n.t("season.message.\(accessory.rawValue)")
+    }
 }

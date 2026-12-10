@@ -105,7 +105,7 @@ final class SnowController {
         // The season decides whether there is anything to fall at all: the
         // setting is the user's wish, the calendar has the final word.
         guard SnowSettings.enabled(defaults),
-              Season.current().effects.snow,
+              Season.effective().effects.snow,
               !Self.reducedMotion else {
             removePanels()
             return

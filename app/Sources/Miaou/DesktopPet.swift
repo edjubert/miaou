@@ -278,7 +278,7 @@ final class DesktopPetController {
     /// the Santa hat is drawn today, so the other seasons simply show nothing.
     static func santaHat(_ defaults: UserDefaults) -> Bool {
         defaults.bool(forKey: "desktopPetSantaHat")
-            && Season.current().effects.accessory.available == .santaHat
+            && Season.effective().effects.accessory.available == .santaHat
     }
 
     private func updateSettings() {

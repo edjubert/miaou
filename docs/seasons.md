@@ -35,6 +35,37 @@ so the southern hemisphere simply gets the northern calendar for now.
 - The user setting stays the wish, the calendar has the last word: snow runs
   only when the setting is on *and* the season calls for it.
 
+## Wording: keep the mystery
+
+The settings must never announce the catalogue. The season section shows its
+title, the effect toggle, the intensity and the screen choice, then one
+sentence about **today's** season, written for that season alone. No list of
+themes, no "coming soon", no disabled control that would explain itself, and no
+mention of another season's effect. When the calendar flips, the sentence
+changes with the scenery, and that change is the surprise.
+
+A season whose effect is not drawn yet says so in a neutral way ("nothing on
+screen for this season") rather than naming what is missing.
+
+## Dev override
+
+Only compiled into debug builds, so a release cannot be talked into showing the
+wrong theme:
+
+```bash
+# In-process, honoured on the next settings refresh:
+defaults write com.edjubert.Miaou seasonDevOverride halloween
+
+# Or at launch, without touching the preferences:
+MIAOU_SEASON=summer swift run --manifest-cache none
+
+# Back to the calendar:
+defaults delete com.edjubert.Miaou seasonDevOverride
+```
+
+`Season.effective()` applies the override, `Season.current(at:calendar:)` stays
+pure so the tests keep pinning the real calendar.
+
 ## Where it lives
 
 - `Season.swift`: the windows (`Season.current(at:calendar:)`), what a season

@@ -67,7 +67,6 @@
 "snow.intensity" = "Intensity";
 /* Seasons */
 "season.headline" = "Season";
-"season.current" = "Current season";
 "season.winter" = "Winter";
 "season.spring" = "Spring";
 "season.summer" = "Summer";
@@ -80,24 +79,20 @@
 "season.accessory.sunglasses" = "Sunglasses";
 "season.accessory.umbrella" = "Umbrella";
 "season.accessory.zombieCat" = "Zombie cat";
-"season.accessory.drawn" = "drawn";
-"season.accessory.notDrawn" = "not drawn yet";
-"season.effects.none" = "Nothing on screen for now.";
-"season.effects.santaHat" = "A red hat on the cat and snow across the screen.";
-"season.effects.skiMask" = "Ski mask and skis, with the snow. Not drawn yet.";
-"season.effects.sunglasses" = "A strip of sea and sand along the bottom, sunglasses and a straw hat on the cat. Not drawn yet.";
-"season.effects.umbrella" = "Umbrella and fallen leaves drifting down. Not drawn yet.";
-"season.effects.zombieCat" = "Zombies crawling out of the bottom of the screen, bats and spider webs, a green cat. Not drawn yet.";
+"season.message.santaHat" = "Snow falls above the windows and piles up as a drift along the bottom of each screen. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
+"season.message.skiMask" = "Snow falls above the windows and piles up as a drift along the bottom of each screen. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
+"season.message.none" = "Nothing on screen for this season. The Reduce Motion accessibility setting is still honoured.";
+"season.message.sunglasses" = "Nothing on screen for this season. The Reduce Motion accessibility setting is still honoured.";
+"season.message.umbrella" = "Nothing on screen for this season. The Reduce Motion accessibility setting is still honoured.";
+"season.message.zombieCat" = "Nothing on screen for this season. The Reduce Motion accessibility setting is still honoured.";
 "snow.toggle" = "Show the season's effect across the screen";
-"snow.description" = "Snow falls above the windows and piles up as a drift along the bottom of each screen. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
 "desktopPet.santaHat" = "Wear the season's accessory";
-"desktopPet.santaHat.description" = "%@: %@.";
 
-"snow.intensity.1" = "Flurry";
+"snow.intensity.1" = "Soft";
 "snow.intensity.2" = "Light";
-"snow.intensity.3" = "Snow";
-"snow.intensity.4" = "Storm";
-"snow.intensity.5" = "Blizzard";
+"snow.intensity.3" = "Medium";
+"snow.intensity.4" = "Strong";
+"snow.intensity.5" = "Intense";
 "desktopPet.speech" = "Show the last message in a speech bubble";
 "desktopPet.speech.description" = "A short excerpt of the latest completed Vibe reply appears for 5 seconds, even if the session closes. Each new message appears once.";
 "desktopPet.speech.session" = "Vibe session";
