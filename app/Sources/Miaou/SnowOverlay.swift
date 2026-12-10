@@ -104,8 +104,9 @@ final class SnowController {
     private func updateSettings() {
         // The season decides whether there is anything to fall at all: the
         // setting is the user's wish, the calendar has the final word.
+        let weather = Season.effective().effects.weather
         guard SnowSettings.enabled(defaults),
-              Season.effective().effects.snow,
+              weather != .none,
               !Self.reducedMotion else {
             removePanels()
             return
@@ -123,9 +124,10 @@ final class SnowController {
         }
         for display in displays {
             if let panel = panels[display.id] {
-                panel.configure(display: display, intensity: intensity)
+                panel.configure(display: display, intensity: intensity, weather: weather)
             } else {
-                panels[display.id] = SnowPanel(display: display, intensity: intensity)
+                panels[display.id] = SnowPanel(display: display, intensity: intensity,
+                                               weather: weather)
             }
         }
         guard timer == nil, displayLink == nil else { return tick() }
@@ -246,8 +248,10 @@ final class SnowController {
         let feet = pets?.petFrames ?? []
         let pointer = NSEvent.mouseLocation
         for panel in panels.values {
+            let events = panel.pointerEvents(to: pointer)
             panel.tick(elapsed: elapsed,
-                       obstacles: panel.localFrames(feet) + panel.pointerStroke(to: pointer))
+                       obstacles: panel.localFrames(feet) + events.stroke,
+                       touch: events.touch)
         }
     }
 }
@@ -258,10 +262,10 @@ private final class SnowPanel: NSPanel {
     private let snowView: SnowView
     private(set) var display: DesktopPetDisplay
 
-    init(display: DesktopPetDisplay, intensity: SnowIntensity) {
+    init(display: DesktopPetDisplay, intensity: SnowIntensity, weather: Weather) {
         self.display = display
         snowView = SnowView(frame: CGRect(origin: .zero, size: display.frame.size),
-                            intensity: intensity)
+                            intensity: intensity, weather: weather)
         super.init(contentRect: display.frame, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
         identifier = NSUserInterfaceItemIdentifier("miaou-snow-\(display.id)")
@@ -284,9 +288,10 @@ private final class SnowPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    func configure(display: DesktopPetDisplay, intensity: SnowIntensity) {
+    func configure(display: DesktopPetDisplay, intensity: SnowIntensity, weather: Weather) {
         self.display = display
         snowView.intensity = intensity
+        snowView.weather = weather
         guard frame != display.frame else { return }
         setFrame(display.frame, display: false)
         snowView.frame = CGRect(origin: .zero, size: display.frame.size)
@@ -294,23 +299,28 @@ private final class SnowPanel: NSPanel {
 
     private var lastPointer: CGPoint?
 
-    /// The stroke the pointer drew across this display since the last tick,
-    /// as a box wide enough to wipe the bank it crossed. Empty when the
-    /// pointer is elsewhere or has not moved: a resting cursor should not
-    /// dig a hole in the snow.
-    func pointerStroke(to screenPoint: CGPoint) -> [CGRect] {
+    /// What the pointer did on this display since the last tick: the stroke
+    /// it drew, as a box wide enough to wipe the bank it crossed, and the
+    /// point where it touched the ground. Both stay empty when the pointer
+    /// is elsewhere or has not moved: a resting cursor should not dig a hole
+    /// in the snow nor splash all night.
+    func pointerEvents(to screenPoint: CGPoint) -> (stroke: [CGRect], touch: CGPoint?) {
         guard let local = SnowGeometry.viewPoint(screenPoint, displayFrame: display.frame) else {
             lastPointer = nil
-            return []
+            return ([], nil)
         }
         let previous = lastPointer ?? local
         lastPointer = local
-        guard local != previous else { return [] }
+        guard local != previous else { return ([], nil) }
         let radius = SnowField.pointerRadius
-        return [CGRect(x: min(previous.x, local.x) - radius,
-                       y: min(previous.y, local.y) - radius,
-                       width: abs(local.x - previous.x) + radius * 2,
-                       height: abs(local.y - previous.y) + radius * 2)]
+        let stroke = CGRect(x: min(previous.x, local.x) - radius,
+                            y: min(previous.y, local.y) - radius,
+                            width: abs(local.x - previous.x) + radius * 2,
+                            height: abs(local.y - previous.y) + radius * 2)
+        // A pointer that reaches the bottom edge touches the ground there.
+        let touch = local.y >= display.frame.height - SnowField.splashBand
+            ? CGPoint(x: local.x, y: display.frame.height) : nil
+        return ([stroke], touch)
     }
 
     /// Screen frames translated into this panel's own coordinates, where y
@@ -330,8 +340,9 @@ private final class SnowPanel: NSPanel {
         snowView.spaceChanged()
     }
 
-    func tick(elapsed: TimeInterval, obstacles: [CGRect]) {
+    func tick(elapsed: TimeInterval, obstacles: [CGRect], touch: CGPoint?) {
         snowView.obstacles = obstacles
+        snowView.pointerTouch = touch
         snowView.advance(by: CGFloat(elapsed))
         snowView.needsDisplay = true
     }
@@ -343,10 +354,21 @@ private final class SnowPanel: NSPanel {
 /// a quarter of a core; moving layer positions is left to the GPU instead.
 final class SnowView: NSView {
     var intensity: SnowIntensity
+    /// What falls. Switching it throws the particles away: a season change
+    /// must not leave a half-fallen snowfield drifting as rain.
+    var weather: Weather {
+        didSet {
+            guard weather != oldValue else { return }
+            reset()
+        }
+    }
     /// Footprints the snow is cleared from, in view coordinates: the cat.
     var obstacles: [CGRect] = []
+    /// Where the pointer touched the ground since the last frame, in view
+    /// coordinates. Rain splashes there, once.
+    var pointerTouch: CGPoint?
 
-    private var field = SnowField()
+    private var field: SnowField
     private var random = SystemRandomNumberGenerator()
     /// One shared white disc, scaled by each flake layer.
     private static let flakeImage: CGImage? = {
@@ -361,12 +383,30 @@ final class SnowView: NSView {
         return context.makeImage()
     }()
 
+    /// One shared streak, stretched by each drop layer.
+    private static let streakImage: CGImage? = {
+        let width: CGFloat = 8, height: CGFloat = 32
+        guard let context = CGContext(data: nil, width: Int(width), height: Int(height),
+                                      bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.setFillColor(CGColor(red: 0.85, green: 0.91, blue: 1, alpha: 1))
+        let capsule = CGRect(x: 0, y: 0, width: width, height: height)
+        context.addPath(CGPath(roundedRect: capsule, cornerWidth: width / 2,
+                               cornerHeight: width / 2, transform: nil))
+        context.fillPath()
+        return context.makeImage()
+    }()
+
     private let bankLayer = CAShapeLayer()
     private var flakeLayers: [CALayer] = []
     private var sinceBankUpdate: CGFloat = 1
 
-    init(frame: CGRect, intensity: SnowIntensity) {
+    init(frame: CGRect, intensity: SnowIntensity, weather: Weather = .snow) {
         self.intensity = intensity
+        self.weather = weather
+        self.field = SnowField(weather: weather)
         super.init(frame: frame)
         wantsLayer = true
         layer?.isGeometryFlipped = true
@@ -395,7 +435,22 @@ final class SnowView: NSView {
     /// Number of sprite layers currently attached, for the tests.
     var flakeLayerCount: Int { flakeLayers.count }
 
+    /// Throws the particles away and starts the new weather on a clean field.
+    private func reset() {
+        field = SnowField(weather: weather)
+        for sprite in flakeLayers { sprite.removeFromSuperlayer() }
+        flakeLayers.removeAll()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        updateBank()
+        CATransaction.commit()
+    }
+
     func advance(by elapsed: CGFloat) {
+        if weather == .rain, let touch = pointerTouch {
+            field.splash(at: touch, using: &random)
+        }
+        pointerTouch = nil
         field.advance(by: elapsed, size: bounds.size, intensity: intensity,
                       obstacles: obstacles, using: &random)
         CATransaction.begin()
@@ -404,7 +459,8 @@ final class SnowView: NSView {
         sinceBankUpdate += elapsed
         // The bank moves a fraction of a point per second: redrawing it at
         // the frame rate would be wasted work, except while it sinks away.
-        if sinceBankUpdate >= 0.25 || field.isCollapsing {
+        // Rain leaves nothing on the ground, so it never redraws it.
+        if weather == .snow, sinceBankUpdate >= 0.25 || field.isCollapsing {
             sinceBankUpdate = 0
             updateBank()
         }
@@ -415,6 +471,7 @@ final class SnowView: NSView {
     /// space never shows snow it did not earn, and the snow still in the air
     /// is shaken like a snow globe.
     func spaceChanged() {
+        guard weather == .snow else { return }
         field.dropBank()
         field.shake(using: &random)
         // The bank now sinks over a third of a second: let the next frame
@@ -426,7 +483,7 @@ final class SnowView: NSView {
         let flakes = field.flakes
         while flakeLayers.count < flakes.count {
             let sprite = CALayer()
-            sprite.contents = Self.flakeImage
+            sprite.contents = weather == .rain ? Self.streakImage : Self.flakeImage
             sprite.magnificationFilter = .linear
             sprite.minificationFilter = .linear
             // Without these, every frame resolves an implicit animation for
@@ -444,11 +501,13 @@ final class SnowView: NSView {
             }
             let flake = flakes[index]
             if sprite.isHidden { sprite.isHidden = false }
-            // A flake never changes size: bounds are set once, the frame only
-            // moves its position.
-            let side = flake.radius * 2
-            if sprite.bounds.width != side || sprite.bounds.height != side {
-                sprite.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+            // A particle never changes size: bounds are set once, the frame
+            // only moves it. A drop is a streak, so it is taller than wide.
+            let size = weather == .rain
+                ? CGSize(width: max(1, flake.radius * 0.9), height: max(6, flake.radius * 7))
+                : CGSize(width: flake.radius * 2, height: flake.radius * 2)
+            if sprite.bounds.size != size {
+                sprite.bounds = CGRect(origin: .zero, size: size)
             }
             sprite.position = CGPoint(x: flake.x, y: flake.y)
             let alpha = Float(flake.alpha)
@@ -461,6 +520,11 @@ final class SnowView: NSView {
     /// whole width would draw a hairline over the entire screen as soon as
     /// one flake lands.
     private func updateBank() {
+        // Rain never piles up: the bank layer stays empty.
+        guard weather == .snow else {
+            bankLayer.path = nil
+            return
+        }
         bankLayer.path = Self.bankPath(heights: smoothedDrift(),
                                        columnWidth: SnowField.columnWidth,
                                        bottom: bounds.height)

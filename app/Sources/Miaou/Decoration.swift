@@ -40,6 +40,7 @@ enum PetDecoration: String, CaseIterable {
     case none
     case santaHat
     case skiGear
+    case umbrella
 
     /// Rows added above the crown of the head.
     var rise: Int {
@@ -47,13 +48,14 @@ enum PetDecoration: String, CaseIterable {
         case .none: return 0
         case .santaHat: return SantaHat.rise
         case .skiGear: return SkiGear.rise
+        case .umbrella: return Umbrella.rise
         }
     }
 
     /// Rows added below the bar crop, for whatever sits under the paws.
     var drop: Int {
         switch self {
-        case .none, .santaHat: return 0
+        case .none, .santaHat, .umbrella: return 0
         case .skiGear: return SkiGear.drop
         }
     }
@@ -62,7 +64,7 @@ enum PetDecoration: String, CaseIterable {
     /// one the bar crop already leaves: the panel widens with them.
     var reach: Int {
         switch self {
-        case .none, .santaHat: return 0
+        case .none, .santaHat, .umbrella: return 0
         case .skiGear: return SkiGear.skiOverhang - 1
         }
     }
@@ -83,6 +85,11 @@ enum PetDecoration: String, CaseIterable {
             }
         case .skiGear:
             return SkiGear.dots(anchor: anchor, body: body, solid: solid)
+        case .umbrella:
+            return Umbrella.dots(crownRow: anchor.headRow, crownCol: anchor.headCol).map {
+                DecorationDot(col: $0.col, row: $0.row,
+                              tone: $0.tone == .canvas ? .accent : .light)
+            }
         }
     }
 
@@ -93,6 +100,8 @@ enum PetDecoration: String, CaseIterable {
             return .clear
         case .santaHat:
             return SantaHat.color(tone == .accent ? .felt : .trim, colored: colored)
+        case .umbrella:
+            return Umbrella.color(tone == .accent ? .canvas : .trim, colored: colored)
         case .skiGear:
             // Cold knit and ice, so the winter gear reads against the gold
             // and red of the cat itself.

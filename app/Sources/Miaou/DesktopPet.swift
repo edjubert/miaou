@@ -281,6 +281,7 @@ final class DesktopPetController {
         switch Season.effective().effects.accessory.available {
         case .santaHat: return .santaHat
         case .skiMask: return .skiGear
+        case .umbrella: return .umbrella
         default: return .none
         }
     }

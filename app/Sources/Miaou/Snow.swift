@@ -131,23 +131,46 @@ struct SnowField {
     private var collapseLeft: CGFloat = 0
     /// Refill credit, so flakes appear at a steady rate.
     private var spawnCredit: CGFloat = 0
+    /// What falls: snow piles up along the bottom edge, rain only runs down.
+    let weather: Weather
 
-    init() {}
+    init(weather: Weather = .snow) {
+        self.weather = weather
+    }
 
     /// A field with an existing bank, so the melt can be exercised without
     /// waiting for minutes of snowfall.
     init(drift: [CGFloat]) {
+        self.weather = .snow
         self.drift = drift
     }
 
     var isEmpty: Bool { flakes.isEmpty && drift.allSatisfy { $0 < 0.1 } }
 
-    /// Flakes the step asks for on a screen of `size`.
-    static func targetFlakes(size: CGSize, intensity: SnowIntensity) -> Int {
+    /// Particles the step asks for on a screen of `size`. A drop is much
+    /// thinner than a flake, so rain needs more of them to read as rain.
+    static func targetFlakes(size: CGSize, intensity: SnowIntensity,
+                             weather: Weather = .snow) -> Int {
         let calm = (size.width * size.height / 9_000).rounded()
         let base = min(max(calm, CGFloat(calmFlakes)), 160)
-        return min(flakeCap, max(8, Int((base * intensity.profile.density).rounded())))
+        let width = weather == .rain ? Self.rainDensity : 1
+        let target = base * intensity.profile.density * width
+        return min(flakeCap, max(8, Int(target.rounded())))
     }
+
+    /// Rain drops cover far less of the screen than snow flakes.
+    static let rainDensity: CGFloat = 2.2
+    /// Height of the band along the bottom edge where the pointer touches the
+    /// ground and rain splashes.
+    static let splashBand: CGFloat = 48
+    /// Droplets one splash throws, how long they live and how high they go.
+    static let splashDrops = 4
+    /// A drop landing on the edge throws fewer droplets than a touch does:
+    /// dozens of them land every second.
+    static let groundSplashDrops = 2
+    static let splashLife: ClosedRange<CGFloat> = 0.22...0.42
+    static let splashLift: ClosedRange<CGFloat> = 26...70
+    static let splashSpread: CGFloat = 26
 
     /// Flakes still in the air, and those already on the ground: the view
     /// draws the drift, the flakes fall in front of it.
@@ -159,9 +182,15 @@ struct SnowField {
         let dt = min(max(elapsed, 0), 0.05)
         guard size.width > 0, size.height > 0 else { return }
         let profile = intensity.profile
+        // Rain never settles: there is no bank to fill, clear or melt.
+        guard weather == .snow else {
+            spawn(by: dt, size: size, intensity: intensity, using: &random)
+            dispatch(by: dt, size: size, profile: profile, using: &random)
+            return
+        }
         fitDrift(to: size)
         spawn(by: dt, size: size, intensity: intensity, using: &random)
-        dispatch(by: dt, size: size, profile: profile)
+        dispatch(by: dt, size: size, profile: profile, using: &random)
         clear(obstacles: obstacles, size: size, using: &random)
         collapse(by: dt)
         melt(by: dt)
@@ -223,6 +252,33 @@ struct SnowField {
         }
     }
 
+    /// A small splash where the pointer touches the ground: a few droplets
+    /// thrown up and gone in a third of a second. Nothing joins the bank,
+    /// rain or not.
+    mutating func splash(at point: CGPoint, drops: Int = SnowField.splashDrops,
+                         using random: inout some RandomNumberGenerator) {
+        for _ in 0..<drops {
+            guard puffs < Self.puffCap else { return }
+            let life = CGFloat.random(in: Self.splashLife, using: &random)
+            flakes.append(Snowflake(
+                kind: .puff,
+                x: point.x + CGFloat.random(in: -4...4, using: &random),
+                y: point.y,
+                radius: CGFloat.random(in: 0.7...1.4, using: &random),
+                fallSpeed: 0,
+                swayPhase: 0,
+                swaySpeed: 0,
+                swayAmplitude: 0,
+                alpha: 0.85,
+                velocityY: -CGFloat.random(in: Self.splashLift, using: &random),
+                velocityX: CGFloat.random(in: -Self.splashSpread...Self.splashSpread,
+                                          using: &random),
+                life: life,
+                startLife: life
+            ))
+        }
+    }
+
     /// The drift height under `x`, in points.
     func driftHeight(at x: CGFloat) -> CGFloat {
         guard !drift.isEmpty, SnowField.columnWidth > 0 else { return 0 }
@@ -245,7 +301,8 @@ struct SnowField {
                                                           size: CGSize,
                                                           intensity: SnowIntensity,
                                                           using random: inout R) {
-        let target = Self.targetFlakes(size: size, intensity: intensity)
+        let target = Self.targetFlakes(size: size, intensity: intensity, weather: weather)
+        let rain = weather == .rain
         guard flakes.count - puffs < target else { return }
         // Refill at a steady rate instead of all at once, so the first
         // second of a launch does not drop a wall of snow.
@@ -255,20 +312,30 @@ struct SnowField {
             flakes.append(Snowflake(
                 x: CGFloat.random(in: 0...size.width, using: &random),
                 y: -8,
-                radius: CGFloat.random(in: 1.4...3.4, using: &random),
-                fallSpeed: CGFloat.random(in: 45...130, using: &random),
+                radius: rain ? .random(in: 0.7...1.5, using: &random)
+                             : .random(in: 1.4...3.4, using: &random),
+                fallSpeed: rain ? .random(in: 150...280, using: &random)
+                                : .random(in: 45...130, using: &random),
                 swayPhase: CGFloat.random(in: 0...(2 * .pi), using: &random),
-                swaySpeed: CGFloat.random(in: 1.2...3.6, using: &random),
-                swayAmplitude: CGFloat.random(in: 8...30, using: &random),
-                alpha: CGFloat.random(in: 0.55...1, using: &random)
+                swaySpeed: rain ? .random(in: 2...5, using: &random)
+                                : .random(in: 1.2...3.6, using: &random),
+                swayAmplitude: rain ? .random(in: 1...6, using: &random)
+                                    : .random(in: 8...30, using: &random),
+                alpha: rain ? .random(in: 0.25...0.55, using: &random)
+                            : .random(in: 0.55...1, using: &random)
             ))
         }
         if flakes.count - puffs >= target { spawnCredit = min(spawnCredit, 1) }
     }
 
-    private mutating func dispatch(by dt: CGFloat, size: CGSize, profile: SnowProfile) {
+    private mutating func dispatch<R: RandomNumberGenerator>(by dt: CGFloat, size: CGSize,
+                                                             profile: SnowProfile,
+                                                             using random: inout R) {
         var survivors: [Snowflake] = []
         survivors.reserveCapacity(flakes.count)
+        /// Where drops reached the edge: their splashes are thrown once the
+        /// survivors have replaced the array.
+        var landings: [CGPoint] = []
         for var flake in flakes {
             if flake.kind == .puff {
                 flake.life -= dt
@@ -297,8 +364,16 @@ struct SnowField {
             } else if flake.x > size.width + 12 {
                 flake.x = -10
             }
-            // A flake that reaches the snow bank joins it; one that falls
-            // past the bottom is dropped.
+            // A flake that reaches the snow bank joins it. A drop has no bank
+            // to join: it splashes on the edge and is gone.
+            if weather == .rain {
+                if flake.y >= size.height {
+                    landings.append(CGPoint(x: flake.x, y: size.height))
+                    continue
+                }
+                survivors.append(flake)
+                continue
+            }
             let ground = size.height - driftHeight(at: flake.x)
             if flake.y + flake.radius >= ground {
                 bury(flake)
@@ -308,6 +383,9 @@ struct SnowField {
             survivors.append(flake)
         }
         flakes = survivors
+        for landing in landings {
+            splash(at: landing, drops: Self.groundSplashDrops, using: &random)
+        }
     }
 
     /// Deposits one flake into the drift, spread over five columns so the

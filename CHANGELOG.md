@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stays whole. The settings only ever speak about today's season: one
   section, its own wording, nothing about the others. `docs/seasons.md` holds
   the calendar and what each window will bring.
+- **April showers**: a new window from the spring equinox to the end of April,
+  with rain instead of snow. The streaks run off the bottom edge and never pile
+  up, and the cat holds an umbrella. Spring now starts on May 1st.
 - A development switch to force a season: `MIAOU_SEASON` in any build, or
   `seasonDevOverride` behind `-DSEASON_DEV` (`make -C app dev`).
 

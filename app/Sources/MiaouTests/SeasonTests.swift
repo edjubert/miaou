@@ -24,7 +24,9 @@ final class SeasonTests: XCTestCase {
         XCTAssertEqual(season(12, 25), .winter)
         XCTAssertEqual(season(1, 15), .winter)
         XCTAssertEqual(season(3, 19), .winter)
-        XCTAssertEqual(season(3, 20), .spring)
+        XCTAssertEqual(season(3, 20), .aprilShowers)
+        XCTAssertEqual(season(4, 30), .aprilShowers)
+        XCTAssertEqual(season(5, 1), .spring)
         XCTAssertEqual(season(6, 20), .spring)
         XCTAssertEqual(season(6, 21), .summer)
         XCTAssertEqual(season(9, 21), .summer)
@@ -44,14 +46,17 @@ final class SeasonTests: XCTestCase {
                 if seen.last != value { seen.append(value) }
             }
         }
-        XCTAssertEqual(seen, [.winter, .spring, .summer, .autumn, .halloween,
-                              .christmas, .winter])
+        XCTAssertEqual(seen, [.winter, .aprilShowers, .spring, .summer, .autumn,
+                              .halloween, .christmas, .winter])
     }
 
-    /// Only the two winter seasons call for snow today.
-    func testOnlyTheWinterSeasonsAskForSnow() {
-        let snowy = Season.allCases.filter { $0.effects.snow }
+    /// The two winter seasons call for snow, the spring showers for rain,
+    /// and nothing else falls.
+    func testEachSeasonAsksForItsOwnWeather() {
+        let snowy = Season.allCases.filter { $0.effects.weather == .snow }
         XCTAssertEqual(Set(snowy), [.winter, .christmas])
+        let rainy = Season.allCases.filter { $0.effects.weather == .rain }
+        XCTAssertEqual(Set(rainy), [.aprilShowers])
         // Each season carries its own title, toggle and description.
         for season in Season.allCases {
             XCTAssertFalse(season.label.isEmpty)
@@ -71,9 +76,12 @@ final class SeasonTests: XCTestCase {
         XCTAssertEqual(CatAccessory.santaHat.available, .santaHat)
         XCTAssertEqual(CatAccessory.none.available, .none)
         XCTAssertEqual(CatAccessory.skiMask.available, .skiMask)
-        for accessory in [CatAccessory.sunglasses, .umbrella, .zombieCat] {
+        XCTAssertEqual(CatAccessory.umbrella.available, .umbrella)
+        for accessory in [CatAccessory.sunglasses, .zombieCat] {
             XCTAssertEqual(accessory.available, .none, "\(accessory) is not drawn yet")
         }
+        XCTAssertEqual(Season.current(at: date(4, 1), calendar: calendar)
+            .effects.accessory.available, .umbrella)
         XCTAssertEqual(Season.current(at: date(12, 24), calendar: calendar)
             .effects.accessory.available, .santaHat)
         XCTAssertEqual(Season.current(at: date(7, 1), calendar: calendar)

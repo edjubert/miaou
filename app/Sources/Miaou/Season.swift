@@ -11,11 +11,15 @@ enum Season: String, CaseIterable, Identifiable {
     /// Late December to the spring equinox: goggles, ski jumper, skis,
     /// snow.
     case winter
-    /// Spring equinox to the summer solstice: flowers grow and drift.
+    /// Spring equinox to the end of April: the giboulées, rain falling
+    /// without piling up, and an umbrella over the cat.
+    case aprilShowers
+    /// May to the summer solstice: flowers grow and drift.
     case spring
     /// Summer solstice to the autumn equinox: a strip of sea and sand.
     case summer
-    /// Autumn equinox to late October: umbrella and fallen leaves.
+    /// Autumn equinox to late October: fallen leaves, still to draw. The
+    /// umbrella moved to the spring showers.
     case autumn
     /// A few days around Halloween: zombies, bats, webs, a green cat.
     case halloween
@@ -45,7 +49,7 @@ enum Season: String, CaseIterable, Identifiable {
     /// effects are still to draw keeps its section out of the settings
     /// instead of announcing an empty theme.
     var hasVisibleEffect: Bool {
-        effects.snow || effects.accessory.isDrawn
+        effects.weather != .none || effects.accessory.isDrawn
     }
 
     /// What the season puts on screen today. Effects that are not written
@@ -53,12 +57,13 @@ enum Season: String, CaseIterable, Identifiable {
     /// without pretending.
     var effects: SeasonEffects {
         switch self {
-        case .winter: return SeasonEffects(snow: true, accessory: .skiMask)
-        case .spring: return SeasonEffects(snow: false, accessory: .none)
-        case .summer: return SeasonEffects(snow: false, accessory: .sunglasses)
-        case .autumn: return SeasonEffects(snow: false, accessory: .umbrella)
-        case .halloween: return SeasonEffects(snow: false, accessory: .zombieCat)
-        case .christmas: return SeasonEffects(snow: true, accessory: .santaHat)
+        case .winter: return SeasonEffects(weather: .snow, accessory: .skiMask)
+        case .aprilShowers: return SeasonEffects(weather: .rain, accessory: .umbrella)
+        case .spring: return SeasonEffects(weather: .none, accessory: .none)
+        case .summer: return SeasonEffects(weather: .none, accessory: .sunglasses)
+        case .autumn: return SeasonEffects(weather: .none, accessory: .none)
+        case .halloween: return SeasonEffects(weather: .none, accessory: .zombieCat)
+        case .christmas: return SeasonEffects(weather: .snow, accessory: .santaHat)
         }
     }
 
@@ -81,8 +86,8 @@ enum Season: String, CaseIterable, Identifiable {
         case (12, _): return .winter
         case (1...2, _): return .winter
         case (3, 1...19): return .winter
-        case (3, _): return .spring
-        case (4...5, _): return .spring
+        case (3, _), (4, _): return .aprilShowers
+        case (5, _): return .spring
         case (6, 1...20): return .spring
         case (6, _): return .summer
         case (7...8, _): return .summer
@@ -95,10 +100,20 @@ enum Season: String, CaseIterable, Identifiable {
     }
 }
 
+/// What falls on the screens of a season.
+enum Weather: String {
+    /// Nothing falls.
+    case none
+    /// Snow flakes, and the drift they pile up along the bottom edge.
+    case snow
+    /// Rain streaks. They run down and vanish at the edge, nothing piles up.
+    case rain
+}
+
 /// What a season changes on screen.
 struct SeasonEffects {
-    /// Falling snow and the bank it piles up.
-    let snow: Bool
+    /// What falls over the windows, if anything.
+    let weather: Weather
     /// Decoration the desktop cat wears.
     let accessory: CatAccessory
 }
@@ -117,7 +132,7 @@ enum CatAccessory: String, CaseIterable {
     /// season can announce itself before its art is drawn.
     var isDrawn: Bool {
         switch self {
-        case .none, .santaHat, .skiMask: return true
+        case .none, .santaHat, .skiMask, .umbrella: return true
         default: return false
         }
     }

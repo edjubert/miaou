@@ -1,10 +1,10 @@
 # Seasonal themes
 
 The desktop decorations follow the calendar. One `Season` per window of the
-year, each bringing a screen effect and an accessory for the desktop cat. Only
-the two winter seasons are drawn today; the others are declared so the settings
-and the code already speak about seasons, and so the plan below can be picked
-up later.
+year, each bringing a screen effect and an accessory for the desktop cat. The
+two winter seasons and the April showers are drawn today; the others are
+declared so the settings and the code already speak about seasons, and so the
+plan below can be picked up later.
 
 ## Calendar
 
@@ -15,9 +15,10 @@ so the southern hemisphere simply gets the northern calendar for now.
 |---|---|---|---|---|
 | Nov 1 → Dec 24 | Christmas | Snow falling and piling up | Santa hat | yes |
 | Dec 25 → Mar 19 | Winter | Snow falling and piling up | Goggles, ski jumper and skis | yes |
-| Mar 20 → Jun 20 | Spring | Flowers growing and drifting away, no accumulation | None | no |
+| Mar 20 → Apr 30 | April showers | Rain falling in streaks, no accumulation, a small splash where each drop lands and where the pointer touches the bottom edge | Umbrella | yes |
+| May 1 → Jun 20 | Spring | Flowers growing and drifting away, no accumulation | None | no |
 | Jun 21 → Sep 21 | Summer | A strip of sea and sand along the bottom, about 80 % of the width, with small waves breaking on it | Sunglasses and straw hat | no |
-| Sep 22 → Oct 23 | Autumn | Umbrella and russet leaves falling to the ground | Umbrella | no |
+| Sep 22 → Oct 23 | Autumn | Russet leaves falling to the ground | None | no |
 | Oct 24 → Oct 31 | Halloween | Zombies crawling out of the bottom edge, bats flying, spider webs | Green cat | no |
 
 ## Decisions taken
@@ -30,8 +31,18 @@ so the southern hemisphere simply gets the northern calendar for now.
   22 September) rather than computed astronomically: a decoration does not
   need the ephemeris.
 - An effect or an accessory that is not drawn yet falls back to nothing
-  (`CatAccessory.available`, `SeasonEffects.snow`). A season can therefore
+  (`CatAccessory.available`, `SeasonEffects.weather`). A season can therefore
   announce itself in the settings before its art exists, without pretending.
+- The April showers window runs from the spring equinox to the end of April,
+  and spring starts on May 1st: the giboulées are a March and April weather,
+  and giving them May would leave spring two months long. The umbrella moved
+  from autumn to them, since a lone umbrella in October has nothing to stand
+  under.
+- `Weather` is a closed set (none, snow, rain) rather than a boolean: rain
+  reuses the snow field, which already integrates real time and reads the
+  season, but it never fills the bank. It does reuse the puff particles,
+  short-lived and low, for the ploc of a drop on the edge and of the pointer
+  on the bottom band.
 - The user setting stays the wish, the calendar has the last word: snow runs
   only when the setting is on *and* the season calls for it.
 
@@ -73,9 +84,10 @@ pure so the tests keep pinning the real calendar.
 - `Season.swift`: the windows (`Season.current(at:calendar:)`), what a season
   shows (`SeasonEffects`), and the cat accessories (`CatAccessory`). Pure and
   tested: `SeasonTests` pins every boundary.
-- `SnowOverlay.swift`: refuses to start outside a snowy season.
+- `SnowOverlay.swift`: refuses to start when the season has no weather, and
+  draws flakes or rain streaks from the same field.
 - `Decoration.swift`: what the cat wears, drawn on its own dot grid
-  (`SantaHat`, `SkiGear`).
+  (`SantaHat`, `SkiGear`, `Umbrella`).
 - `DesktopPet.swift`: the season's accessory dresses the cat.
 - Settings: the snow section became a **Season** section that names today's
   season, its effect and its accessory.

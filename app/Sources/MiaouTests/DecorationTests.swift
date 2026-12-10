@@ -35,6 +35,32 @@ final class DecorationTests: XCTestCase {
         }
     }
 
+    /// The umbrella hangs above the crown, so the crop grows upward and the
+    /// paws stay put.
+    func testTheUmbrellaGrowsTheCropUpwardOnly() {
+        for pet in BarPet.allCases {
+            let window = pet.window(for: .umbrella)
+            XCTAssertEqual(window.minY, pet.barWindow.minY - CGFloat(Umbrella.rise))
+            XCTAssertEqual(window.maxY, pet.barWindow.maxY)
+            XCTAssertEqual(window.width, pet.barWindow.width)
+            for frame in 0..<frames(pet).count {
+                let cells = frameCells(pet, frame: frame)
+                let dots = pet.decorationDots(for: cells, decoration: .umbrella)
+                XCTAssertFalse(dots.isEmpty)
+                let width: CGFloat = 280
+                let size = CGSize(width: width, height: width * window.height / window.width)
+                let rects = pet.cellRects(dots.map { (col: $0.col, row: $0.row) },
+                                          size: size, window: window)
+                for rect in rects {
+                    XCTAssertGreaterThanOrEqual(rect.minX, 0)
+                    XCTAssertLessThanOrEqual(rect.maxX, size.width)
+                    XCTAssertGreaterThanOrEqual(rect.minY, 0)
+                    XCTAssertLessThanOrEqual(rect.maxY, size.height)
+                }
+            }
+        }
+    }
+
     /// The gear sits on the head, on the body and under the paws, so the
     /// crop grows downward, ends on the skis, and widens for their tips.
     func testTheSkiGearGrowsTheCropAroundTheSkis() {

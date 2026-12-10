@@ -41,6 +41,37 @@ final class SnowTests: XCTestCase {
         XCTAssertEqual(SnowIntensity.default, .snow)
     }
 
+    /// Rain falls harder and thinner than snow, and it never settles: no
+    /// bank to fill, no puff thrown up, however long it runs.
+    func testRainRunsDownAndNeverPilesUp() {
+        var field = SnowField(weather: .rain)
+        run(&field, seconds: 20, size: screen, intensity: .snow)
+        XCTAssertFalse(field.flakes.isEmpty)
+        XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "rain never settles")
+        XCTAssertGreaterThan(field.puffs, 0, "a drop that reaches the edge splashes")
+        // A drop is a streak: much thinner than a flake, and faster.
+        let radius = field.flakes.map(\.radius).max() ?? 0
+        XCTAssertLessThanOrEqual(radius, 1.5)
+        // Thinner particles, so the same screen asks for more of them.
+        XCTAssertGreaterThan(SnowField.targetFlakes(size: screen, intensity: .snow,
+                                                    weather: .rain),
+                             SnowField.targetFlakes(size: screen, intensity: .snow))
+    }
+
+    /// Touching the ground throws a few droplets that die out: the rain's
+    /// little ploc. Nothing joins the bank.
+    func testASplashThrowsShortLivedDroplets() {
+        var field = SnowField(weather: .rain)
+        var random = Seeded(state: 3)
+        field.splash(at: CGPoint(x: 400, y: screen.height), using: &random)
+        XCTAssertEqual(field.puffs, SnowField.splashDrops)
+        for _ in 0..<40 {
+            field.advance(by: 1 / 60, size: screen, intensity: .snow, using: &random)
+        }
+        XCTAssertEqual(field.puffs, 0, "the splash dies out")
+        XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "a splash leaves nothing")
+    }
+
     func testEachStepIsASupersetOfTheOneBelow() {
         for (step, profile) in SnowIntensity.allCases.map({ ($0.rawValue, $0.profile) }) {
             guard step > 1, let below = SnowIntensity(rawValue: step - 1)?.profile else { continue }
