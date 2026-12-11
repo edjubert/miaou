@@ -18,7 +18,7 @@ so the southern hemisphere simply gets the northern calendar for now.
 | Dec 25 → Mar 19 | Winter | Snow falling and piling up | Goggles, ski jumper and skis | yes |
 | Mar 20 → Apr 30 | April showers | Rain falling in streaks, no accumulation, a small splash where each drop lands and where the pointer touches the bottom edge | Umbrella | yes |
 | May 1 → Jun 20 | Spring | Petals falling, settling into a bed of grass and flowers | None | yes |
-| Jun 21 → Sep 21 | Summer | A thin strip of sand along the bottom, where sandcastles (up to the height of the cat, a plastic bucket or shovel beside some), parasols, deckchairs, surfboards, beach balls and seashells appear at random, the Sandman now and then scatters a pinch of sand, and crabs scuttle across; the cat and the pointer sweep away what they cross, in a spray of sand | Sunglasses and straw hat | screen only |
+| Jun 21 → Sep 21 | Summer | A thin strip of sand along the bottom, where sandcastles (up to the height of the cat, a plastic bucket or shovel beside some), parasols, deckchairs, surfboards, beach balls, seashells and ice-cream tricycles appear at random, and crabs scuttle across; the cat and the pointer sweep away what they cross, in a spray of sand | Sunglasses and straw hat | screen only |
 | Sep 22 → Oct 23 | Autumn | Russet leaves falling to the ground | None | no |
 | Oct 24 → Oct 31 | Halloween | Zombies crawling out of the bottom edge, bats flying, spider webs | Green cat | no |
 
@@ -56,24 +56,25 @@ so the southern hemisphere simply gets the northern calendar for now.
 - What stands on the beach is a `BeachItem` of one of eleven kinds: five
   sandcastles (a tower on a hill with a flag, a bucket tower, a keep between
   two towers, terraces, drip spires), a parasol, a deckchair, a surfboard
-  planted upright, a beach ball, a pair of seashells, and the Sandman, a little
-  man in a pointed hat with a white beard and a sack of sand on his back, who
-  throws a pinch of it from his hand every few seconds. The castles are the
-  beach, from 30 % of the cat's height up to all of it, and some carry a
-  plastic bucket or shovel; the rest is its company, each with its own
-  proportions (a parasol or a surfboard rises over the cat, shells stay at its
-  ankles) and the Sandman a rare visitor. Items appear one at a time on a
-  timer, never under the cat or the pointer and never closer than a gap to
-  another, until `Beach.limit` says the screen is full (one per two cat heights
-  of width at the reference step, scaled by the step's density); `itemCap`
-  guards against a runaway beach.
+  planted upright, a beach ball, a pair of seashells, and an ice-cream
+  tricycle: a freezer box on wheels under a striped canopy with a scalloped
+  edge, a waffle cone on top with two scoops, a drop and a cherry, facing
+  either way. The castles are the beach,
+  from 30 % of the cat's height up to all of it, and some carry a plastic
+  bucket or shovel; the rest is its company, each with its own proportions (a
+  parasol, a surfboard or a tricycle rises over the cat, shells stay at its
+  ankles), and the tricycle comes about one time in eight. Items appear one at
+  a time on a timer, never under the cat or the pointer and never closer than
+  a gap to another, until `Beach.limit` says the screen is full (one per two
+  cat heights of width at the reference step, scaled by the step's density);
+  `itemCap` guards against a runaway beach.
 - There was a cooler too. It went: drawn at the size of a cooler, a box with a
   lid is just a box, and nobody could tell what it was. Anything added to the
   beach has to read at the size of a cat's paw, on a screen that is not Retina:
   check it at real pixels, not only magnified.
 - Items follow the spring's rules: one stays until the cat or the pointer
   crosses it, and then it goes, toy and all, in a spray of sand. Whatever the
-  cat crosses is swept away, the Sandman included.
+  cat crosses is swept away, the tricycle included.
 - The crabs are not items. They move, so the beach walks them: out of the sand,
   sideways at their own pace, stopping now and then, turning back at the
   edges, and under the sand again when their time is up, or when the cat or the

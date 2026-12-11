@@ -2,9 +2,9 @@ import CoreGraphics
 import Foundation
 
 /// One thing standing on the summer beach: a sandcastle, a parasol, a
-/// deckchair, a surfboard, a beach ball, a few seashells or the Sandman. Pure
-/// data: the beach decides when one appears and when it goes, `BeachArt` draws
-/// it.
+/// deckchair, a surfboard, a beach ball, a few seashells or an ice-cream
+/// tricycle. Pure data: the beach decides when one appears and when it goes,
+/// `BeachArt` draws it.
 struct BeachItem: Equatable {
     enum Kind: Int, CaseIterable {
         /// A tower on a hill of sand, with a flag on top: the castle a child
@@ -28,9 +28,9 @@ struct BeachItem: Equatable {
         case ball
         /// A scallop and a cone shell, lying side by side.
         case shells
-        /// The Sandman: a little man in a pointed hat, with a white beard and a
-        /// sack of sand on his back, who now and then scatters a pinch of it.
-        case sandman
+        /// An ice-cream tricycle: a freezer box on wheels under a striped
+        /// canopy, a big two-scoop cone on top.
+        case iceCream
 
         /// The first five kinds are sandcastles, the rest is what the beach
         /// brings along.
@@ -49,7 +49,7 @@ struct BeachItem: Equatable {
             case .surfboard: return 0.2...0.26
             case .ball: return 1...1
             case .shells: return 1.8...2.6
-            case .sandman: return 0.5...0.56
+            case .iceCream: return 1.2...1.4
             }
         }
 
@@ -64,18 +64,19 @@ struct BeachItem: Equatable {
             case .surfboard: return 0.9...1.5
             case .ball: return 0.22...0.34
             case .shells: return 0.2...0.3
-            case .sandman: return 0.6...0.75
+            case .iceCream: return 1.1...1.5
             }
         }
 
         /// How often the dice pick it, out of `totalWeight`: castles are the
-        /// beach, the rest its company, and the Sandman a rare visitor.
+        /// beach, the rest its company, and the ice-cream tricycle one in eight.
         var weight: Int {
             switch self {
-            case .hill, .tower, .keep, .terraces, .spires: return 10
-            case .parasol, .shells: return 10
+            case .hill, .tower, .keep, .terraces, .spires: return 9
+            case .parasol: return 10
+            case .shells: return 9
             case .deckchair, .surfboard, .ball: return 8
-            case .sandman: return 6
+            case .iceCream: return 12
             }
         }
 
@@ -85,7 +86,7 @@ struct BeachItem: Equatable {
         /// opens, a ball is put down.
         var buildTime: CGFloat {
             switch self {
-            case .parasol, .sandman: return 0.9
+            case .parasol, .iceCream: return 0.9
             case .surfboard: return 0.7
             case .deckchair: return 0.5
             case .ball, .shells: return 0.4
@@ -150,15 +151,6 @@ struct BeachItem: Equatable {
     /// Where the toy stands, if there is one.
     var toyX: CGFloat? { toy.map { x + $0.offset } }
 
-    /// Which way the Sandman faces, picked once and for all by the seed.
-    var facesRight: Bool { seed % 2 == 0 }
-
-    /// Where the Sandman's hand is, across the beach and as a share of his
-    /// height: the pinch of sand he scatters leaves from there, and the art
-    /// draws his arm to it.
-    static let handReach: CGFloat = 0.36
-    static let handHeight: CGFloat = 0.4
-    var handX: CGFloat { x + (facesRight ? 1 : -1) * Self.handReach * width }
 
     /// Everything the item holds on the beach, toy included: the stretch
     /// nobody else may build on and the cat may not cross unharmed.

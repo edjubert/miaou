@@ -42,7 +42,8 @@ final class BeachArtTests: XCTestCase {
     /// The box around everything an item is drawn with.
     private func whole(_ paths: BeachArt.Paths) -> CGRect {
         var box = CGRect.null
-        for path in [paths.light, paths.shade, paths.marks, paths.canvas, paths.tint] + paths.plastic {
+        for path in [paths.light, paths.shade, paths.marks, paths.canvas, paths.peach, paths.ink,
+                     paths.tint] + paths.plastic {
             box = box.union(path.boundingBox)
         }
         return box
@@ -72,9 +73,14 @@ final class BeachArtTests: XCTestCase {
         XCTAssertGreaterThan(castles.filter { $0.height < cat * 0.5 }.count,
                              castles.filter { $0.height > cat * 0.8 }.count,
                              "tall castles are rarer than small ones")
-        // Castles are the beach, the furniture its company.
-        XCTAssertGreaterThan(castles.count, built.count / 2)
-        XCTAssertLessThan(castles.count, built.count * 7 / 10)
+        // Castles are the beach, and the biggest family: five shapes out of
+        // eleven kinds, nine chances in a hundred each.
+        XCTAssertGreaterThan(castles.count, built.count * 40 / 100)
+        XCTAssertLessThan(castles.count, built.count * 55 / 100)
+        for kind in BeachItem.Kind.allCases where !kind.isCastle {
+            XCTAssertLessThan(built.filter { $0.kind == kind }.count, castles.count / 2,
+                              "\(kind) outnumbers the castles")
+        }
         XCTAssertGreaterThan(built.filter { $0.kind == .parasol }.map(\.height).max() ?? 0, cat,
                              "a parasol rises over the cat")
         XCTAssertGreaterThan(built.filter { $0.kind == .surfboard }.map(\.height).max() ?? 0, cat,
@@ -149,7 +155,7 @@ final class BeachArtTests: XCTestCase {
 
     /// What each kind is made of: vivid colours and white for what comes from
     /// the shop, pink and cream for the shells, and a bit of everything for
-    /// the Sandman.
+    /// the ice-cream tricycle.
     func testEachKindIsMadeOfWhatItLooksLike() {
         func paths(_ kind: BeachItem.Kind) -> BeachArt.Paths {
             BeachArt.paths(for: [BeachItem(kind: kind, x: 300, width: 80, height: 60, seed: 4, age: 10)],
@@ -168,30 +174,46 @@ final class BeachArtTests: XCTestCase {
         XCTAssertFalse(shells.peach.isEmpty, "the scallop is pink")
         XCTAssertFalse(shells.canvas.isEmpty, "the cone is cream")
         XCTAssertFalse(shells.marks.isEmpty, "with its ridges")
-        let man = paths(.sandman)
-        XCTAssertEqual(vivid(man), 2, "a blue robe and a yellow pom-pom")
-        for (name, path) in [("face", man.peach), ("beard", man.canvas), ("sack", man.shade),
-                             ("boots", man.marks), ("shade", man.tint)] {
-            XCTAssertFalse(path.isEmpty, "the Sandman has no \(name)")
+        let cart = paths(.iceCream)
+        XCTAssertGreaterThanOrEqual(vivid(cart), 2, "a cart, a badge and a cherry")
+        XCTAssertLessThanOrEqual(vivid(cart), 3)
+        for (name, path) in [("white ribs", cart.canvas), ("wheels", cart.ink), ("cone", cart.shade),
+                             ("waffle", cart.marks), ("shade", cart.tint)] {
+            XCTAssertFalse(path.isEmpty, "the ice-cream tricycle has no \(name)")
+        }
+        XCTAssertTrue(cart.light.isEmpty, "a tricycle is not made of sand")
+        XCTAssertTrue(cart.peach.isEmpty, "nobody stands by the tricycle")
+    }
+
+    /// The tricycle faces left, or right when its seed is odd: the canopy and
+    /// the box are on the side opposite the handlebar, and both wheels touch
+    /// the ground.
+    func testTheTricycleFacesTheWayItsSeedSays() {
+        let even = BeachItem(kind: .iceCream, x: 300, width: 100, height: 80, seed: 2, age: 10)
+        let odd = BeachItem(kind: .iceCream, x: 300, width: 100, height: 80, seed: 3, age: 10)
+        for (item, side) in [(even, CGFloat(1)), (odd, CGFloat(-1))] {
+            let paths = BeachArt.paths(for: [item], ground: 500)
+            var body = CGRect.null
+            for path in paths.plastic { body = body.union(path.boundingBox) }
+            XCTAssertEqual(body.midX > 300, side > 0, "seed \(item.seed): the box is on the wrong side")
+            XCTAssertGreaterThan(abs(body.midX - 300), 100 * 0.1)
+            let wheels = paths.ink.boundingBox
+            XCTAssertEqual(wheels.maxY, 500, accuracy: 0.01, "the wheels do not touch the ground")
+            XCTAssertGreaterThan(wheels.width, 100 * 0.85, "two wheels and a frame")
         }
     }
 
-    /// The Sandman faces right or left as his seed says, with the sack on his
-    /// back, and his hand is where the beach throws the sand from.
-    func testTheSandmanFacesTheWayHisSeedSaysAndHoldsOutHisHand() {
-        let right = BeachItem(kind: .sandman, x: 300, width: 30, height: 60, seed: 2, age: 10)
-        let left = BeachItem(kind: .sandman, x: 300, width: 30, height: 60, seed: 3, age: 10)
-        XCTAssertTrue(right.facesRight)
-        XCTAssertFalse(left.facesRight)
-        let turned = BeachArt.paths(for: [right], ground: 500)
-        let back = BeachArt.paths(for: [left], ground: 500)
-        XCTAssertLessThan(turned.shade.boundingBox.midX, 300, "the sack is on his back")
-        XCTAssertGreaterThan(back.shade.boundingBox.midX, 300)
-        // The hand ends the arm, at the height and the reach the beach uses.
-        XCTAssertEqual(turned.peach.boundingBox.maxX, right.handX + 0.07 * 30, accuracy: 0.05)
-        XCTAssertEqual(back.peach.boundingBox.minX, left.handX - 0.07 * 30, accuracy: 0.05)
-        XCTAssertGreaterThan(right.handX, 300)
-        XCTAssertLessThan(left.handX, 300)
+    /// The light comes from the left whichever way the cart faces: its shade
+    /// is on the right of the canopy and of the box, never on the left.
+    func testTheCartsShadeFallsOnTheRightWhicheverWayItFaces() {
+        for seed in [2, 3] {
+            let cart = BeachItem(kind: .iceCream, x: 300, width: 120, height: 80, seed: seed, age: 10)
+            let paths = BeachArt.paths(for: [cart], ground: 500)
+            // The middle of the tricycle itself, handlebar left aside: about
+            // a fifth of its width from the centre, on the side of the box.
+            let middle = 300 + (seed % 2 == 0 ? 0.15 : -0.15) * 120
+            XCTAssertGreaterThan(paths.tint.boundingBox.midX, middle, "seed \(seed): the shade is on the left")
+        }
     }
 
     /// A hill carries a flag in a vivid colour, over the top of its tower.

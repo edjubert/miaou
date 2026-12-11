@@ -19,8 +19,8 @@ enum Season: String, CaseIterable, Identifiable {
     case spring
     /// Summer solstice to the autumn equinox: a thin strip of beach along the
     /// bottom edge, with sandcastles, parasols, deckchairs, surfboards, beach
-    /// balls, shells and the Sandman appearing on it, and crabs that scuttle
-    /// across.
+    /// balls, shells and an ice-cream tricycle appearing on it, and crabs that
+    /// scuttle across.
     case summer
     /// Autumn equinox to late October: fallen leaves, still to draw. The
     /// umbrella moved to the spring showers.

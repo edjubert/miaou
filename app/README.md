@@ -180,10 +180,10 @@ skis), the April showers (rain falling in streaks, a small splash where each dro
 lands and where the pointer touches the bottom edge, an umbrella) and spring
 (petals drifting down into tufts of grass, some of them flowering) and summer
 (sandcastles up to the height of the cat, parasols, deckchairs, surfboards,
-beach balls, seashells and a Sandman appearing at random on a thin strip of
-sand, crabs scuttling across it, all of it swept away in a spray of sand by the
-cat and the pointer); the other windows are declared and shown as "not drawn
-yet".
+beach balls, seashells and ice-cream tricycles appearing at random on a thin
+strip of sand, crabs scuttling across it, all of it swept
+away in a spray of sand by the cat and the pointer); the other windows are
+declared and shown as "not drawn yet".
 The full calendar and the plan are in
 [`docs/seasons.md`](../docs/seasons.md).
 

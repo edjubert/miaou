@@ -1,11 +1,11 @@
 import CoreGraphics
 
 /// The summer beach, as a pure model like `SnowField`: sandcastles, parasols,
-/// deckchairs, surfboards, beach balls, shells and the Sandman, who appear on
-/// their own clock, at random, and stay until the cat or the pointer walks
-/// through them, and crabs that scuttle across the sand. It knows nothing of
-/// windows or layers: `BeachLayers` draws it, and `SnowField` carries the
-/// grains it throws up.
+/// deckchairs, surfboards, beach balls, shells and an ice-cream tricycle, which
+/// appear on their own clock, at random, and stay until the cat or the pointer
+/// walks through them, and crabs that scuttle across the sand. It knows
+/// nothing of windows or layers: `BeachLayers` draws it, and `SnowField`
+/// carries the grains it throws up.
 struct Beach {
     /// The cat's height without its decoration: the tallest castle reaches
     /// it, and every other size follows.
@@ -19,11 +19,9 @@ struct Beach {
     /// Seconds since the last item, and how long until the next one.
     private var clock: CGFloat = 0
     private var due: CGFloat = Beach.firstItem
-    /// The same for the crabs, and for the Sandman's pinch of sand.
+    /// The same for the crabs.
     private var crabClock: CGFloat = 0
     private var crabDue: CGFloat = Beach.firstCrab
-    private var sprinkleClock: CGFloat = 0
-    private var sprinkleDue: CGFloat = Beach.firstSprinkle
 
     init(petHeight: CGFloat) {
         self.petHeight = petHeight
@@ -51,11 +49,6 @@ struct Beach {
     static let firstCrab: CGFloat = 4
     static let crabsPerCat: CGFloat = 0.1
     static let crabCap = 6
-    /// How often the Sandman scatters a pinch of sand, and how many grains
-    /// it holds.
-    static let sprinkleInterval: ClosedRange<CGFloat> = 2...4
-    static let firstSprinkle: CGFloat = 3
-    static let grainsPerSprinkle = 4
     /// Grains a fallen item throws, and how many may be in the air at once:
     /// a stampede over the beach must not become a sandstorm.
     static let grainsPerItem = 6...18
@@ -98,35 +91,14 @@ struct Beach {
     // MARK: Time
 
     /// Moves the beach on: items come up and a new one is raised when its
-    /// time comes, crabs walk, the Sandman scatters his sand, and whatever the
-    /// cat or the pointer crosses falls. Returns the grains thrown up, by the
-    /// Sandman and by what fell, at most `room` of them.
+    /// time comes, crabs walk, and whatever the cat or the pointer crosses
+    /// falls. Returns the grains thrown up by what fell, at most `room`.
     mutating func advance(by dt: CGFloat, size: CGSize, intensity: SnowIntensity,
                           obstacles: [CGRect], room: Int,
                           using random: inout some RandomNumberGenerator) -> [Snowflake] {
         build(by: dt, size: size, intensity: intensity, obstacles: obstacles, using: &random)
         roam(by: dt, size: size, intensity: intensity, obstacles: obstacles, using: &random)
-        var grains = sprinkle(by: dt, size: size, room: room, using: &random)
-        grains += trample(obstacles: obstacles, size: size, room: room - grains.count,
-                          using: &random)
-        return grains
-    }
-
-    /// Now and then the Sandman, if the beach has one standing, throws a pinch
-    /// of sand up from his outstretched hand.
-    private mutating func sprinkle(by dt: CGFloat, size: CGSize, room: Int,
-                                   using random: inout some RandomNumberGenerator) -> [Snowflake] {
-        sprinkleClock += dt
-        guard sprinkleClock >= sprinkleDue else { return [] }
-        sprinkleClock = 0
-        sprinkleDue = CGFloat.random(in: Self.sprinkleInterval, using: &random)
-        guard let man = items.first(where: { $0.kind == .sandman && $0.age >= $0.settleTime })
-        else { return [] }
-        var grains: [Snowflake] = []
-        throwSand(over: man.handX...man.handX,
-                  from: groundLine(in: size) - man.height * BeachItem.handHeight, up: 0,
-                  count: Self.grainsPerSprinkle, room: room, into: &grains, using: &random)
-        return grains
+        return trample(obstacles: obstacles, size: size, room: room, using: &random)
     }
 
     /// Items come up on a timer, one at a time, until the screen holds as

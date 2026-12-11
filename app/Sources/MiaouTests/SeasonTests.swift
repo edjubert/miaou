@@ -95,11 +95,11 @@ final class SeasonTests: XCTestCase {
         XCTAssertFalse(placeholder.contains(english))
         XCTAssertFalse(placeholder.contains(french))
         for word in ["sandcastles", "parasols", "deckchairs", "surfboards", "beach balls",
-                     "seashells", "crabs", "Sandman"] {
+                     "seashells", "crabs", "ice-cream"] {
             XCTAssertTrue(english.contains(word), "\(word) is missing from: \(english)")
         }
         for word in ["châteaux de sable", "parasols", "transats", "surfs", "ballons de plage",
-                     "coquillages", "crabes", "marchand de sable"] {
+                     "coquillages", "crabes", "marchand de glaces"] {
             XCTAssertTrue(french.contains(word), "\(word) est absent de : \(french)")
         }
         XCTAssertNotEqual(english, french)

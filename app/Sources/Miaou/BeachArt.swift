@@ -21,6 +21,11 @@ enum BeachArt {
     static let canvas = CGColor(red: 0.98, green: 0.97, blue: 0.92, alpha: 1)
     /// Pale pink: the inside of a shell, a face.
     static let peach = CGColor(red: 0.97, green: 0.80, blue: 0.72, alpha: 1)
+    /// Tyres, frames, posts and hair: nearly black.
+    static let ink = CGColor(red: 0.16, green: 0.14, blue: 0.14, alpha: 0.95)
+    /// A pale halo under the ink: nothing on a white window, an edge on a dark
+    /// wallpaper, where black wheels would vanish.
+    static let halo = CGColor(red: 1, green: 1, blue: 1, alpha: 0.3)
     /// Plastic and dyed canvas: vivid on purpose, nothing else on the beach is.
     static let toyColours: [CGColor] = [
         CGColor(red: 0.92, green: 0.17, blue: 0.20, alpha: 1),   // red
@@ -51,6 +56,7 @@ enum BeachArt {
         let marks: CGPath
         let canvas: CGPath
         let peach: CGPath
+        let ink: CGPath
         /// Vivid things, one path per colour of `toyColours`.
         let plastic: [CGPath]
         let tint: CGPath
@@ -79,8 +85,8 @@ enum BeachArt {
             }
         }
         return Paths(light: layers.light, shade: layers.shade, marks: layers.marks,
-                     canvas: layers.canvas, peach: layers.peach, plastic: layers.plastic,
-                     tint: layers.tint)
+                     canvas: layers.canvas, peach: layers.peach, ink: layers.ink,
+                     plastic: layers.plastic, tint: layers.tint)
     }
 
     /// The strip of sand along the bottom edge: just deep enough to plant the
@@ -156,6 +162,8 @@ enum BeachArt {
         var canvas: [[Unit]] = []
         /// Pale pink.
         var peach: [[Unit]] = []
+        /// Nearly black.
+        var ink: [[Unit]] = []
         /// Vivid plastic or dyed canvas, in the colour `colour` picks.
         var plastic: [[Unit]] = []
         /// Vivid pieces of another colour than the main one: a second wedge of
@@ -181,7 +189,8 @@ enum BeachArt {
     /// The paths being drawn, one per layer.
     private struct Layers {
         let light = CGMutablePath(), shade = CGMutablePath(), marks = CGMutablePath()
-        let canvas = CGMutablePath(), peach = CGMutablePath(), tint = CGMutablePath()
+        let canvas = CGMutablePath(), peach = CGMutablePath(), ink = CGMutablePath()
+        let tint = CGMutablePath()
         let plastic = BeachArt.toyColours.map { _ in CGMutablePath() }
 
         func paint(_ drawing: Sketch, in frame: Frame) {
@@ -190,6 +199,7 @@ enum BeachArt {
             drawing.marks.forEach { BeachArt.add($0, in: frame, to: marks) }
             drawing.canvas.forEach { BeachArt.add($0, in: frame, to: canvas) }
             drawing.peach.forEach { BeachArt.add($0, in: frame, to: peach) }
+            drawing.ink.forEach { BeachArt.add($0, in: frame, to: ink) }
             drawing.plastic.forEach {
                 BeachArt.add($0, in: frame, to: plastic[drawing.colour % plastic.count])
             }
@@ -248,7 +258,12 @@ enum BeachArt {
         case .surfboard: return surfboard(seed: item.seed)
         case .ball: return ball(seed: item.seed)
         case .shells: return shells(seed: item.seed)
-        case .sandman: return sandman(facesRight: item.facesRight)
+        case .iceCream:
+            // The tricycle faces left, or right when the seed is odd: the
+            // picture is then turned round, shade included.
+            let turned = item.seed % 2 != 0
+            let drawing = iceCream(seed: item.seed, aspect: item.width / item.height, turned: turned)
+            return turned ? mirrored(drawing) : drawing
         }
     }
 
@@ -258,12 +273,15 @@ enum BeachArt {
     }
 
     /// A straight bar of the given width from `a` to `b`, a touch longer at
-    /// both ends when asked, so bars end to end leave no gap.
-    private static func bar(_ a: Unit, _ b: Unit, width: CGFloat, extend: CGFloat = 0) -> [Unit] {
-        let du = b.u - a.u, dv = b.v - a.v
+    /// both ends when asked, so bars end to end leave no gap. Given the
+    /// item's width over its height, the bar is as thick whichever way it
+    /// runs; without it the unit square is taken for a square.
+    private static func bar(_ a: Unit, _ b: Unit, width: CGFloat, extend: CGFloat = 0,
+                            aspect: CGFloat = 1) -> [Unit] {
+        let du = (b.u - a.u) * aspect, dv = b.v - a.v
         let length = max(0.0001, (du * du + dv * dv).squareRoot())
-        let (tu, tv) = (du / length * extend, dv / length * extend)
-        let (nu, nv) = (-dv / length * width / 2, du / length * width / 2)
+        let (tu, tv) = (du / length * extend / aspect, dv / length * extend)
+        let (nu, nv) = (-dv / length * width / 2 / aspect, du / length * width / 2)
         let from = (u: a.u - tu, v: a.v - tv), to = (u: b.u + tu, v: b.v + tv)
         return [(from.u + nu, from.v + nv), (to.u + nu, to.v + nv),
                 (to.u - nu, to.v - nv), (from.u - nu, from.v - nv)]
@@ -666,32 +684,127 @@ enum BeachArt {
         return sketch
     }
 
-    /// The Sandman, facing right and mirrored to face left: a long blue robe, a
-    /// bent pointed hat with a yellow pom-pom, a white beard, and on his back a
-    /// sack of sand, the arm that scatters it stretched out in front.
-    private static func sandman(facesRight: Bool) -> Sketch {
-        // Blue and yellow, out of the vivid colours.
-        let blue = 1, yellow = 2
-        var sketch = Sketch(colour: blue)
-        let head: [Unit] = ellipse(at: (0.06, 0.64), rx: 0.15, ry: 0.075)
-        sketch.shade = [ellipse(at: (-0.3, 0.5), rx: 0.2, ry: 0.14)]
-        sketch.plastic = [
-            [(-0.3, 0.04), (0.3, 0.04), (0.22, 0.56), (-0.22, 0.56)],
-            bar((0.14, 0.52), (BeachItem.handReach, BeachItem.handHeight), width: 0.1),
-            [(-0.12, 0.7), (0.24, 0.7), (0.14, 0.82), (0, 0.93), (-0.2, 0.99), (-0.3, 0.92), (-0.1, 0.86)],
+    /// An ice-cream tricycle parked on the sand, seen from the side and facing
+    /// left: a bicycle front, behind which a freezer box rides on its own
+    /// wheel under a striped canopy with a scalloped edge, and on top of it
+    /// all a big cone, two scoops and a cherry.
+    private static func iceCream(seed: Int, aspect: CGFloat, turned: Bool) -> Sketch {
+        let main = colour(of: seed)
+        let other = (main + 1) % toyColours.count
+        let red = 0
+        var sketch = Sketch(colour: main)
+        // Sizes are shares of the height: a circle is narrower in `u`.
+        func wide(_ size: CGFloat) -> CGFloat { size / aspect }
+        func round(_ centre: Unit, _ radius: CGFloat) -> [Unit] {
+            ellipse(at: centre, rx: wide(radius), ry: radius)
+        }
+        func rod(_ a: Unit, _ b: Unit, _ width: CGFloat = 0.022) -> [Unit] {
+            bar(a, b, width: width, aspect: aspect)
+        }
+        // A bicycle wheel: a tyre of short bars, three diameters of spokes, a hub.
+        func wheel(at centre: Unit, radius: CGFloat) -> [[Unit]] {
+            let steps = 24
+            func rim(_ step: Int) -> Unit {
+                let angle = CGFloat(step) / CGFloat(steps) * 2 * .pi
+                return (centre.u + cos(angle) * wide(radius), centre.v + sin(angle) * radius)
+            }
+            var parts: [[Unit]] = (0..<steps).map { rod(rim($0), rim($0 + 1), 0.026) }
+            parts += [0, 4, 8].map { rod(rim($0), rim($0 + 12), 0.012) }
+            parts.append(round(centre, 0.024))
+            return parts
+        }
+        let wheelRadius: CGFloat = 0.13
+        let front: Unit = (-0.38, wheelRadius), rear: Unit = (0.28, wheelRadius)
+        sketch.ink = wheel(at: front, radius: wheelRadius) + wheel(at: rear, radius: wheelRadius)
+        sketch.ink += [
+            rod(front, (-0.35, 0.42)),                  // the fork and the steering column
+            rod((-0.41, 0.43), (-0.3, 0.45)),           // the handlebar
+            rod((-0.35, 0.38), (-0.12, 0.2)),           // the frame, down to the box
+            rod((-0.14, 0.2), (0.49, 0.2), 0.03),       // the chassis under the box
+            rod((-0.08, 0.47), (-0.08, 0.58), 0.016),   // the posts of the canopy
+            rod((0.47, 0.47), (0.47, 0.58), 0.016),
         ]
-        sketch.extras = [(yellow, ellipse(at: (-0.28, 0.955), rx: 0.08, ry: 0.04))]
-        sketch.peach = [head, ellipse(at: (BeachItem.handReach, BeachItem.handHeight), rx: 0.07, ry: 0.035)]
-        sketch.canvas = [[(-0.02, 0.63), (0.26, 0.63), (0.22, 0.52), (0.14, 0.44), (0.06, 0.52)]]
-        sketch.marks = [
-            [(-0.2, 0), (-0.02, 0), (-0.02, 0.05), (-0.2, 0.05)],
-            [(0.02, 0), (0.22, 0), (0.22, 0.05), (0.02, 0.05)],
-            [(-0.27, 0.3), (0.27, 0.3), (0.26, 0.34), (-0.26, 0.34)],
-            [(-0.26, 0.62), (-0.18, 0.62), (-0.18, 0.67), (-0.26, 0.67)],
-            ellipse(at: (0.14, 0.66), rx: 0.03, ry: 0.015),
-        ]
-        sketch.tint = [[(0.1, 0.04), (0.3, 0.04), (0.22, 0.56), (0.1, 0.56)]]
-        return facesRight ? sketch : mirrored(sketch)
+
+        // The freezer box: its colour, a white lid, a round badge with a scoop.
+        sketch.plastic = [[(-0.1, 0.21), (0.49, 0.21), (0.49, 0.44), (-0.1, 0.44)]]
+        sketch.canvas = [[(-0.11, 0.43), (0.5, 0.43), (0.5, 0.47), (-0.11, 0.47)],
+                         round((0.2, 0.32), 0.06)]
+        sketch.extras = [(other, round((0.2, 0.32), 0.037))]
+        // The light comes from the left, whichever way the cart faces: the
+        // shade is drawn on the left of a picture that is going to be turned.
+        sketch.tint = [turned ? [(-0.1, 0.21), (0.01, 0.21), (0.01, 0.44), (-0.1, 0.44)]
+                              : [(0.38, 0.21), (0.49, 0.21), (0.49, 0.44), (0.38, 0.44)]]
+
+        // The canopy: ribs of its colour and of white, sloping at both ends,
+        // the valance hanging in scallops under the hem.
+        let (left, right, hem, ridge): (CGFloat, CGFloat, CGFloat, CGFloat) = (-0.2, 0.5, 0.58, 0.66)
+        func roof(_ u: CGFloat) -> CGFloat {
+            min(ridge, hem + (u - left) * 1.2, hem + (right - u) * 1.6)
+        }
+        let ribs = 8
+        for rib in 0..<ribs {
+            let from = left + (right - left) * CGFloat(rib) / CGFloat(ribs)
+            let to = left + (right - left) * CGFloat(rib + 1) / CGFloat(ribs)
+            var cloth: [Unit] = [(from, hem)]
+            for step in 0...3 {
+                let u = from + (to - from) * CGFloat(step) / 3
+                cloth.append((u, roof(u)))
+            }
+            cloth.append((to, hem))
+            for step in 1..<6 {
+                let u = to - (to - from) * CGFloat(step) / 6
+                cloth.append((u, hem - 0.045 * sin(CGFloat.pi * CGFloat(step) / 6)))
+            }
+            if rib % 2 == 0 {
+                sketch.plastic.append(cloth)
+            } else {
+                sketch.canvas.append(cloth)
+            }
+            if turned ? rib < 2 : rib >= ribs - 2 { sketch.tint.append(cloth) }
+        }
+
+        // The ice cream on the roof, as big as the cart can carry.
+        let sx = (left + right) / 2
+        sketch.ink.append(rod((sx, 0.655), (sx, 0.68), 0.016))
+        // A waffle cone, as wide as a scoop: tan, with a diamond grid of two
+        // lines crossing each way.
+        let (rim, tip, half): (CGFloat, CGFloat, CGFloat) = (0.8, 0.67, 0.058)
+        func edge(_ side: CGFloat, _ t: CGFloat) -> Unit {
+            (sx + side * wide(half) * (1 - t), rim - (rim - tip) * t)
+        }
+        sketch.shade = [[edge(-1, 0), edge(1, 0), edge(0, 1)]]
+        for (a, b) in [(edge(-1, 0), edge(1, 0.5)), (edge(-1, 0.5), edge(1, 1)),
+                       (edge(1, 0), edge(-1, 0.5)), (edge(1, 0.5), edge(-1, 1))] {
+            sketch.marks.append(bar(a, b, width: 0.01, aspect: aspect))
+        }
+        // A scoop is a dome over a wavy skirt, the waves rounded.
+        func scoop(_ centre: Unit, _ radius: CGFloat) -> [Unit] {
+            let shoulder = centre.v + 0.15 * radius
+            var points: [Unit] = (0...14).map { step in
+                let angle = CGFloat.pi * CGFloat(step) / 14
+                return (centre.u + cos(angle) * wide(radius), shoulder + sin(angle) * radius)
+            }
+            for step in 0...20 {
+                let along = CGFloat(step) / 20
+                let wave = 0.5 + 0.5 * cos(along * 6 * .pi)
+                points.append((centre.u - wide(radius) + 2 * wide(radius) * along,
+                               shoulder - 0.12 * radius - 0.26 * radius * wave))
+            }
+            return points
+        }
+        // The lower scoop's skirt overlaps the rim of the cone, the upper one's
+        // the lower scoop's dome: no daylight between them.
+        let lower = scoop((sx, 0.794), 0.064), upper = scoop((sx, 0.86), 0.053)
+        // A drop of the lower scoop runs down the cone, and a cherry crowns it all.
+        let drop = (u: sx + wide(0.036), v: CGFloat(0.77))
+        sketch.extras += [(other, lower),
+                          (other, [(drop.u - wide(0.009), 0.805), (drop.u + wide(0.009), 0.805),
+                                   (drop.u + wide(0.009), drop.v), (drop.u - wide(0.009), drop.v)]),
+                          (other, round((drop.u, drop.v), 0.013)),
+                          (red, round((sx, 0.933), 0.024))]
+        sketch.canvas.append(upper)
+        sketch.tint += [clip(lower, from: sx + wide(0.028)), clip(upper, from: sx + wide(0.022))]
+        return sketch
     }
 
     /// The same sketch, turned round: what was on the left is on the right.
@@ -703,6 +816,7 @@ enum BeachArt {
         turned.marks = sketch.marks.map(flip)
         turned.canvas = sketch.canvas.map(flip)
         turned.peach = sketch.peach.map(flip)
+        turned.ink = sketch.ink.map(flip)
         turned.plastic = sketch.plastic.map(flip)
         turned.extras = sketch.extras.map { ($0.colour, flip($0.polygon)) }
         turned.tint = sketch.tint.map(flip)

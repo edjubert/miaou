@@ -3,7 +3,8 @@ import QuartzCore
 
 /// The Core Animation layers of the summer beach, back to front: the items
 /// (castles in three tones, a layer per vivid colour, then pale pink and white
-/// canvas, the dark details on top of those, and a shade over all of it), the
+/// canvas, black for tyres and frames on a pale halo, the dark details on top
+/// of those, and a shade over all of it), the
 /// strip of sand that plants them, and the crabs on the front of it. `SnowView` owns one and keeps it empty under any other weather.
 ///
 /// The still things are redrawn when the beach says it changed; the crabs
@@ -14,6 +15,8 @@ final class BeachLayers {
     private let plastic = BeachArt.toyColours.map { BeachLayers.layer(fill: $0) }
     private let peach = BeachLayers.layer(fill: BeachArt.peach)
     private let canvas = BeachLayers.layer(fill: BeachArt.canvas, edge: BeachArt.outline)
+    private let inkHalo = BeachLayers.layer(fill: BeachArt.halo, edge: BeachArt.halo, width: 1.4)
+    private let ink = BeachLayers.layer(fill: BeachArt.ink)
     private let marks = BeachLayers.layer(fill: BeachArt.dampSand)
     private let tint = BeachLayers.layer(fill: BeachArt.shadow)
     private let floor = BeachLayers.layer(fill: BeachArt.floorSand)
@@ -28,7 +31,7 @@ final class BeachLayers {
 
     /// Every layer, back to front.
     private var all: [CAShapeLayer] {
-        [light, shade] + plastic + [peach, canvas, marks, tint, floor, crabLimbs, crabShell, crabEyes]
+        [light, shade] + plastic + [peach, canvas, inkHalo, ink, marks, tint, floor, crabLimbs, crabShell, crabEyes]
     }
 
     /// The grains a fallen item throws up: one small disc per tone of sand.
@@ -74,6 +77,8 @@ final class BeachLayers {
             for (index, shape) in plastic.enumerated() { shape.path = paths.plastic[index] }
             peach.path = paths.peach
             canvas.path = paths.canvas
+            inkHalo.path = paths.ink
+            ink.path = paths.ink
             marks.path = paths.marks
             tint.path = paths.tint
             floor.path = BeachArt.floor(width: size.width, bottom: size.height, depth: beach.depth)

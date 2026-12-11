@@ -157,51 +157,6 @@ final class BeachTests: XCTestCase {
                              beach.items.filter { !$0.kind.isCastle }.count / 2)
     }
 
-    /// A beach with a Sandman standing on it, found by trying a few.
-    private func beachWithASandman() -> Beach? {
-        for seed in 1...40 {
-            var beach = Beach(petHeight: cat)
-            run(&beach, seconds: 15 * 60, size: wide, intensity: .blizzard, seed: UInt64(seed))
-            if beach.items.contains(where: { $0.kind == .sandman }) { return beach }
-        }
-        return nil
-    }
-
-    /// The Sandman scatters a pinch of sand from his outstretched hand every
-    /// few seconds, and the beach throws sand on no other occasion.
-    func testTheSandmanScattersAPinchOfSand() throws {
-        var beach = try XCTUnwrap(beachWithASandman(), "no Sandman on forty beaches")
-        let man = try XCTUnwrap(beach.items.first { $0.kind == .sandman })
-        var random = Seeded(state: 77)
-        var pinches = 0
-        let ground = beach.groundLine(in: wide)
-        for _ in 0..<(30 * 20) {
-            let thrown = step(&beach, &random, size: wide, intensity: .blizzard)
-            guard !thrown.isEmpty else { continue }
-            pinches += 1
-            XCTAssertEqual(thrown.count, Beach.grainsPerSprinkle)
-            for grain in thrown {
-                XCTAssertEqual(grain.x, man.handX, accuracy: 0.001, "the sand does not leave his hand")
-                XCTAssertLessThanOrEqual(grain.y, ground - man.height * BeachItem.handHeight + 0.001)
-                XCTAssertGreaterThan(grain.y, ground - man.height * BeachItem.handHeight - 1.001)
-                XCTAssertLessThan(grain.velocityY, 0)
-            }
-        }
-        // Every two to four seconds, over twenty.
-        XCTAssertGreaterThanOrEqual(pinches, 4)
-        XCTAssertLessThanOrEqual(pinches, 10)
-
-        // Nobody scatters sand on a beach without him.
-        var empty = Beach(petHeight: cat)
-        var other = Seeded(state: 5)
-        for _ in 0..<(30 * 20 * 60) {
-            let thrown = step(&empty, &other, size: wide, intensity: .blizzard)
-            if !thrown.isEmpty {
-                XCTAssertTrue(empty.items.contains { $0.kind == .sandman }, "sand from nowhere")
-            }
-        }
-    }
-
     /// A screen that gets narrower leaves its far items behind, and the beach
     /// changes, so the view draws it again.
     func testItemsBeyondANarrowerScreenAreLeftBehind() {
@@ -459,9 +414,7 @@ final class BeachTests: XCTestCase {
             field.advance(by: 1 / 30, size: screen, intensity: .snow, using: &random)
         }
         XCTAssertFalse(field.beach.items.isEmpty)
-        // Nothing falls on the beach. A Sandman, if there is one, scatters a
-        // pinch now and then, which is all there can be in the air.
-        XCTAssertLessThanOrEqual(field.flakes.count, Beach.grainsPerSprinkle)
+        XCTAssertTrue(field.flakes.isEmpty, "nothing falls on the beach")
 
         let target = field.beach.items[0]
         field.advance(by: 1 / 30, size: screen, intensity: .snow, obstacles: [stripe(in: target)],
@@ -469,20 +422,15 @@ final class BeachTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(field.puffs, 6)
         let lowest = field.beach.crabGround(in: screen)
         var airborne = 0
-        var landed = false
-        // A pinch from the Sandman is never two seconds from the last, and a
-        // grain stays in the air less than a second: once the fallen item's
-        // sand is down, the air clears between two pinches.
-        for frame in 0..<240 {
+        for _ in 0..<90 {
             field.advance(by: 1 / 30, size: screen, intensity: .snow, using: &random)
             for grain in field.flakes {
                 XCTAssertLessThanOrEqual(grain.y, lowest + 0.001, "a grain went into the floor")
             }
             airborne = max(airborne, field.puffs)
-            if frame > 40, field.puffs == 0 { landed = true }
         }
         XCTAssertGreaterThanOrEqual(airborne, 6)
-        XCTAssertTrue(landed, "the sand never landed")
+        XCTAssertEqual(field.puffs, 0, "the sand lands and is gone")
     }
 
     private func layer(of view: SnowView, filledWith colour: CGColor) -> CAShapeLayer? {
@@ -516,8 +464,7 @@ final class BeachTests: XCTestCase {
         XCTAssertFalse(castles.isNull, "no castle after a minute and a half")
         XCTAssertLessThanOrEqual(castles.height, cat + 0.01, "a castle taller than the cat")
         XCTAssertEqual(floor.frame, view.bounds)
-        XCTAssertLessThanOrEqual(view.flakeLayerCount, Beach.grainsPerSprinkle,
-                                 "nothing falls on the beach but a Sandman's pinch")
+        XCTAssertEqual(view.flakeLayerCount, 0, "nothing falls on the beach")
 
         // The cat crosses the whole beach: everything goes, the grains fly.
         view.obstacles = [CGRect(x: 0, y: size.height - 40, width: size.width, height: 40)]
