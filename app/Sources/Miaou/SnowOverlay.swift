@@ -538,11 +538,13 @@ final class SnowView: NSView {
         stemLayer.lineWidth = 1.4
         stemLayer.lineCap = .round
         stemLayer.frame = bounds
-        layer?.addSublayer(stemLayer)
         for shape in grass + blooms {
             shape.frame = bounds
             layer?.addSublayer(shape)
         }
+        // The stems go in last: added before the blades they were drawn
+        // under the dense lawn and never showed.
+        layer?.addSublayer(stemLayer)
     }
 
     /// One colour of grass: stroked, so a blade reads as a line rather than
