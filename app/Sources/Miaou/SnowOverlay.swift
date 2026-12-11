@@ -508,8 +508,6 @@ final class SnowView: NSView {
     /// some of them in four colours.
     private var growthLayers: [CAShapeLayer] = []
     private var bloomLayers: [CAShapeLayer] = []
-    /// The stems the heads sit on: one colour for all of them, and thin.
-    private let stemLayer = CAShapeLayer()
     private var flakeLayers: [CALayer] = []
     private var sinceBankUpdate: CGFloat = 1
 
@@ -533,18 +531,10 @@ final class SnowView: NSView {
         let blooms = Self.bloomColours.map(Self.bloomLayer)
         growthLayers = grass
         bloomLayers = blooms
-        // Filled rather than stroked: the heads prove a fill draws, and a
-        // stroked hairline did not.
-        stemLayer.fillColor = CGColor(red: 0.58, green: 0.88, blue: 0.46, alpha: 1)
-        stemLayer.strokeColor = nil
-        stemLayer.frame = bounds
         for shape in grass + blooms {
             shape.frame = bounds
             layer?.addSublayer(shape)
         }
-        // The stems go in last: added before the blades they were drawn
-        // under the dense lawn and never showed.
-        layer?.addSublayer(stemLayer)
     }
 
     /// One colour of grass: stroked, so a blade reads as a line rather than
@@ -578,7 +568,6 @@ final class SnowView: NSView {
         bankLayer.frame = bounds
         growthLayers.forEach { $0.frame = bounds }
         bloomLayers.forEach { $0.frame = bounds }
-        stemLayer.frame = bounds
         CATransaction.commit()
     }
 
@@ -696,7 +685,6 @@ final class SnowView: NSView {
         let bottom = bounds.height
         switch weather {
         case .snow:
-            stemLayer.path = nil
             growthLayers.forEach { $0.path = nil }
             bloomLayers.forEach { $0.path = nil }
             bankLayer.path = Self.bankPath(heights: heights, columnWidth: column,
@@ -714,8 +702,6 @@ final class SnowView: NSView {
             // shrinks with the lawn, and comes back at the same pace.
             let bed = field
             let left: (CGFloat) -> CGFloat = { bed.grassLeft(at: $0) }
-            stemLayer.path = Self.stemPath(blooms: field.blooms, tall: tall,
-                                           bottom: bottom, left: left)
             for (index, shape) in bloomLayers.enumerated() {
                 shape.path = Self.flowerPath(blooms: field.blooms, tall: tall,
                                              bottom: bottom, colour: index,
@@ -723,7 +709,6 @@ final class SnowView: NSView {
             }
         case .none, .rain:
             bankLayer.path = nil
-            stemLayer.path = nil
             growthLayers.forEach { $0.path = nil }
             bloomLayers.forEach { $0.path = nil }
         }
@@ -823,19 +808,6 @@ final class SnowView: NSView {
         // buried in the lawn has none. Every flower keeps its own height.
         let lift = 1.08 + CGFloat(abs(Self.mix(bloom.variant &+ Int(bloom.x))) % 47) / 100
         return tall * lift
-    }
-
-    /// The stems: one line per flower, from the ground up to its head.
-    static func stemPath(blooms: [SnowField.Bloom], tall: CGFloat, bottom: CGFloat,
-                         left: (CGFloat) -> CGFloat = { _ in 1 }) -> CGPath {
-        let path = CGMutablePath()
-        for bloom in blooms {
-            let height = Self.stemHeight(bloom: bloom, tall: tall) * left(bloom.x)
-            guard height > 0.5 else { continue }
-            path.addRect(CGRect(x: bloom.x - 1, y: bottom - height,
-                                width: 2, height: height))
-        }
-        return path
     }
 
     /// One flower head: a buttercup, four petals, a star, or a tulip cup.
