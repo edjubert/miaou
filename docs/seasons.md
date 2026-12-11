@@ -62,8 +62,8 @@ so the southern hemisphere simply gets the northern calendar for now.
   the colours they had in the heap.
 - Halloween is a night, not a particle. A tombstone comes up first, then a hand
   for a zombie, then the body: a skeleton has no hand and climbs straight out
-  behind its stone. The stone stays where it opened, whatever becomes of what
-  climbed out of it, up to eight of them making room for the next. A touch
+  behind its stone. The stone stays where it opened until the cat or the pointer
+  walks through it and smashes it, up to eight of them making room for the next. A touch
   bursts a zombie in a cloud of red and leaves a skeleton in a heap of bones
   that fades on its own, and the cat is painted green by its own ramp.
 - The spring bed is not a snow bank. The petals grow tufts of grass, one

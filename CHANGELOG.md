@@ -62,7 +62,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   lifted.
 - **Halloween**: tombstones come up along the bottom edge, each followed by a
   zombie that claws its way out (a hand first, then the body) or a skeleton that
-  climbs straight out, and the stone stays where it opened. A touch bursts a
+  climbs straight out, and the stone stays where it opened until the cat or the
+  pointer smashes it on the way through. A touch bursts a
   zombie in a cloud of red and leaves a skeleton in a heap of bones that fades
   away on its own. Bats and witches cross the sky, spiders come down their white
   thread, hang, and climb back up, and the cat is painted in a green ramp of its

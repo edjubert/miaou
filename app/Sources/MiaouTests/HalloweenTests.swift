@@ -143,6 +143,23 @@ final class HalloweenTests: XCTestCase {
         XCTAssertTrue(touched.bursts.isEmpty == false || touched.graves.isEmpty)
     }
 
+    /// A stone that the cat walks through is smashed: it goes, and the grave it
+    /// opened is untouched.
+    func testAStoneIsSmashedWhenTheCatPasses() {
+        var night = Halloween(petHeight: 78)
+        run(&night, seconds: 12)
+        guard let stone = night.stones.first else {
+            return XCTFail("no tombstone came up")
+        }
+        let before = night.stones.count
+        let paw = CGRect(x: stone.x - 10, y: screen.height - 30, width: 20, height: 30)
+        run(&night, seconds: 0.2, obstacles: [paw])
+        XCTAssertFalse(night.stones.contains { abs($0.x - stone.x) < 0.001 },
+                       "the stone is gone")
+        XCTAssertEqual(night.stones.count, before - 1)
+        XCTAssertFalse(night.graves.isEmpty, "the grave it opened is still there")
+    }
+
     /// A desktop change takes the whole night with it.
     func testClearingTheNightLeavesNothing() {
         var night = Halloween(petHeight: 78)

@@ -173,6 +173,19 @@ struct Halloween {
                 graves[index].x = min(max(margin, graves[index].x), size.width - margin)
             }
         }
+        // The cat or the pointer smashes the tombstones it walks through: the
+        // stone goes, whatever still climbs out of it stays.
+        if !obstacles.isEmpty {
+            let stoneHeight = height
+            let width = stoneHeight * 0.5
+            stones.removeAll { stone in
+                obstacles.contains {
+                    $0.maxY > size.height - stoneHeight * 0.5
+                        && $0.minX <= stone.x + width / 2 + 4
+                        && stone.x - width / 2 - 4 <= $0.maxX
+                }
+            }
+        }
         // The cat or the pointer: a zombie bursts, a skeleton comes apart.
         var survivors: [Grave] = []
         survivors.reserveCapacity(graves.count)
