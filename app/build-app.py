@@ -61,7 +61,7 @@ def project(identity, team):
                    defaultConfigurationIsVisible="0", defaultConfigurationName="Release")
 
     shared = sorted((APP / "Shared").glob("*.swift"))
-    app_sources = sorted((APP / "Sources/Miaou").glob("*.swift")) + shared
+    app_sources = sorted((APP / "Sources/Miaou").rglob("*.swift")) + shared
     widget_sources = [APP / "Widget/MiaouWidget.swift"] + shared + [
         APP / "Sources/Miaou" / name for name in [
             "L10n.swift", "MistralLogo.swift", "PetGlyph.swift", "SantaHat.swift",
