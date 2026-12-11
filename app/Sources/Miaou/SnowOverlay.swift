@@ -508,6 +508,9 @@ final class SnowView: NSView {
     /// some of them in four colours.
     private var growthLayers: [CAShapeLayer] = []
     private var bloomLayers: [CAShapeLayer] = []
+    /// The stems: thin, green, and drawn before the grass so the blades pass
+    /// in front of them.
+    private let stemLayer = CAShapeLayer()
     private var flakeLayers: [CALayer] = []
     private var sinceBankUpdate: CGFloat = 1
 
@@ -527,6 +530,12 @@ final class SnowView: NSView {
         bankLayer.strokeColor = nil
         bankLayer.frame = bounds
         layer?.addSublayer(bankLayer)
+        stemLayer.fillColor = nil
+        stemLayer.strokeColor = CGColor(red: 0.45, green: 0.72, blue: 0.34, alpha: 0.95)
+        stemLayer.lineWidth = 1
+        stemLayer.lineCap = .round
+        stemLayer.frame = bounds
+        layer?.addSublayer(stemLayer)
         let grass = Self.grassColours.map(Self.grassLayer)
         let blooms = Self.bloomColours.map(Self.bloomLayer)
         growthLayers = grass
@@ -566,6 +575,7 @@ final class SnowView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         bankLayer.frame = bounds
+        stemLayer.frame = bounds
         growthLayers.forEach { $0.frame = bounds }
         bloomLayers.forEach { $0.frame = bounds }
         CATransaction.commit()
@@ -685,6 +695,7 @@ final class SnowView: NSView {
         let bottom = bounds.height
         switch weather {
         case .snow:
+            stemLayer.path = nil
             growthLayers.forEach { $0.path = nil }
             bloomLayers.forEach { $0.path = nil }
             bankLayer.path = Self.bankPath(heights: heights, columnWidth: column,
@@ -702,6 +713,8 @@ final class SnowView: NSView {
             // shrinks with the lawn, and comes back at the same pace.
             let bed = field
             let left: (CGFloat) -> CGFloat = { bed.grassLeft(at: $0) }
+            stemLayer.path = Self.stemPath(blooms: field.blooms, tall: tall,
+                                           bottom: bottom, left: left)
             for (index, shape) in bloomLayers.enumerated() {
                 shape.path = Self.flowerPath(blooms: field.blooms, tall: tall,
                                              bottom: bottom, colour: index,
@@ -709,6 +722,7 @@ final class SnowView: NSView {
             }
         case .none, .rain:
             bankLayer.path = nil
+            stemLayer.path = nil
             growthLayers.forEach { $0.path = nil }
             bloomLayers.forEach { $0.path = nil }
         }
@@ -799,12 +813,6 @@ final class SnowView: NSView {
             // head is centred half its size above.
             let head = bottom - Self.stemHeight(bloom: bloom, tall: tall) * kept
             let y = head - size / 2
-            // The stem is a bar from the ground up to the head, added to the
-            // head's own path: one layer per colour already carries both, so
-            // the two can never drift apart. The height is measured down from
-            // the head to the bottom edge, which is positive in this y-down
-            // space; an empty rect would vanish instead of drawing.
-            path.addRect(CGRect(x: bloom.x - 1, y: head, width: 2, height: bottom - head))
             path.addPath(Self.flower(shape: shape, at: CGPoint(x: bloom.x, y: y), size: size))
         }
         return path
@@ -819,6 +827,20 @@ final class SnowView: NSView {
         // inside the lawn hides its own stem.
         let lift = 1.35 + CGFloat(abs(Self.mix(bloom.variant &+ Int(bloom.x))) % 61) / 100
         return tall * lift
+    }
+
+    /// The stems: one thin line per flower, from the ground up to its head,
+    /// on the same height the head is drawn at.
+    static func stemPath(blooms: [SnowField.Bloom], tall: CGFloat, bottom: CGFloat,
+                         left: (CGFloat) -> CGFloat = { _ in 1 }) -> CGPath {
+        let path = CGMutablePath()
+        for bloom in blooms {
+            let height = Self.stemHeight(bloom: bloom, tall: tall) * left(bloom.x)
+            guard height > 0.5 else { continue }
+            path.move(to: CGPoint(x: bloom.x, y: bottom))
+            path.addLine(to: CGPoint(x: bloom.x, y: bottom - height))
+        }
+        return path
     }
 
     /// One flower head: a buttercup, four petals, a star, or a tulip cup.

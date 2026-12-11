@@ -115,18 +115,22 @@ final class SnowTests: XCTestCase {
         XCTAssertGreaterThan(field.grass, 25)
     }
 
-    /// A head on its own floats: the stem has to reach the ground, and only
-    /// the flower's own path can carry it, since one layer holds one colour.
-    func testFlowerStemReachesTheGround() {
+    /// A head on its own floats: its stem is its own thin line, from the
+    /// ground up to where the head sits, and it follows the grass under it.
+    func testTheStemReachesTheGroundAndStopsAtItsHead() {
         let bloom = SnowField.Bloom(x: 120, variant: 0, age: 2)
+        let tall: CGFloat = 40
         let bottom: CGFloat = 900
-        let path = SnowView.flowerPath(blooms: [bloom], tall: 40, bottom: bottom,
-                                      colour: 0, of: 4)
-        XCTAssertGreaterThan(path.boundingBox.height, 40, "the stem stands under the head")
+        let path = SnowView.stemPath(blooms: [bloom], tall: tall, bottom: bottom)
         XCTAssertEqual(path.boundingBox.maxY, bottom, accuracy: 0.01,
                        "the stem reaches the ground")
-        XCTAssertTrue(path.contains(CGPoint(x: bloom.x, y: bottom - 1)),
-                      "a stem sits under the flower")
+        let head = bottom - SnowView.stemHeight(bloom: bloom, tall: tall)
+        XCTAssertEqual(path.boundingBox.minY, head, accuracy: 0.01,
+                       "and stops on its head")
+        // Over a mown patch the stem shrinks with the lawn.
+        let clipped = SnowView.stemPath(blooms: [bloom], tall: tall, bottom: bottom,
+                                        left: { _ in 0.5 })
+        XCTAssertGreaterThan(clipped.boundingBox.minY, head, "a cut stem is shorter")
     }
 
     func testEachStepIsASupersetOfTheOneBelow() {
