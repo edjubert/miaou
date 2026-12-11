@@ -114,12 +114,12 @@ final class SnowController {
             return
         }
         let intensity = SnowSettings.intensity(defaults)
-        // The bed follows the cat: two thirds of the height it stands at,
+        // The bed follows the cat: a third of the height it stands at,
         // measured without its decoration, so a hat never deepens the snow.
         let petSize = DesktopPetSize(rawValue: defaults.string(forKey: "desktopPetSize") ?? "")
             ?? .medium
         let pet = BarPet(rawValue: defaults.string(forKey: "desktopPetPet") ?? "") ?? .chonk
-        let bedHeight = petSize.dimensions(for: pet, decoration: .none).height * 2 / 3
+        let bedHeight = petSize.dimensions(for: pet, decoration: .none).height / 3
         let mode = SnowSettings.screens(defaults)
         let displays = mode.displays(from: DesktopPetDisplay.available, primaryID: CGMainDisplayID())
         guard !displays.isEmpty else {
