@@ -42,7 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   deckchair and a surfboard take off spinning and the sand swallows them where
   they land, the ice-cream tricycle drives off the screen, a crab runs a few
   body widths before it dives. Switching desktops washes a wave over the beach
-  from one edge, which carries off what it passes. The intensity step sets how
+  from one edge, which carries off what it passes. The cat wears sunglasses,
+  which the season's accessory toggle turns on and off. The intensity step sets how
   many things the beach
   holds and how fast it fills.
 - A development switch to force a season: `MIAOU_SEASON` in any build, or

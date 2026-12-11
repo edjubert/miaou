@@ -101,6 +101,31 @@ final class DecorationTests: XCTestCase {
         }
     }
 
+    /// The sunglasses are a single black band over the eyes: the frame, the two
+    /// lenses and the bridge in one tone, with the nose left bare underneath.
+    /// They ask for no room beyond the cat's own crop.
+    func testTheSunglassesAreOneBlackBandOverTheEyes() {
+        let cells = frameCells(.chaton, frame: 0)
+        let anchor = BarPet.chaton.decorationAnchor(for: cells)
+        let dots = BarPet.chaton.decorationDots(for: cells, decoration: .sunglasses)
+        let eye = anchor.headRow + Sunglasses.eyeDrop
+        func at(_ col: Int, _ row: Int) -> DecorationTone? {
+            dots.first { $0.col == col && $0.row == row }?.tone
+        }
+        XCTAssertEqual(at(anchor.headCol - 3, eye - 1), .accent, "the frame over the lenses")
+        XCTAssertEqual(at(anchor.headCol, eye - 1), .accent, "all the way across")
+        XCTAssertEqual(at(anchor.headCol - 3, eye), .accent, "the left lens")
+        XCTAssertEqual(at(anchor.headCol, eye), .accent, "the bridge over the nose")
+        XCTAssertEqual(at(anchor.headCol + 3, eye), .accent, "the right lens")
+        XCTAssertEqual(at(anchor.headCol - 3, eye + 1), .accent, "the rim under the left lens")
+        XCTAssertNil(at(anchor.headCol, eye + 1), "the nose stays bare")
+        XCTAssertEqual(Set(dots.map(\.tone)), [.accent], "black all the way through")
+        XCTAssertEqual(PetDecoration.sunglasses.rise, 0)
+        XCTAssertEqual(PetDecoration.sunglasses.drop, 0)
+        XCTAssertEqual(PetDecoration.sunglasses.reach, 0)
+        XCTAssertEqual(BarPet.chaton.window(for: .sunglasses), BarPet.chaton.barWindow)
+    }
+
     /// The goggles are pale glass framed by a blue rim that closes all the
     /// way round, on the row of the eyes.
     func testTheGogglesAreRimmedAllTheWayRound() {

@@ -74,14 +74,13 @@ final class SeasonTests: XCTestCase {
         XCTAssertEqual(titles.count, Season.allCases.count)
     }
 
-    /// The summer has its settings section now, thanks to its beach, even
-    /// though its sunglasses are still to draw: the section carries the effect
-    /// toggle and no accessory toggle.
-    func testTheSummerHasItsSettingsSectionWithoutSunglasses() {
+    /// The summer has its settings section, and it now wears its sunglasses:
+    /// the section carries both toggles.
+    func testTheSummerHasItsSettingsSectionWithSunglasses() {
         for season in [Season.christmas, .winter, .aprilShowers, .spring, .summer] {
             XCTAssertTrue(season.hasVisibleEffect, "\(season) has nothing to show")
         }
-        XCTAssertNil(Season.summer.accessoryToggle, "the sunglasses are not drawn")
+        XCTAssertNotNil(Season.summer.accessoryToggle, "the sunglasses are drawn now")
         XCTAssertFalse(Season.halloween.hasVisibleEffect, "nothing is drawn for it yet")
     }
 
@@ -124,7 +123,8 @@ final class SeasonTests: XCTestCase {
         XCTAssertEqual(CatAccessory.none.available, .none)
         XCTAssertEqual(CatAccessory.skiMask.available, .skiMask)
         XCTAssertEqual(CatAccessory.umbrella.available, .umbrella)
-        for accessory in [CatAccessory.sunglasses, .zombieCat] {
+        XCTAssertEqual(CatAccessory.sunglasses.available, .sunglasses)
+        for accessory in [CatAccessory.zombieCat] {
             XCTAssertEqual(accessory.available, .none, "\(accessory) is not drawn yet")
         }
         XCTAssertEqual(Season.current(at: date(4, 1), calendar: calendar)
@@ -132,6 +132,6 @@ final class SeasonTests: XCTestCase {
         XCTAssertEqual(Season.current(at: date(12, 24), calendar: calendar)
             .effects.accessory.available, .santaHat)
         XCTAssertEqual(Season.current(at: date(7, 1), calendar: calendar)
-            .effects.accessory.available, .none)
+            .effects.accessory.available, .sunglasses)
     }
 }

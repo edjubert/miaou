@@ -17,8 +17,8 @@ so the southern hemisphere simply gets the northern calendar for now.
 | Nov 1 → Dec 24 | Christmas | Snow falling and piling up | Santa hat | yes |
 | Dec 25 → Mar 19 | Winter | Snow falling and piling up | Goggles, ski jumper and skis | yes |
 | Mar 20 → Apr 30 | April showers | Rain falling in streaks, no accumulation, a small splash where each drop lands and where the pointer touches the bottom edge | Umbrella | yes |
-| May 1 → Jun 20 | Spring | Petals falling, settling into a bed of grass and flowers | None | yes |
-| Jun 21 → Sep 21 | Summer | A thin strip of sand along the bottom, where sandcastles (up to the height of the cat, a plastic bucket or shovel beside some), parasols, deckchairs, surfboards, beach balls, seashells and ice-cream tricycles appear at random, and beach huts painted like the ones on the Île d'Oléron, and crabs scuttle across; the cat and the pointer sweep away what they cross, in a spray of sand, though a ball rolls off and bursts, a parasol, a deckchair and a surfboard fly away, the tricycle drives off the screen and a crab runs before it dives | Sunglasses and straw hat | screen only |
+| May 1 → Jun 20 | Spring | Petals falling, settling into a bed of grass and flowers | Flower crown | yes |
+| Jun 21 → Sep 21 | Summer | A thin strip of sand along the bottom, where sandcastles (up to the height of the cat, a plastic bucket or shovel beside some), parasols, deckchairs, surfboards, beach balls, seashells and ice-cream tricycles appear at random, and beach huts painted like the ones on the Île d'Oléron, and crabs scuttle across; the cat and the pointer sweep away what they cross, in a spray of sand, though a ball rolls off and bursts, a parasol, a deckchair and a surfboard fly away, the tricycle drives off the screen and a crab runs before it dives. Switching desktops washes a wave over it | Sunglasses | yes |
 | Sep 22 → Oct 23 | Autumn | Russet leaves falling to the ground | None | no |
 | Oct 24 → Oct 31 | Halloween | Zombies crawling out of the bottom edge, bats flying, spider webs | Green cat | no |
 
@@ -172,8 +172,9 @@ pure so the tests keep pinning the real calendar.
 1. Turn `SeasonEffects` into a list of independent effects (`SeasonEffect`
    protocol with `apply`, `tick`, `clear`) so a season can compose several:
    snow plus a Santa hat, sea plus sunglasses, zombies plus webs.
-2. The summer's cat accessory (sunglasses, straw hat) is the one piece of the
-   summer left to draw. The sea is not coming back: the beach stays a floor.
+2. The straw hat that went with the sunglasses is the one piece of the summer
+   left to draw: the sunglasses are on the cat now. The sea is not coming back:
+   the beach stays a floor.
 3. The autumn leaves share the petals' particle code with their own sprite
    and a thinner bed.
 4. Halloween needs a second particle layer that walks upward from the bottom

@@ -45,6 +45,7 @@ enum PetDecoration: String, CaseIterable {
     case skiGear
     case umbrella
     case flowerCrown
+    case sunglasses
 
     /// Rows added above the crown of the head.
     var rise: Int {
@@ -54,13 +55,14 @@ enum PetDecoration: String, CaseIterable {
         case .skiGear: return SkiGear.rise
         case .umbrella: return Umbrella.rise
         case .flowerCrown: return FlowerCrown.rise
+        case .sunglasses: return Sunglasses.rise
         }
     }
 
     /// Rows added below the bar crop, for whatever sits under the paws.
     var drop: Int {
         switch self {
-        case .none, .santaHat, .umbrella, .flowerCrown: return 0
+        case .none, .santaHat, .umbrella, .flowerCrown, .sunglasses: return 0
         case .skiGear: return SkiGear.drop
         }
     }
@@ -69,7 +71,7 @@ enum PetDecoration: String, CaseIterable {
     /// one the bar crop already leaves: the panel widens with them.
     var reach: Int {
         switch self {
-        case .none, .santaHat, .umbrella, .flowerCrown: return 0
+        case .none, .santaHat, .umbrella, .flowerCrown, .sunglasses: return 0
         case .skiGear: return SkiGear.skiOverhang - 1
         }
     }
@@ -101,6 +103,10 @@ enum PetDecoration: String, CaseIterable {
                     DecorationDot(col: $0.col, row: $0.row,
                                   tone: [.accent, .light, .motif, .extra][$0.tone % 4])
                 }
+        case .sunglasses:
+            return Sunglasses.dots(crownRow: anchor.headRow, crownCol: anchor.headCol).map {
+                DecorationDot(col: $0.col, row: $0.row, tone: .accent)
+            }
         }
     }
 
@@ -120,6 +126,8 @@ enum PetDecoration: String, CaseIterable {
             case .motif: return FlowerCrown.color(2, colored: colored)
             case .extra: return FlowerCrown.color(3, colored: colored)
             }
+        case .sunglasses:
+            return Sunglasses.color(colored: colored)
         case .skiGear:
             // Cold knit and ice, so the winter gear reads against the gold
             // and red of the cat itself.

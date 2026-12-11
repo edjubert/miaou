@@ -182,10 +182,11 @@ lands and where the pointer touches the bottom edge, an umbrella) and spring
 (sandcastles up to the height of the cat, striped beach huts like the ones on
 the Île d'Oléron, parasols, deckchairs, surfboards, beach balls, seashells and
 ice-cream tricycles appearing at random on a thin
-strip of sand, crabs scuttling across it, and what the cat and the pointer
-cross swept away in a spray of sand, except a ball that rolls off and bursts,
-a parasol, a deckchair or a surfboard that flies away, a tricycle that drives
-off the screen and a crab that runs before it dives); the other
+strip of sand, crabs scuttling across it, what the cat and the pointer cross
+swept away in a spray of sand, except a ball that rolls off and bursts, a
+parasol, a deckchair or a surfboard that flies away, a tricycle that drives off
+the screen and a crab that runs before it dives, a wave washing the beach when
+the desktop changes, and the cat itself in sunglasses); the other
 windows are
 declared and shown as "not drawn yet".
 The full calendar and the plan are in

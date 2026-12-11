@@ -158,7 +158,7 @@ enum CatAccessory: String, CaseIterable {
     /// season can announce itself before its art is drawn.
     var isDrawn: Bool {
         switch self {
-        case .none, .santaHat, .skiMask, .umbrella, .flowers: return true
+        case .none, .santaHat, .skiMask, .umbrella, .flowers, .sunglasses: return true
         default: return false
         }
     }

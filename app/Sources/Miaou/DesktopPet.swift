@@ -283,6 +283,7 @@ final class DesktopPetController {
         case .skiMask: return .skiGear
         case .umbrella: return .umbrella
         case .flowers: return .flowerCrown
+        case .sunglasses: return .sunglasses
         default: return .none
         }
     }
