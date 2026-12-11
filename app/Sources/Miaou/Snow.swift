@@ -204,11 +204,14 @@ struct SnowField {
     /// The summer beach, run by the beach weather alone. Its grains are puffs
     /// of this field: the beach throws them, `dispatch` lands them.
     private(set) var beach: Beach
+    /// The Halloween night, when the season has it.
+    private(set) var halloween: Halloween
 
     init(weather: Weather = .snow, bedHeight: CGFloat = SnowField.deepestDrift) {
         self.weather = weather
         self.bedHeight = bedHeight
         self.beach = Beach(petHeight: bedHeight * Self.bedsPerCat)
+        self.halloween = Halloween(petHeight: bedHeight * Self.bedsPerCat)
     }
 
     /// The cat or the pointer crosses the bed: the flowers it passes are cut,
@@ -266,6 +269,7 @@ struct SnowField {
         self.weather = .snow
         self.bedHeight = SnowField.deepestDrift
         self.beach = Beach(petHeight: SnowField.deepestDrift * Self.bedsPerCat)
+        self.halloween = Halloween(petHeight: SnowField.deepestDrift * Self.bedsPerCat)
         self.drift = drift
     }
 
@@ -282,7 +286,7 @@ struct SnowField {
         case .rain: width = Self.rainDensity(for: intensity)
         case .petals: width = Self.petalDensity
         case .leaves: width = Self.leafDensity
-        case .none, .snow, .beach: width = 1
+        case .none, .snow, .beach, .halloween: width = 1
         }
         let target = base * intensity.profile.density * width
         let cap = weather == .rain ? Self.rainCap : flakeCap
@@ -333,6 +337,13 @@ struct SnowField {
         let dt = min(max(elapsed, 0), 0.05)
         guard size.width > 0, size.height > 0 else { return }
         let profile = intensity.profile
+        if weather == .halloween {
+            // Nothing falls on Halloween: the graves and the bats run on their
+            // own clocks, and a touch leaves a cloud or a heap of bones.
+            halloween.advance(by: dt, size: size, intensity: intensity,
+                              obstacles: obstacles, using: &random)
+            return
+        }
         if weather == .beach {
             // Nothing falls on the beach: it runs on its own clock, and only
             // the grains a fallen item threw up are in the air.
@@ -449,7 +460,7 @@ struct SnowField {
             let laid = rows.indices.contains(column) ? rows[column].last?.tint : nil
             let tint = laid ?? Int.random(in: 0..<Self.leafColours, using: &random)
             return tint * 2 + Int.random(in: 0...1, using: &random)
-        case .none, .snow, .rain, .beach:
+        case .none, .snow, .rain, .beach, .halloween:
             return 0
         }
     }
@@ -462,7 +473,7 @@ struct SnowField {
         switch weather {
         case .petals: return Int.random(in: 0..<SnowView.petalVariants, using: &random)
         case .leaves: return Int.random(in: 0..<SnowView.leafVariants, using: &random)
-        case .none, .snow, .rain, .beach: return 0
+        case .none, .snow, .rain, .beach, .halloween: return 0
         }
     }
 
@@ -715,6 +726,12 @@ struct SnowField {
     func ceiling(forColumn column: Int) -> CGFloat {
         let relief = sin(CGFloat(column) * 0.7) * 0.6 + sin(CGFloat(column) * 0.23 + 1.7) * 0.4
         return bedHeight * (0.85 + 0.15 * relief)
+    }
+
+    /// The desktop changed: nothing of the Halloween night follows the cat
+    /// onto the new one.
+    mutating func clearHalloween() {
+        halloween.clear()
     }
 
     /// The desktop changed: the bank sinks away in a fraction of a second,

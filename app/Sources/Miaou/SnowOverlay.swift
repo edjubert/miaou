@@ -565,6 +565,8 @@ final class SnowView: NSView {
     private let stemLayer = CAShapeLayer()
     /// The summer beach, which has its own layers and draws itself.
     private let beachLayers = BeachLayers()
+    /// The graves, the bats and what a touch leaves behind.
+    private let halloweenLayers = HalloweenLayers()
     private var flakeLayers: [CALayer] = []
     private var sinceBankUpdate: CGFloat = 1
 
@@ -608,6 +610,7 @@ final class SnowView: NSView {
             layer?.addSublayer(shape)
         }
         beachLayers.attach(to: layer, frame: bounds)
+        halloweenLayers.attach(to: layer, frame: bounds)
     }
 
     /// One colour of grass: stroked, so a blade reads as a line rather than
@@ -644,6 +647,7 @@ final class SnowView: NSView {
         growthLayers.forEach { $0.frame = bounds }
         bloomLayers.forEach { $0.frame = bounds }
         beachLayers.resize(to: bounds)
+        halloweenLayers.resize(to: bounds)
         CATransaction.commit()
     }
 
@@ -683,6 +687,7 @@ final class SnowView: NSView {
         }
         // The beach redraws what changed, and the crabs on every frame.
         if weather == .beach { beachLayers.draw(field.beach, in: bounds.size) }
+        if weather == .halloween { halloweenLayers.draw(field.halloween, in: bounds.size) }
         CATransaction.commit()
     }
 
@@ -692,6 +697,10 @@ final class SnowView: NSView {
     /// edge and takes with it everything it passes.
     func spaceChanged() {
         switch weather {
+        case .halloween:
+            // Nothing of the old desktop follows the cat onto the new one.
+            field.clearHalloween()
+            halloweenLayers.clear()
         case .snow:
             field.dropBank()
             field.shake(using: &random)
@@ -714,7 +723,7 @@ final class SnowView: NSView {
         case .petals: return Self.petalImages
         case .leaves: return Self.leafImages
         case .beach: return BeachLayers.grainImages
-        case .none, .snow, .rain: return []
+        case .none, .snow, .rain, .halloween: return []
         }
     }
 
@@ -724,7 +733,8 @@ final class SnowView: NSView {
             let sprite = CALayer()
             switch weather {
             case .rain: sprite.contents = Self.streakImage
-            case .none, .snow, .petals, .leaves, .beach: sprite.contents = Self.flakeImage
+            case .none, .snow, .petals, .leaves, .beach, .halloween:
+                sprite.contents = Self.flakeImage
             }
             sprite.magnificationFilter = .linear
             sprite.minificationFilter = .linear
@@ -846,7 +856,14 @@ final class SnowView: NSView {
         let column = SnowField.columnWidth
         let bottom = bounds.height
         if weather != .beach { beachLayers.clear() }
+        if weather != .halloween { halloweenLayers.clear() }
         switch weather {
+        case .halloween:
+            stemLayer.path = nil
+            growthLayers.forEach { $0.path = nil }
+            bloomLayers.forEach { $0.path = nil }
+            leafBandLayers.forEach { $0.path = nil }
+            bankLayer.path = nil
         case .snow:
             stemLayer.path = nil
             growthLayers.forEach { $0.path = nil }

@@ -20,7 +20,7 @@ so the southern hemisphere simply gets the northern calendar for now.
 | May 1 → Jun 20 | Spring | Petals falling, settling into a bed of grass and flowers | Flower crown | yes |
 | Jun 21 → Sep 21 | Summer | A thin strip of sand along the bottom, where sandcastles (up to the height of the cat, a plastic bucket or shovel beside some), parasols, deckchairs, surfboards, beach balls, seashells and ice-cream tricycles appear at random, and beach huts painted like the ones on the Île d'Oléron, and crabs scuttle across; the cat and the pointer sweep away what they cross, in a spray of sand, though a ball rolls off and bursts, a parasol, a deckchair and a surfboard fly away, the tricycle drives off the screen and a crab runs before it dives. Switching desktops washes a wave over it | Sunglasses | yes |
 | Sep 22 → Oct 23 | Autumn | Leaves in five colours, from gold to red, bigger and faster than the spring petals, turning on their own axis, mixed with a light rain whose drops plop where they land, and settling into a thin bed of leaf pixels, each cell the colour of the leaf that fell there | None | yes |
-| Oct 24 → Oct 31 | Halloween | Zombies crawling out of the bottom edge, bats flying, spider webs | Green cat | no |
+| Oct 24 → Oct 31 | Halloween | Tombstones coming up along the bottom edge, each followed by a zombie clawing its way out (a hand first) or a skeleton climbing out, bursting in a red cloud or falling into a heap of bones when the cat or the pointer crosses them, with bats and witches crossing the sky and spiders coming down their white threads | Green cat | yes |
 
 ## Decisions taken
 
@@ -60,6 +60,12 @@ so the southern hemisphere simply gets the northern calendar for now.
   as a leaf. The cat ploughs the leaf bed as it ploughs the snow: it takes the
   cells it crosses, top first, and what it takes goes up as bits of leaves in
   the colours they had in the heap.
+- Halloween is a night, not a particle. A tombstone comes up first, then a hand
+  for a zombie, then the body: a skeleton has no hand and climbs straight out
+  behind its stone. The stone stays where it opened, whatever becomes of what
+  climbed out of it, up to eight of them making room for the next. A touch
+  bursts a zombie in a cloud of red and leaves a skeleton in a heap of bones
+  that fades on its own, and the cat is painted green by its own ramp.
 - The spring bed is not a snow bank. The petals grow tufts of grass, one
   every four columns, and only one tuft in three carries flowers, in groves of
   two heads: four shapes and four colours, picked from the tuft's index so the
@@ -196,9 +202,7 @@ pure so the tests keep pinning the real calendar.
 2. The straw hat that went with the sunglasses is the one piece of the summer
    left to draw: the sunglasses are on the cat now. The sea is not coming back:
    the beach stays a floor.
-3. Halloween needs a second particle layer that walks upward from the bottom
-   edge, plus a green tint on the cat glyph and a web overlay.
-4. Each new accessory is one more `CatAccessory` case drawn on the pet's dot
+3. Each new accessory is one more `CatAccessory` case drawn on the pet's dot
    grid, next to `SantaHat`.
 5. A "season" setting may be worth it later: follow the calendar (default),
    force one season, or disable decorations entirely.

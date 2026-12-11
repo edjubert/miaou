@@ -174,7 +174,7 @@ Turn **Show the cat along the bottom of the screen** off to hide the companion.
 ## Seasonal effects
 
 The desktop decorations follow the calendar: **Season** in the settings names
-today's season, its screen effect and the accessory the cat wears. Six windows
+today's season, its screen effect and the accessory the cat wears. Seven windows
 are drawn: Christmas (Santa hat, snow), winter (snow, goggles, ski jumper and
 skis), the April showers (rain falling in streaks, a small splash where each drop
 lands and where the pointer touches the bottom edge, an umbrella) and spring
@@ -189,7 +189,11 @@ the screen and a crab that runs before it dives, a wave washing the beach when
 the desktop changes, and the cat itself in sunglasses) and autumn (leaves in
 five colours, from gold to red, turning on their own axis, mixed with a light
 rain whose drops plop where they land, settling into a thin bed where each
-leaf comes to rest in its own colour, the rain only from the third step up); the other
+leaf comes to rest in its own colour, the rain only from the third step up) and
+Halloween (tombstones coming up along the bottom edge, zombies clawing out of
+them hand first, skeletons climbing out, a touch bursting one in red and leaving
+the other in a heap of bones, bats and witches crossing the sky, spiders coming
+down their white thread, and the cat itself in green); the other
 windows are
 declared and shown as "not drawn yet".
 The full calendar and the plan are in

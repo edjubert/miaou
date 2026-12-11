@@ -70,7 +70,7 @@ enum Season: String, CaseIterable, Identifiable {
         case .spring: return SeasonEffects(weather: .petals, accessory: .flowers)
         case .summer: return SeasonEffects(weather: .beach, accessory: .sunglasses)
         case .autumn: return SeasonEffects(weather: .leaves, accessory: .none)
-        case .halloween: return SeasonEffects(weather: .none, accessory: .zombieCat)
+        case .halloween: return SeasonEffects(weather: .halloween, accessory: .zombieCat)
         case .christmas: return SeasonEffects(weather: .snow, accessory: .santaHat)
         }
     }
@@ -122,6 +122,9 @@ enum Weather: String {
     /// Russet leaves drifting down. They settle into a thin bed of leaves
     /// along the bottom edge, no deeper than a hand's width.
     case leaves
+    /// Zombies and skeletons climbing out of the ground along the bottom
+    /// edge, and bats crossing the screen. The cat goes green.
+    case halloween
     /// Nothing falls: a thin strip of beach along the bottom edge, where
     /// sandcastles, parasols, deckchairs and the like appear one now and then
     /// and stay until the cat or the pointer walks through, and where crabs
@@ -131,7 +134,7 @@ enum Weather: String {
     /// True when what falls settles along the bottom edge.
     var settles: Bool {
         switch self {
-        case .none, .rain, .beach: return false
+        case .none, .rain, .beach, .halloween: return false
         case .snow, .petals, .leaves: return true
         }
     }

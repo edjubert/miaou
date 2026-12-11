@@ -78,11 +78,10 @@ final class SeasonTests: XCTestCase {
     /// The summer has its settings section, and it now wears its sunglasses:
     /// the section carries both toggles.
     func testTheSummerHasItsSettingsSectionWithSunglasses() {
-        for season in [Season.christmas, .winter, .aprilShowers, .spring, .summer] {
+        for season in Season.allCases {
             XCTAssertTrue(season.hasVisibleEffect, "\(season) has nothing to show")
         }
         XCTAssertNotNil(Season.summer.accessoryToggle, "the sunglasses are drawn now")
-        XCTAssertFalse(Season.halloween.hasVisibleEffect, "nothing is drawn for it yet")
     }
 
     /// The cat on Halloween goes green: five steps, every one of them more
@@ -138,7 +137,8 @@ final class SeasonTests: XCTestCase {
             XCTAssertEqual(season.hasVisibleEffect, shows, "\(season)")
         }
         XCTAssertTrue(Season.autumn.hasVisibleEffect, "autumn has its leaves")
-        XCTAssertFalse(Season.halloween.hasVisibleEffect, "halloween has no art yet")
+        XCTAssertTrue(Season.halloween.hasVisibleEffect, "halloween has its graves")
+        XCTAssertEqual(Season.halloween.effects.weather, .halloween)
     }
 
     /// An accessory that is not drawn yet falls back to nothing, so a season
