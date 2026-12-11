@@ -325,72 +325,22 @@ struct Halloween {
 /// built in a rect whose `maxY` is the ground the thing stands on.
 enum HalloweenArt {
     static let earth = CGColor(red: 0.20, green: 0.17, blue: 0.22, alpha: 1)
-    static let stone = CGColor(red: 0.32, green: 0.30, blue: 0.36, alpha: 1)
-    static let skin = CGColor(red: 0.45, green: 0.66, blue: 0.38, alpha: 1)
-    static let rags = CGColor(red: 0.26, green: 0.22, blue: 0.32, alpha: 1)
+    static let stone = CGColor(red: 0.52, green: 0.51, blue: 0.56, alpha: 1)
+    static let stoneEdge = CGColor(red: 0.14, green: 0.13, blue: 0.17, alpha: 1)
+    static let carving = CGColor(red: 0.34, green: 0.33, blue: 0.38, alpha: 1)
+    static let skin = CGColor(red: 0.48, green: 0.68, blue: 0.40, alpha: 1)
+    static let rags = CGColor(red: 0.24, green: 0.21, blue: 0.30, alpha: 1)
     static let bone = CGColor(red: 0.94, green: 0.93, blue: 0.86, alpha: 1)
     static let blood = CGColor(red: 0.74, green: 0.11, blue: 0.13, alpha: 1)
-    static let wing = CGColor(red: 0.15, green: 0.12, blue: 0.19, alpha: 1)
-    static let witchGown = CGColor(red: 0.24, green: 0.15, blue: 0.32, alpha: 1)
-    static let spider = CGColor(red: 0.09, green: 0.08, blue: 0.11, alpha: 1)
+    static let wing = CGColor(red: 0.16, green: 0.13, blue: 0.20, alpha: 1)
+    static let witchGown = CGColor(red: 0.26, green: 0.17, blue: 0.36, alpha: 1)
+    static let spider = CGColor(red: 0.10, green: 0.09, blue: 0.12, alpha: 1)
     static let thread = CGColor(red: 0.96, green: 0.96, blue: 0.98, alpha: 1)
-    static let stoneEdge = CGColor(red: 0.13, green: 0.12, blue: 0.16, alpha: 1)
-    static let carving = CGColor(red: 0.32, green: 0.31, blue: 0.35, alpha: 1)
+    /// Eyes, mouths, outlines: the darkest thing on the night.
+    static let dark = CGColor(red: 0.05, green: 0.05, blue: 0.06, alpha: 1)
 
-    /// The mound the creature comes out of.
-    static func mound(x: CGFloat, ground: CGFloat, width: CGFloat) -> CGPath {
-        let path = CGMutablePath()
-        path.addEllipse(in: CGRect(x: x - width / 2, y: ground - width * 0.26,
-                                   width: width, height: width * 0.52))
-        path.addRect(CGRect(x: x - width / 2, y: ground - width * 0.02,
-                            width: width, height: width * 0.04))
-        return path
-    }
-
-    /// A tombstone: an arched grey slab on its base, leaning as it likes. The
-    /// edge is the same shape, a hair wider, drawn under it.
-    static func tombstone(in rect: CGRect, tilt: CGFloat, inset: CGFloat = 0) -> CGPath {
-        let slab = rect.insetBy(dx: inset, dy: inset)
-        let path = CGMutablePath()
-        path.addRoundedRect(in: CGRect(x: slab.minX, y: slab.minY,
-                                       width: slab.width, height: slab.height * 0.88),
-                            cornerWidth: slab.width * 0.5,
-                            cornerHeight: slab.width * 0.5)
-        path.addRect(CGRect(x: slab.minX - slab.width * 0.12,
-                            y: slab.maxY - slab.height * 0.12,
-                            width: slab.width * 1.24, height: slab.height * 0.12))
-        return leaned(path, in: rect, tilt: tilt)
-    }
-
-    /// RIP, cut into the face of the stone: three letters out of small bars,
-    /// dark on the grey.
-    static func tombstoneLetters(in rect: CGRect, tilt: CGFloat) -> CGPath {
-        let path = CGMutablePath()
-        let tall = rect.height * 0.2
-        let bar = max(0.9, tall * 0.26)
-        let wide = rect.width * 0.14
-        let top = rect.minY + rect.height * 0.24
-        let gap = rect.width * 0.1
-        let left = rect.midX - wide - gap / 2
-        // R
-        path.addRect(CGRect(x: left, y: top, width: bar, height: tall))
-        path.addRect(CGRect(x: left, y: top, width: wide, height: bar))
-        path.addRect(CGRect(x: left, y: top + tall * 0.42, width: wide, height: bar))
-        path.addRect(CGRect(x: left + wide - bar, y: top, width: bar, height: tall * 0.5))
-        path.addRect(CGRect(x: left + wide - bar, y: top + tall * 0.42,
-                            width: bar, height: tall * 0.58))
-        // I
-        path.addRect(CGRect(x: rect.midX - bar / 2, y: top, width: bar, height: tall))
-        // P
-        let p = rect.midX + wide - bar + gap
-        path.addRect(CGRect(x: p, y: top, width: bar, height: tall))
-        path.addRect(CGRect(x: p, y: top, width: wide, height: bar))
-        path.addRect(CGRect(x: p, y: top + tall * 0.42, width: wide, height: bar))
-        path.addRect(CGRect(x: p + wide - bar, y: top, width: bar, height: tall * 0.5))
-        return leaned(path, in: rect, tilt: tilt)
-    }
-
-    /// Turns a shape around the base of the rect it was drawn in.
+    /// Turns a shape around the base of the rect it was drawn in, so a leaning
+    /// tombstone pivots where it meets the ground.
     private static func leaned(_ path: CGPath, in rect: CGRect, tilt: CGFloat) -> CGPath {
         guard tilt != 0 else { return path }
         let base = CGPoint(x: rect.midX, y: rect.maxY)
@@ -402,108 +352,228 @@ enum HalloweenArt {
         return turned
     }
 
+    /// A tombstone: an arched grey slab on its base. The edge is the same shape,
+    /// a hair wider, drawn under it.
+    static func tombstone(in rect: CGRect, tilt: CGFloat, inset: CGFloat = 0) -> CGPath {
+        let slab = rect.insetBy(dx: inset, dy: inset)
+        let path = CGMutablePath()
+        path.addRoundedRect(in: CGRect(x: slab.minX, y: slab.minY,
+                                       width: slab.width, height: slab.height * 0.88),
+                            cornerWidth: slab.width * 0.5,
+                            cornerHeight: slab.width * 0.5)
+        path.addRect(CGRect(x: slab.minX - slab.width * 0.1,
+                            y: slab.maxY - slab.height * 0.1,
+                            width: slab.width * 1.2, height: slab.height * 0.1))
+        return leaned(path, in: rect, tilt: tilt)
+    }
+
+    /// RIP, cut into the face of the stone.
+    static func tombstoneLetters(in rect: CGRect, tilt: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        let tall = rect.height * 0.2
+        let bar = max(0.9, tall * 0.26)
+        let wide = rect.width * 0.14
+        let top = rect.minY + rect.height * 0.24
+        let gap = rect.width * 0.12
+        let left = rect.midX - wide - gap / 2
+        func letter(_ x: CGFloat, _ closed: Bool) {
+            path.addRoundedRect(in: CGRect(x: x, y: top, width: bar, height: tall),
+                                cornerWidth: bar / 2, cornerHeight: bar / 2)
+            path.addRoundedRect(in: CGRect(x: x, y: top, width: wide, height: bar),
+                                cornerWidth: bar / 2, cornerHeight: bar / 2)
+            path.addRoundedRect(in: CGRect(x: x, y: top + tall * 0.42, width: wide, height: bar),
+                                cornerWidth: bar / 2, cornerHeight: bar / 2)
+            if closed {
+                path.addRoundedRect(in: CGRect(x: x + wide - bar, y: top, width: bar,
+                                               height: tall * 0.52),
+                                    cornerWidth: bar / 2, cornerHeight: bar / 2)
+            }
+        }
+        letter(left, true)                                   // R
+        path.addRoundedRect(in: CGRect(x: rect.midX - bar / 2, y: top,
+                                       width: bar, height: tall),
+                            cornerWidth: bar / 2, cornerHeight: bar / 2)   // I
+        letter(rect.midX + gap / 2, true)                    // P
+        return leaned(path, in: rect, tilt: tilt)
+    }
+
     /// A hand on its forearm: the first thing that comes out of the ground.
     static func hand(in rect: CGRect) -> CGPath {
         let path = CGMutablePath()
-        let arm = rect.width * 0.5
-        path.addRect(CGRect(x: rect.midX - arm / 2, y: rect.midY,
-                            width: arm, height: rect.height / 2))
-        let palm = rect.width
+        let arm = rect.width * 0.42
+        path.addRoundedRect(in: CGRect(x: rect.midX - arm / 2, y: rect.midY,
+                                       width: arm, height: rect.height * 0.55),
+                            cornerWidth: arm / 2, cornerHeight: arm / 2)
+        let palm = rect.width * 0.9
         path.addRoundedRect(in: CGRect(x: rect.midX - palm / 2, y: rect.minY,
-                                       width: palm, height: rect.height / 2),
-                            cornerWidth: palm * 0.3, cornerHeight: palm * 0.3)
+                                       width: palm, height: rect.height * 0.5),
+                            cornerWidth: palm * 0.35, cornerHeight: palm * 0.35)
         for finger in 0..<3 {
             let width = palm * 0.16
-            let x = rect.midX - palm * 0.3 + CGFloat(finger) * palm * 0.3
-            path.addRect(CGRect(x: x, y: rect.minY - palm * 0.22,
-                                width: width, height: palm * 0.3))
+            let x = rect.midX - palm * 0.3 + CGFloat(finger) * palm * 0.32
+            path.addRoundedRect(in: CGRect(x: x, y: rect.minY - palm * 0.2,
+                                            width: width, height: palm * 0.32),
+                                cornerWidth: width / 2, cornerHeight: width / 2)
         }
         return path
     }
 
-    /// What the zombie wears: the body and the legs.
-    static func zombieBody(in rect: CGRect, facing: CGFloat) -> CGPath {
+    /// What the zombie wears: the body and the legs, in rags.
+    static func zombieBody(in rect: CGRect) -> CGPath {
         let path = CGMutablePath()
         let width = rect.width
         let height = rect.height
-        let leg = width * 0.22
+        let leg = width * 0.2
         for side in 0..<2 {
-            let x = rect.midX - width * 0.26 + CGFloat(side) * width * 0.34
-            path.addRect(CGRect(x: x, y: rect.maxY - height * 0.36,
-                                width: leg, height: height * 0.36))
+            let x = rect.midX - width * 0.27 + CGFloat(side) * width * 0.36
+            path.addRoundedRect(in: CGRect(x: x, y: rect.maxY - height * 0.36,
+                                            width: leg, height: height * 0.36),
+                                cornerWidth: leg * 0.4, cornerHeight: leg * 0.4)
         }
-        path.addRoundedRect(in: CGRect(x: rect.midX - width * 0.34,
-                                       y: rect.maxY - height * 0.74,
-                                       width: width * 0.68, height: height * 0.4),
-                            cornerWidth: width * 0.12, cornerHeight: width * 0.12)
-        // The arms: one hangs, the one on the side it faces is out.
-        path.addRect(CGRect(x: rect.midX + width * 0.34 * (facing >= 0 ? 1 : -1)
-                                - (facing >= 0 ? 0 : width * 0.14),
-                            y: rect.maxY - height * 0.9,
-                            width: width * 0.14, height: height * 0.34))
-        path.addRect(CGRect(x: rect.midX - width * 0.48,
-                            y: rect.maxY - height * 0.66,
-                            width: width * 0.14, height: height * 0.3))
+        path.addRoundedRect(in: CGRect(x: rect.midX - width * 0.32,
+                                       y: rect.maxY - height * 0.76,
+                                       width: width * 0.64, height: height * 0.42),
+                            cornerWidth: width * 0.16, cornerHeight: width * 0.16)
         return path
     }
 
-    /// What the zombie is: the head and the hands, in rotten skin.
-    static func zombieSkin(in rect: CGRect) -> CGPath {
+    /// What the zombie is: the head and the arms, in rotten skin. One arm is
+    /// raised, the way one climbs out of a grave.
+    static func zombieSkin(in rect: CGRect, facing: CGFloat) -> CGPath {
         let path = CGMutablePath()
         let width = rect.width
         let height = rect.height
-        let head = width * 0.5
+        let head = width * 0.48
         path.addEllipse(in: CGRect(x: rect.midX - head / 2, y: rect.minY,
-                                   width: head, height: head))
-        path.addRect(CGRect(x: rect.midX - width * 0.5, y: rect.maxY - height * 0.38,
-                            width: width * 0.16, height: width * 0.16))
-        path.addRect(CGRect(x: rect.midX + width * 0.34, y: rect.maxY - height * 0.58,
-                            width: width * 0.16, height: width * 0.16))
+                                   width: head, height: head * 0.92))
+        let arm = width * 0.13
+        let raisedX = rect.midX + width * 0.3 * (facing >= 0 ? 1 : -1)
+            - (facing >= 0 ? 0 : arm)
+        path.addRoundedRect(in: CGRect(x: raisedX, y: rect.maxY - height * 0.95,
+                                       width: arm, height: height * 0.4),
+                            cornerWidth: arm / 2, cornerHeight: arm / 2)
+        path.addRoundedRect(in: CGRect(x: rect.midX - width * 0.45,
+                                       y: rect.maxY - height * 0.7,
+                                       width: arm, height: height * 0.32),
+                            cornerWidth: arm / 2, cornerHeight: arm / 2)
         return path
     }
 
-    /// A skeleton: skull, spine, ribs, and the four limbs in bare bone.
+    /// The zombie's face: two hollow eyes and a slack mouth.
+    static func zombieFace(in rect: CGRect) -> CGPath {
+        let path = CGMutablePath()
+        let width = rect.width
+        let head = width * 0.48
+        let eye = head * 0.14
+        for side in 0..<2 {
+            let x = rect.midX - head * 0.2 + CGFloat(side) * head * 0.4
+            path.addEllipse(in: CGRect(x: x - eye / 2, y: rect.minY + head * 0.3,
+                                       width: eye, height: eye * 1.3))
+        }
+        path.addRoundedRect(in: CGRect(x: rect.midX - head * 0.14,
+                                       y: rect.minY + head * 0.62,
+                                       width: head * 0.28, height: head * 0.07),
+                            cornerWidth: head * 0.035, cornerHeight: head * 0.035)
+        return path
+    }
+
+    /// A skeleton: skull, spine and ribs in bone.
     static func skeleton(in rect: CGRect) -> CGPath {
         let path = CGMutablePath()
         let width = rect.width
         let height = rect.height
-        let skull = width * 0.46
+        let skull = width * 0.44
         path.addEllipse(in: CGRect(x: rect.midX - skull / 2, y: rect.minY,
                                    width: skull, height: skull * 0.9))
-        path.addRect(CGRect(x: rect.midX - width * 0.05, y: rect.minY + skull * 0.8,
-                            width: width * 0.1, height: height * 0.44))
+        path.addRoundedRect(in: CGRect(x: rect.midX - width * 0.04,
+                                       y: rect.minY + skull * 0.85,
+                                       width: width * 0.08, height: height * 0.4),
+                            cornerWidth: width * 0.04, cornerHeight: width * 0.04)
         for rib in 0..<3 {
-            let y = rect.minY + skull + height * (0.1 + CGFloat(rib) * 0.11)
-            path.addRect(CGRect(x: rect.midX - width * 0.28, y: y,
-                                width: width * 0.56, height: height * 0.05))
-        }
-        for side in 0..<2 {
-            let x = rect.midX - width * 0.34 + CGFloat(side) * width * 0.58
-            path.addRect(CGRect(x: x, y: rect.maxY - height * 0.64,
-                                width: width * 0.1, height: height * 0.34))
-            path.addRect(CGRect(x: x, y: rect.maxY - height * 0.34,
-                                width: width * 0.1, height: height * 0.34))
+            let ribWidth = width * (0.56 - CGFloat(rib) * 0.1)
+            let y = rect.minY + skull * 0.95 + CGFloat(rib) * height * 0.11
+            path.addRoundedRect(in: CGRect(x: rect.midX - ribWidth / 2, y: y,
+                                           width: ribWidth, height: height * 0.05),
+                                cornerWidth: height * 0.025, cornerHeight: height * 0.025)
         }
         return path
     }
 
-    /// A bat: a small body and two wings that beat with `flap`.
+    /// The skeleton's face: two hollow eyes and the jaw line.
+    static func skeletonFace(in rect: CGRect) -> CGPath {
+        let path = CGMutablePath()
+        let skull = rect.width * 0.44
+        let eye = skull * 0.18
+        for side in 0..<2 {
+            let x = rect.midX - skull * 0.22 + CGFloat(side) * skull * 0.44
+            path.addEllipse(in: CGRect(x: x - eye / 2, y: rect.minY + skull * 0.3,
+                                       width: eye, height: eye * 1.2))
+        }
+        path.addRoundedRect(in: CGRect(x: rect.midX - skull * 0.16,
+                                       y: rect.minY + skull * 0.72,
+                                       width: skull * 0.32, height: skull * 0.1),
+                            cornerWidth: skull * 0.05, cornerHeight: skull * 0.05)
+        return path
+    }
+
+    /// The skeleton's limbs, in bare bone: drawn as lines, not as blocks.
+    static func skeletonLimbs(in rect: CGRect) -> CGPath {
+        let path = CGMutablePath()
+        let width = rect.width
+        let height = rect.height
+        for side in 0..<2 {
+            let sign: CGFloat = side == 0 ? -1 : 1
+            let shoulder = CGPoint(x: rect.midX + sign * width * 0.3,
+                                    y: rect.minY + height * 0.42)
+            let hand = CGPoint(x: rect.midX + sign * width * 0.46,
+                               y: rect.minY + height * 0.72)
+            path.move(to: shoulder)
+            path.addLine(to: hand)
+            let hip = CGPoint(x: rect.midX + sign * width * 0.12,
+                              y: rect.maxY - height * 0.42)
+            let foot = CGPoint(x: rect.midX + sign * width * 0.2,
+                               y: rect.maxY)
+            path.move(to: hip)
+            path.addLine(to: foot)
+        }
+        return path
+    }
+
+    /// A bat: a small body with ears and two scalloped wings that beat.
     static func bat(in rect: CGRect, flap: CGFloat) -> CGPath {
         let path = CGMutablePath()
-        let body = rect.width * 0.26
-        path.addEllipse(in: CGRect(x: rect.midX - body / 2, y: rect.midY - body / 2,
+        let body = rect.width * 0.24
+        path.addEllipse(in: CGRect(x: rect.midX - body / 2, y: rect.midY - body * 0.6,
                                    width: body, height: body * 1.2))
-        let lift = sin(flap) * rect.height * 0.5
+        for side in 0..<2 {
+            let sign: CGFloat = side == 0 ? -1 : 1
+            let ear = CGMutablePath()
+            ear.move(to: CGPoint(x: rect.midX + sign * body * 0.2, y: rect.midY - body * 0.5))
+            ear.addLine(to: CGPoint(x: rect.midX + sign * body * 0.45, y: rect.midY - body))
+            ear.addLine(to: CGPoint(x: rect.midX + sign * body * 0.5, y: rect.midY - body * 0.4))
+            ear.closeSubpath()
+            path.addPath(ear)
+        }
+        let lift = sin(flap) * rect.height * 0.55
         for side in 0..<2 {
             let sign: CGFloat = side == 0 ? -1 : 1
             let wing = CGMutablePath()
-            wing.move(to: CGPoint(x: rect.midX, y: rect.midY))
+            wing.move(to: CGPoint(x: rect.midX + sign * body * 0.3, y: rect.midY))
             wing.addQuadCurve(to: CGPoint(x: rect.midX + sign * rect.width * 0.5,
-                                          y: rect.midY - lift),
-                              control: CGPoint(x: rect.midX + sign * rect.width * 0.34,
-                                               y: rect.midY - rect.height * 0.4 - lift * 0.4))
-            wing.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.midY + body * 0.5),
-                              control: CGPoint(x: rect.midX + sign * rect.width * 0.26,
+                                          y: rect.midY - rect.height * 0.4 - lift),
+                              control: CGPoint(x: rect.midX + sign * rect.width * 0.32,
+                                               y: rect.midY - rect.height * 0.45 - lift * 0.5))
+            // The scalloped lower edge of the wing.
+            for scallop in 0..<2 {
+                let x = rect.midX + sign * rect.width * (0.5 - CGFloat(scallop) * 0.2)
+                wing.addQuadCurve(to: CGPoint(x: rect.midX + sign * rect.width * (0.3 - CGFloat(scallop) * 0.2),
+                                              y: rect.midY + rect.height * 0.12),
+                                  control: CGPoint(x: x - sign * rect.width * 0.06,
+                                                   y: rect.midY - rect.height * 0.1))
+            }
+            wing.addQuadCurve(to: CGPoint(x: rect.midX + sign * body * 0.3,
+                                          y: rect.midY + body * 0.5),
+                              control: CGPoint(x: rect.midX + sign * rect.width * 0.12,
                                                y: rect.midY + rect.height * 0.2))
             wing.closeSubpath()
             path.addPath(wing)
@@ -511,24 +581,47 @@ enum HalloweenArt {
         return path
     }
 
-    /// A witch on her broom: a hooded shape with a pointed hat, over a slanting
-    /// stick with its bristles.
+    /// A witch on her broom: a pointed hat over a hooded cloak, the stick slanting
+    /// under her, bristles at its end.
     static func witch(in rect: CGRect) -> CGPath {
         let path = CGMutablePath()
         let width = rect.width
         let height = rect.height
-        path.addRect(CGRect(x: rect.minX, y: rect.midY, width: width, height: height * 0.08))
-        path.addRect(CGRect(x: rect.minX - width * 0.08, y: rect.midY - height * 0.07,
-                            width: width * 0.24, height: height * 0.22))
-        path.addRoundedRect(in: CGRect(x: rect.midX - width * 0.18,
-                                       y: rect.minY + height * 0.12,
-                                       width: width * 0.36, height: height * 0.42),
-                            cornerWidth: width * 0.14, cornerHeight: width * 0.14)
-        path.addRect(CGRect(x: rect.midX - width * 0.26, y: rect.minY + height * 0.1,
-                            width: width * 0.52, height: height * 0.06))
-        path.move(to: CGPoint(x: rect.midX - width * 0.14, y: rect.minY + height * 0.12))
+        // The cloak: a rounded triangle, wide at the hem.
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY + height * 0.18))
+        path.addQuadCurve(to: CGPoint(x: rect.midX - width * 0.3, y: rect.minY + height * 0.55),
+                          control: CGPoint(x: rect.midX - width * 0.12, y: rect.minY + height * 0.3))
+        path.addLine(to: CGPoint(x: rect.midX - width * 0.26, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.midX + width * 0.26, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.midX + width * 0.3, y: rect.minY + height * 0.55))
+        path.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.minY + height * 0.18),
+                          control: CGPoint(x: rect.midX + width * 0.12, y: rect.minY + height * 0.3))
+        path.closeSubpath()
+        return path
+    }
+
+    /// The witch's hat and the broom: hat in the dark, stick as a line.
+    static func witchHead(in rect: CGRect) -> CGPath {
+        let path = CGMutablePath()
+        let width = rect.width
+        let height = rect.height
+        path.addEllipse(in: CGRect(x: rect.midX - width * 0.3, y: rect.minY + height * 0.14,
+                                   width: width * 0.6, height: height * 0.07))
+        path.move(to: CGPoint(x: rect.midX - width * 0.13, y: rect.minY + height * 0.18))
         path.addLine(to: CGPoint(x: rect.midX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.midX + width * 0.14, y: rect.minY + height * 0.12))
+        path.addLine(to: CGPoint(x: rect.midX + width * 0.13, y: rect.minY + height * 0.18))
+        path.closeSubpath()
+        return path
+    }
+
+    /// The broom under the witch, as a line from her hands to the bristles.
+    static func broom(in rect: CGRect) -> CGPath {
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: rect.midX - rect.width * 0.1, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.minX - rect.width * 0.1, y: rect.midY + rect.height * 0.06))
+        path.move(to: CGPoint(x: rect.minX - rect.width * 0.1, y: rect.midY + rect.height * 0.06))
+        path.addLine(to: CGPoint(x: rect.minX - rect.width * 0.22, y: rect.midY + rect.height * 0.16))
+        path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.02, y: rect.midY + rect.height * 0.16))
         path.closeSubpath()
         return path
     }
@@ -541,20 +634,29 @@ enum HalloweenArt {
         return path
     }
 
-    /// A spider: its body and its eight legs.
+    /// A spider: a round abdomen and a small head.
     static func spider(in rect: CGRect) -> CGPath {
         let path = CGMutablePath()
-        let body = rect.width * 0.36
-        path.addEllipse(in: CGRect(x: rect.midX - body / 2, y: rect.midY - body / 2,
+        let body = rect.width * 0.42
+        path.addEllipse(in: CGRect(x: rect.midX - body / 2, y: rect.midY - body * 0.1,
                                    width: body, height: body * 1.15))
-        for leg in 0..<4 {
-            let dy = CGFloat(leg) * rect.height * 0.13 - rect.height * 0.2
-            for side in 0..<2 {
-                let sign: CGFloat = side == 0 ? -1 : 1
-                let x = sign < 0 ? rect.midX - body * 0.4 - body * 0.7
-                                 : rect.midX + body * 0.4
-                path.addRect(CGRect(x: x, y: rect.midY + dy,
-                                    width: body * 0.7, height: max(0.8, rect.height * 0.05)))
+        let head = rect.width * 0.2
+        path.addEllipse(in: CGRect(x: rect.midX - head / 2, y: rect.midY - head * 0.9,
+                                   width: head, height: head))
+        return path
+    }
+
+    /// The spider's eight legs, as lines out of the body and bent down.
+    static func spiderLegs(in rect: CGRect) -> CGPath {
+        let path = CGMutablePath()
+        let body = rect.width * 0.42
+        for side in 0..<2 {
+            let sign: CGFloat = side == 0 ? -1 : 1
+            for leg in 0..<4 {
+                let y = rect.midY - body * 0.3 + CGFloat(leg) * body * 0.28
+                path.move(to: CGPoint(x: rect.midX + sign * body * 0.3, y: y))
+                path.addLine(to: CGPoint(x: rect.midX + sign * rect.width * 0.42, y: y + rect.height * 0.12))
+                path.addLine(to: CGPoint(x: rect.midX + sign * rect.width * 0.5, y: y + rect.height * 0.3))
             }
         }
         return path
@@ -587,13 +689,12 @@ enum HalloweenArt {
                                  y: rect.maxY - rect.height * 0.06 * flat)
             let length = rect.width * 0.36
             let thickness = rect.height * 0.05
-            var turn = CGAffineTransform(translationX: centre.x, y: centre.y)
+            let turn = CGAffineTransform(translationX: centre.x, y: centre.y)
                 .rotated(by: angle)
-            let stick = CGRect(x: -length / 2, y: -thickness / 2,
-                               width: length, height: thickness).applying(turn)
-            path.addRoundedRect(in: stick, cornerWidth: thickness / 2,
+            let stickRect = CGRect(x: -length / 2, y: -thickness / 2,
+                                   width: length, height: thickness).applying(turn)
+            path.addRoundedRect(in: stickRect, cornerWidth: thickness / 2,
                                 cornerHeight: thickness / 2)
-            turn = .identity
         }
         return path
     }
@@ -603,40 +704,58 @@ enum HalloweenArt {
 /// and the fading piles, so a frame is a handful of path builds.
 final class HalloweenLayers {
     private let earthLayer = CAShapeLayer()
+    private let edgeLayer = CAShapeLayer()
     private let stoneLayer = CAShapeLayer()
-    private let skinLayer = CAShapeLayer()
+    private let carveLayer = CAShapeLayer()
     private let ragsLayer = CAShapeLayer()
+    private let skinLayer = CAShapeLayer()
     private let boneLayer = CAShapeLayer()
+    private let darkLayer = CAShapeLayer()
+    private let lineLayer = CAShapeLayer()
     private let bloodLayer = CAShapeLayer()
     private let batLayer = CAShapeLayer()
     private let witchLayer = CAShapeLayer()
-    private let spiderLayer = CAShapeLayer()
+    private let witchDarkLayer = CAShapeLayer()
+    private let broomLayer = CAShapeLayer()
     private let threadLayer = CAShapeLayer()
-    private let edgeLayer = CAShapeLayer()
-    private let carveLayer = CAShapeLayer()
+    private let spiderLayer = CAShapeLayer()
+    private let legLayer = CAShapeLayer()
+
+    private var fills: [(CAShapeLayer, CGColor)] {
+        [(earthLayer, HalloweenArt.earth),
+         (edgeLayer, HalloweenArt.stoneEdge),
+         (stoneLayer, HalloweenArt.stone),
+         (carveLayer, HalloweenArt.carving),
+         (ragsLayer, HalloweenArt.rags),
+         (skinLayer, HalloweenArt.skin),
+         (boneLayer, HalloweenArt.bone),
+         (darkLayer, HalloweenArt.dark),
+         (bloodLayer, HalloweenArt.blood),
+         (batLayer, HalloweenArt.wing),
+         (witchLayer, HalloweenArt.witchGown),
+         (witchDarkLayer, HalloweenArt.dark),
+         (threadLayer, HalloweenArt.thread),
+         (spiderLayer, HalloweenArt.spider)]
+    }
+
+    private var strokes: [CAShapeLayer] { [lineLayer, broomLayer, legLayer] }
+
     private var layers: [CAShapeLayer] {
-        [earthLayer, edgeLayer, stoneLayer, carveLayer, skinLayer, ragsLayer, boneLayer,
-         bloodLayer, batLayer, witchLayer, threadLayer, spiderLayer]
+        fills.map(\.0) + strokes
     }
 
     func attach(to parent: CALayer?, frame: CGRect) {
-        let colours: [(CAShapeLayer, CGColor?)] = [
-            (earthLayer, HalloweenArt.earth),
-            (stoneLayer, HalloweenArt.stone),
-            (skinLayer, HalloweenArt.skin),
-            (ragsLayer, HalloweenArt.rags),
-            (boneLayer, HalloweenArt.bone),
-            (bloodLayer, HalloweenArt.blood),
-            (batLayer, HalloweenArt.wing),
-            (witchLayer, HalloweenArt.witchGown),
-            (threadLayer, HalloweenArt.thread),
-            (spiderLayer, HalloweenArt.spider),
-            (edgeLayer, HalloweenArt.stoneEdge),
-            (carveLayer, HalloweenArt.carving),
-        ]
-        for (layer, colour) in colours {
+        for (layer, colour) in fills {
             layer.fillColor = colour
             layer.strokeColor = nil
+            layer.frame = frame
+            parent?.addSublayer(layer)
+        }
+        for layer in strokes {
+            layer.fillColor = nil
+            layer.strokeColor = HalloweenArt.dark
+            layer.lineWidth = 1.4
+            layer.lineCap = .round
             layer.frame = frame
             parent?.addSublayer(layer)
         }
@@ -653,19 +772,28 @@ final class HalloweenLayers {
     func draw(_ night: Halloween, in size: CGSize) {
         let ground = size.height
         let height = night.height
-        let skin = CGMutablePath()
+        let earth = CGMutablePath()
+        let edges = CGMutablePath()
+        let stones = CGMutablePath()
+        let carvings = CGMutablePath()
         let rags = CGMutablePath()
+        let skin = CGMutablePath()
         let bone = CGMutablePath()
+        let dark = CGMutablePath()
+        let lines = CGMutablePath()
         let blood = CGMutablePath()
         let bats = CGMutablePath()
-        let earth = CGMutablePath()
-        let stones = CGMutablePath()
-        let edges = CGMutablePath()
-        let carvings = CGMutablePath()
+        let witches = CGMutablePath()
+        let witchDark = CGMutablePath()
+        let brooms = CGMutablePath()
+        let spiders = CGMutablePath()
+        let legs = CGMutablePath()
+        let threads = CGMutablePath()
+
         for stone in night.stones {
             let out = night.stoneOut(stone)
             guard out > 0 else { continue }
-            let width = height * 0.72 * 0.68
+            let width = height * 0.5
             let rect = CGRect(x: stone.x - width / 2,
                               y: ground - height * 0.46 * out,
                               width: width, height: height * 0.46)
@@ -673,13 +801,10 @@ final class HalloweenLayers {
             edges.addPath(HalloweenArt.tombstone(in: rect, tilt: stone.tilt, inset: -1.4))
             carvings.addPath(HalloweenArt.tombstoneLetters(in: rect, tilt: stone.tilt))
         }
-        let witches = CGMutablePath()
-        let spiders = CGMutablePath()
-        let threads = CGMutablePath()
         for grave in night.graves {
             let width = height * 0.72
-            earth.addPath(HalloweenArt.mound(x: grave.x, ground: ground,
-                                             width: width * 1.5))
+            earth.addEllipse(in: CGRect(x: grave.x - width * 0.75, y: ground - width * 0.2,
+                                        width: width * 1.5, height: width * 0.4))
             let out = night.bodyOut(grave)
             if out <= 0 {
                 let hand = night.handOut(grave)
@@ -694,10 +819,13 @@ final class HalloweenLayers {
                               width: width, height: height)
             switch grave.kind {
             case .zombie:
-                rags.addPath(HalloweenArt.zombieBody(in: rect, facing: grave.facing))
-                skin.addPath(HalloweenArt.zombieSkin(in: rect))
+                rags.addPath(HalloweenArt.zombieBody(in: rect))
+                skin.addPath(HalloweenArt.zombieSkin(in: rect, facing: grave.facing))
+                dark.addPath(HalloweenArt.zombieFace(in: rect))
             case .skeleton:
                 bone.addPath(HalloweenArt.skeleton(in: rect))
+                dark.addPath(HalloweenArt.skeletonFace(in: rect))
+                lines.addPath(HalloweenArt.skeletonLimbs(in: rect))
             }
         }
         for burst in night.bursts {
@@ -705,8 +833,7 @@ final class HalloweenLayers {
             let side = height * 0.9
             let rect = CGRect(x: burst.x - side / 2, y: burst.y - side / 2,
                               width: side, height: side)
-            blood.addPath(HalloweenArt.burst(in: rect, progress: progress,
-                                             seed: burst.seed))
+            blood.addPath(HalloweenArt.burst(in: rect, progress: progress, seed: burst.seed))
         }
         for pile in night.bones {
             let progress = Halloween.bonesProgress(pile)
@@ -721,12 +848,15 @@ final class HalloweenLayers {
             let rect = CGRect(x: witch.x - width / 2, y: witch.y - tall / 2 + bob,
                               width: width, height: tall)
             witches.addPath(HalloweenArt.witch(in: rect))
+            witchDark.addPath(HalloweenArt.witchHead(in: rect))
+            brooms.addPath(HalloweenArt.broom(in: rect))
         }
         for spider in night.spiders {
             let side = height * 1.5
             let rect = CGRect(x: spider.x - side / 2, y: spider.y - side / 2,
                               width: side, height: side)
             spiders.addPath(HalloweenArt.spider(in: rect))
+            legs.addPath(HalloweenArt.spiderLegs(in: rect))
             threads.addPath(HalloweenArt.thread(in: rect, top: 0))
         }
         for bat in night.bats {
@@ -738,17 +868,22 @@ final class HalloweenLayers {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         earthLayer.path = earth
+        edgeLayer.path = edges
         stoneLayer.path = stones
-        skinLayer.path = skin
+        carveLayer.path = carvings
         ragsLayer.path = rags
+        skinLayer.path = skin
         boneLayer.path = bone
+        darkLayer.path = dark
+        lineLayer.path = lines
         bloodLayer.path = blood
         batLayer.path = bats
         witchLayer.path = witches
-        spiderLayer.path = spiders
+        witchDarkLayer.path = witchDark
+        broomLayer.path = brooms
         threadLayer.path = threads
-        edgeLayer.path = edges
-        carveLayer.path = carvings
+        spiderLayer.path = spiders
+        legLayer.path = legs
         // The clouds and the piles thin out as they go.
         let fade = night.bursts.map { Halloween.burstProgress($0) }.max() ?? 0
         bloodLayer.opacity = Float(1 - fade * 0.8)
