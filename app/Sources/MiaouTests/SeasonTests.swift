@@ -59,6 +59,8 @@ final class SeasonTests: XCTestCase {
         XCTAssertEqual(Set(rainy), [.aprilShowers])
         let petalled = Season.allCases.filter { $0.effects.weather == .petals }
         XCTAssertEqual(Set(petalled), [.spring])
+        let seaside = Season.allCases.filter { $0.effects.weather == .beach }
+        XCTAssertEqual(Set(seaside), [.summer])
         // Each season carries its own title, toggle and description.
         for season in Season.allCases {
             XCTAssertFalse(season.label.isEmpty)
@@ -70,6 +72,37 @@ final class SeasonTests: XCTestCase {
         // season they are not showing.
         let titles = Set(Season.allCases.map(\.title))
         XCTAssertEqual(titles.count, Season.allCases.count)
+    }
+
+    /// The summer has its settings section now, thanks to its beach, even
+    /// though its sunglasses are still to draw: the section carries the effect
+    /// toggle and no accessory toggle.
+    func testTheSummerHasItsSettingsSectionWithoutSunglasses() {
+        for season in [Season.christmas, .winter, .aprilShowers, .spring, .summer] {
+            XCTAssertTrue(season.hasVisibleEffect, "\(season) has nothing to show")
+        }
+        XCTAssertNil(Season.summer.accessoryToggle, "the sunglasses are not drawn")
+        XCTAssertFalse(Season.halloween.hasVisibleEffect, "nothing is drawn for it yet")
+    }
+
+    /// The summer announces what it shows, in both languages, instead of the
+    /// placeholder the undrawn seasons keep.
+    func testTheSummerTextSpeaksOfItsBeach() {
+        let placeholder = [L10n.t("season.description.autumn", language: "en"),
+                           L10n.t("season.description.autumn", language: "fr")]
+        let english = L10n.t("season.description.summer", language: "en")
+        let french = L10n.t("season.description.summer", language: "fr")
+        XCTAssertFalse(placeholder.contains(english))
+        XCTAssertFalse(placeholder.contains(french))
+        for word in ["sandcastles", "parasols", "deckchairs", "surfboards", "beach balls",
+                     "seashells", "crabs", "Sandman"] {
+            XCTAssertTrue(english.contains(word), "\(word) is missing from: \(english)")
+        }
+        for word in ["châteaux de sable", "parasols", "transats", "surfs", "ballons de plage",
+                     "coquillages", "crabes", "marchand de sable"] {
+            XCTAssertTrue(french.contains(word), "\(word) est absent de : \(french)")
+        }
+        XCTAssertNotEqual(english, french)
     }
 
     /// An accessory that is not drawn yet falls back to nothing, so a season

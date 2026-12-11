@@ -173,9 +173,19 @@ struct SnowField {
     /// so the same weather reads the same against it whatever the pet size.
     let bedHeight: CGFloat
 
+    /// The bed is a third of the cat. The settings size it from the cat's
+    /// height without its decoration, and the summer beach reads the cat's
+    /// height back from the bed, so the two share this figure.
+    static let bedsPerCat: CGFloat = 3
+
+    /// The summer beach, run by the beach weather alone. Its grains are puffs
+    /// of this field: the beach throws them, `dispatch` lands them.
+    private(set) var beach: Beach
+
     init(weather: Weather = .snow, bedHeight: CGFloat = SnowField.deepestDrift) {
         self.weather = weather
         self.bedHeight = bedHeight
+        self.beach = Beach(petHeight: bedHeight * Self.bedsPerCat)
     }
 
     /// The cat or the pointer crosses the bed: the flowers it passes are cut,
@@ -232,6 +242,7 @@ struct SnowField {
     init(drift: [CGFloat]) {
         self.weather = .snow
         self.bedHeight = SnowField.deepestDrift
+        self.beach = Beach(petHeight: SnowField.deepestDrift * Self.bedsPerCat)
         self.drift = drift
     }
 
@@ -247,7 +258,7 @@ struct SnowField {
         switch weather {
         case .rain: width = Self.rainDensity(for: intensity)
         case .petals: width = Self.petalDensity
-        case .none, .snow: width = 1
+        case .none, .snow, .beach: width = 1
         }
         let target = base * intensity.profile.density * width
         let cap = weather == .rain ? Self.rainCap : flakeCap
@@ -296,6 +307,16 @@ struct SnowField {
         let dt = min(max(elapsed, 0), 0.05)
         guard size.width > 0, size.height > 0 else { return }
         let profile = intensity.profile
+        if weather == .beach {
+            // Nothing falls on the beach: it runs on its own clock, and only
+            // the grains a fallen item threw up are in the air.
+            let grains = beach.advance(by: dt, size: size, intensity: intensity,
+                                       obstacles: obstacles, room: Beach.grainCap - puffs,
+                                       using: &random)
+            dispatch(by: dt, size: size, profile: profile, using: &random)
+            flakes.append(contentsOf: grains)
+            return
+        }
         if weather == .petals {
             // The grass grows on its own: it never waits for a petal. The
             // petals only plant flowers where they land.
@@ -505,6 +526,10 @@ struct SnowField {
                 flake.y += flake.velocityY * dt
                 flake.alpha = 0.9 * (flake.life / flake.startLife)
                 if flake.y > size.height + 12 { continue }
+                // Sand lands in the sand: a grain coming back down to the
+                // beach is gone.
+                if weather == .beach, flake.velocityY > 0,
+                   flake.y >= beach.groundLine(in: size) { continue }
                 survivors.append(flake)
                 continue
             }

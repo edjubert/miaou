@@ -119,7 +119,7 @@ final class SnowController {
         let petSize = DesktopPetSize(rawValue: defaults.string(forKey: "desktopPetSize") ?? "")
             ?? .medium
         let pet = BarPet(rawValue: defaults.string(forKey: "desktopPetPet") ?? "") ?? .chonk
-        let bedHeight = petSize.dimensions(for: pet, decoration: .none).height / 3
+        let bedHeight = petSize.dimensions(for: pet, decoration: .none).height / SnowField.bedsPerCat
         let mode = SnowSettings.screens(defaults)
         let displays = mode.displays(from: DesktopPetDisplay.available, primaryID: CGMainDisplayID())
         guard !displays.isEmpty else {
@@ -511,6 +511,8 @@ final class SnowView: NSView {
     /// The stems: thin, green, and drawn before the grass so the blades pass
     /// in front of them.
     private let stemLayer = CAShapeLayer()
+    /// The summer beach, which has its own layers and draws itself.
+    private let beachLayers = BeachLayers()
     private var flakeLayers: [CALayer] = []
     private var sinceBankUpdate: CGFloat = 1
 
@@ -544,6 +546,7 @@ final class SnowView: NSView {
             shape.frame = bounds
             layer?.addSublayer(shape)
         }
+        beachLayers.attach(to: layer, frame: bounds)
     }
 
     /// One colour of grass: stroked, so a blade reads as a line rather than
@@ -578,6 +581,7 @@ final class SnowView: NSView {
         stemLayer.frame = bounds
         growthLayers.forEach { $0.frame = bounds }
         bloomLayers.forEach { $0.frame = bounds }
+        beachLayers.resize(to: bounds)
         CATransaction.commit()
     }
 
@@ -590,6 +594,7 @@ final class SnowView: NSView {
         for sprite in flakeLayers { sprite.removeFromSuperlayer() }
         flakeLayers.removeAll()
         spriteVariants.removeAll()
+        beachLayers.invalidate()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         updateBank()
@@ -614,6 +619,8 @@ final class SnowView: NSView {
             sinceBankUpdate = 0
             updateBank()
         }
+        // The beach redraws what changed, and the crabs on every frame.
+        if weather == .beach { beachLayers.draw(field.beach, in: bounds.size) }
         CATransaction.commit()
     }
 
@@ -629,13 +636,22 @@ final class SnowView: NSView {
         sinceBankUpdate = 1
     }
 
+    /// The sprites the weather's particles choose from, when they choose.
+    private var variantImages: [CGImage] {
+        switch weather {
+        case .petals: return Self.petalImages
+        case .beach: return BeachLayers.grainImages
+        case .none, .snow, .rain: return []
+        }
+    }
+
     private func syncFlakeLayers() {
         let flakes = field.flakes
         while flakeLayers.count < flakes.count {
             let sprite = CALayer()
             switch weather {
             case .rain: sprite.contents = Self.streakImage
-            case .none, .snow, .petals: sprite.contents = Self.flakeImage
+            case .none, .snow, .petals, .beach: sprite.contents = Self.flakeImage
             }
             sprite.magnificationFilter = .linear
             sprite.minificationFilter = .linear
@@ -646,7 +662,7 @@ final class SnowView: NSView {
                               "hidden": NSNull(), "transform": NSNull()]
             layer?.addSublayer(sprite)
             flakeLayers.append(sprite)
-            spriteVariants.append(weather == .petals ? -1 : 0)
+            spriteVariants.append(variantImages.isEmpty ? 0 : -1)
         }
         for (index, sprite) in flakeLayers.enumerated() {
             guard index < flakes.count else {
@@ -655,13 +671,15 @@ final class SnowView: NSView {
             }
             let flake = flakes[index]
             if sprite.isHidden { sprite.isHidden = false }
-            // A petal picks its own shape and colour; the sprite under the
-            // layer only changes when its variant does.
-            if weather == .petals, !Self.petalImages.isEmpty {
-                let variant = abs(flake.variant) % Self.petalImages.count
+            // A petal picks its own shape and colour, a grain its tone of
+            // sand; the sprite under the layer only changes when its variant
+            // does.
+            let images = variantImages
+            if !images.isEmpty {
+                let variant = abs(flake.variant) % images.count
                 if spriteVariants[index] != variant {
                     spriteVariants[index] = variant
-                    sprite.contents = Self.petalImages[variant]
+                    sprite.contents = images[variant]
                 }
             }
             // A particle never changes size: bounds are set once, the frame
@@ -693,6 +711,7 @@ final class SnowView: NSView {
         let heights = smoothedDrift()
         let column = SnowField.columnWidth
         let bottom = bounds.height
+        if weather != .beach { beachLayers.clear() }
         switch weather {
         case .snow:
             stemLayer.path = nil
@@ -720,6 +739,12 @@ final class SnowView: NSView {
                                              bottom: bottom, colour: index,
                                              of: bloomLayers.count, left: left)
             }
+        case .beach:
+            bankLayer.path = nil
+            stemLayer.path = nil
+            growthLayers.forEach { $0.path = nil }
+            bloomLayers.forEach { $0.path = nil }
+            beachLayers.draw(field.beach, in: bounds.size)
         case .none, .rain:
             bankLayer.path = nil
             stemLayer.path = nil

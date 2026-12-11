@@ -174,12 +174,16 @@ Turn **Show the cat along the bottom of the screen** off to hide the companion.
 ## Seasonal effects
 
 The desktop decorations follow the calendar: **Season** in the settings names
-today's season, its screen effect and the accessory the cat wears. Three windows
+today's season, its screen effect and the accessory the cat wears. Five windows
 are drawn: Christmas (Santa hat, snow), winter (snow, goggles, ski jumper and
 skis), the April showers (rain falling in streaks, a small splash where each drop
 lands and where the pointer touches the bottom edge, an umbrella) and spring
-(petals drifting down into tufts of grass, some of them flowering); the other
-windows are declared and shown as "not drawn yet".
+(petals drifting down into tufts of grass, some of them flowering) and summer
+(sandcastles up to the height of the cat, parasols, deckchairs, surfboards,
+beach balls, seashells and a Sandman appearing at random on a thin strip of
+sand, crabs scuttling across it, all of it swept away in a spray of sand by the
+cat and the pointer); the other windows are declared and shown as "not drawn
+yet".
 The full calendar and the plan are in
 [`docs/seasons.md`](../docs/seasons.md).
 

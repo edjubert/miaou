@@ -22,6 +22,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Spring**: petals drift down over the windows and grow tufts of grass along
   the bottom edge, one tuft in three carrying a grove of flowers in four shapes
   and four colours.
+- **Summer**: a thin strip of beach runs along the bottom of each screen.
+  Sandcastles appear on it at random, in five shapes and every size up to the
+  height of the cat (a tower on a hill with a flag, a bucket tower, a keep,
+  terraces, drip spires), and now and then a plastic bucket or shovel in a vivid
+  colour lies beside one. Striped parasols, deckchairs, surfboards planted in
+  the sand, beach balls and seashells appear among them, a Sandman in a pointed
+  hat sometimes scatters a pinch of sand, and crabs scuttle across the sand,
+  stopping and turning back, before they go under it again. The cat and the
+  pointer sweep away whatever they cross, in a spray of sand, and the crabs go
+  under it. The intensity step sets how many things the beach holds and how
+  fast it fills.
 - A development switch to force a season: `MIAOU_SEASON` in any build, or
   `seasonDevOverride` behind `-DSEASON_DEV` (`make -C app dev`).
 

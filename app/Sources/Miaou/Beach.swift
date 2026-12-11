@@ -1,0 +1,326 @@
+import CoreGraphics
+
+/// The summer beach, as a pure model like `SnowField`: sandcastles, parasols,
+/// deckchairs, surfboards, beach balls, shells and the Sandman, who appear on
+/// their own clock, at random, and stay until the cat or the pointer walks
+/// through them, and crabs that scuttle across the sand. It knows nothing of
+/// windows or layers: `BeachLayers` draws it, and `SnowField` carries the
+/// grains it throws up.
+struct Beach {
+    /// The cat's height without its decoration: the tallest castle reaches
+    /// it, and every other size follows.
+    let petHeight: CGFloat
+    private(set) var items: [BeachItem] = []
+    private(set) var crabs: [Crab] = []
+    /// Moves on every change of the still things (an item coming up, standing
+    /// up, falling), so the view redraws them only when something happened.
+    /// The crabs move all the time and are drawn every frame.
+    private(set) var version = 0
+    /// Seconds since the last item, and how long until the next one.
+    private var clock: CGFloat = 0
+    private var due: CGFloat = Beach.firstItem
+    /// The same for the crabs, and for the Sandman's pinch of sand.
+    private var crabClock: CGFloat = 0
+    private var crabDue: CGFloat = Beach.firstCrab
+    private var sprinkleClock: CGFloat = 0
+    private var sprinkleDue: CGFloat = Beach.firstSprinkle
+
+    init(petHeight: CGFloat) {
+        self.petHeight = petHeight
+    }
+
+    /// Seconds between two items at the reference step: a denser step divides
+    /// it, so the beach fills faster as well as fuller.
+    static let interval: ClosedRange<CGFloat> = 3...7
+    /// The wait before the first item of a fresh beach.
+    static let firstItem: CGFloat = 1.5
+    /// Items a screen holds at the reference step, per cat height of width.
+    /// The step's density scales it: that is what the intensity reglette
+    /// does on the beach.
+    static let itemsPerCat: CGFloat = 0.5
+    /// Items a screen holds whatever the step: it only guards against a
+    /// runaway beach, as `bloomCap` does for the flowers.
+    static let itemCap = 28
+    /// Empty sand kept between two items, as a share of the cat's height.
+    static let gap: CGFloat = 0.12
+    /// Spots tried for a new item or crab before the beach is called full.
+    static let placementTries = 14
+    /// The same for the crabs: seconds between two, how many a screen holds
+    /// per cat height of width at the reference step, and the guard.
+    static let crabInterval: ClosedRange<CGFloat> = 6...14
+    static let firstCrab: CGFloat = 4
+    static let crabsPerCat: CGFloat = 0.1
+    static let crabCap = 6
+    /// How often the Sandman scatters a pinch of sand, and how many grains
+    /// it holds.
+    static let sprinkleInterval: ClosedRange<CGFloat> = 2...4
+    static let firstSprinkle: CGFloat = 3
+    static let grainsPerSprinkle = 4
+    /// Grains a fallen item throws, and how many may be in the air at once:
+    /// a stampede over the beach must not become a sandstorm.
+    static let grainsPerItem = 6...18
+    static let grainsPerCrab = 3
+    static let grainCap = 140
+    static let grainLife: ClosedRange<CGFloat> = 0.45...0.95
+    static let grainLift: ClosedRange<CGFloat> = 60...150
+    static let grainSpread: CGFloat = 60
+
+    // MARK: Ground
+
+    /// Thickness of the strip of sand everything stands in. The beach is only
+    /// a floor to plant things in, so it stays thin.
+    var depth: CGFloat { min(max(petHeight * 0.1, 5), 14) }
+
+    /// The line the items stand on: inside the strip, so the sand in front of
+    /// them hides their feet.
+    func groundLine(in size: CGSize) -> CGFloat { size.height - depth * 0.55 }
+
+    /// The line the crabs walk on: on the front of the strip, so they are
+    /// seen in full.
+    func crabGround(in size: CGSize) -> CGFloat { size.height - depth * 0.3 }
+
+    /// Items a screen of `size` holds at a step: the ceiling of the beach.
+    /// It grows with the width, shrinks with the cat, since items are sized
+    /// on it, and follows the step's density.
+    func limit(for size: CGSize, intensity: SnowIntensity) -> Int {
+        guard petHeight > 0 else { return 0 }
+        let room = size.width / petHeight * Self.itemsPerCat * intensity.profile.density
+        return min(Self.itemCap, max(1, Int(room)))
+    }
+
+    /// Crabs a screen of `size` holds at a step.
+    func crabLimit(for size: CGSize, intensity: SnowIntensity) -> Int {
+        guard petHeight > 0 else { return 0 }
+        let room = size.width / petHeight * Self.crabsPerCat * intensity.profile.density
+        return min(Self.crabCap, max(1, Int(room)))
+    }
+
+    // MARK: Time
+
+    /// Moves the beach on: items come up and a new one is raised when its
+    /// time comes, crabs walk, the Sandman scatters his sand, and whatever the
+    /// cat or the pointer crosses falls. Returns the grains thrown up, by the
+    /// Sandman and by what fell, at most `room` of them.
+    mutating func advance(by dt: CGFloat, size: CGSize, intensity: SnowIntensity,
+                          obstacles: [CGRect], room: Int,
+                          using random: inout some RandomNumberGenerator) -> [Snowflake] {
+        build(by: dt, size: size, intensity: intensity, obstacles: obstacles, using: &random)
+        roam(by: dt, size: size, intensity: intensity, obstacles: obstacles, using: &random)
+        var grains = sprinkle(by: dt, size: size, room: room, using: &random)
+        grains += trample(obstacles: obstacles, size: size, room: room - grains.count,
+                          using: &random)
+        return grains
+    }
+
+    /// Now and then the Sandman, if the beach has one standing, throws a pinch
+    /// of sand up from his outstretched hand.
+    private mutating func sprinkle(by dt: CGFloat, size: CGSize, room: Int,
+                                   using random: inout some RandomNumberGenerator) -> [Snowflake] {
+        sprinkleClock += dt
+        guard sprinkleClock >= sprinkleDue else { return [] }
+        sprinkleClock = 0
+        sprinkleDue = CGFloat.random(in: Self.sprinkleInterval, using: &random)
+        guard let man = items.first(where: { $0.kind == .sandman && $0.age >= $0.settleTime })
+        else { return [] }
+        var grains: [Snowflake] = []
+        throwSand(over: man.handX...man.handX,
+                  from: groundLine(in: size) - man.height * BeachItem.handHeight, up: 0,
+                  count: Self.grainsPerSprinkle, room: room, into: &grains, using: &random)
+        return grains
+    }
+
+    /// Items come up on a timer, one at a time, until the screen holds as
+    /// many as the step allows. Those already up only finish coming up.
+    private mutating func build(by dt: CGFloat, size: CGSize, intensity: SnowIntensity,
+                                obstacles: [CGRect],
+                                using random: inout some RandomNumberGenerator) {
+        var changed = false
+        for index in items.indices where items[index].age < items[index].settleTime {
+            items[index].age += dt
+            changed = true
+        }
+        // A narrower screen leaves its far items behind.
+        if items.contains(where: { $0.span.lowerBound >= size.width }) {
+            items.removeAll { $0.span.lowerBound >= size.width }
+            changed = true
+        }
+        clock += dt
+        if clock >= due {
+            clock = 0
+            due = CGFloat.random(in: Self.interval, using: &random) / intensity.profile.density
+            if items.count < limit(for: size, intensity: intensity),
+               let item = raise(size: size, obstacles: obstacles, using: &random) {
+                items.append(item)
+                changed = true
+            }
+        }
+        if changed { version += 1 }
+    }
+
+    /// Looks for room for one more item, toy included: random spots, and the
+    /// first that clears the other items and the cat wins. Nil when the beach
+    /// is too full, or the screen too narrow, to place it.
+    private func raise(size: CGSize, obstacles: [CGRect],
+                       using random: inout some RandomNumberGenerator) -> BeachItem? {
+        guard petHeight > 0 else { return nil }
+        let draft = BeachItem.random(petHeight: petHeight, using: &random)
+        let gap = petHeight * Self.gap
+        let extent = draft.span
+        guard extent.upperBound - extent.lowerBound + 2 * gap < size.width else { return nil }
+        for _ in 0..<Self.placementTries {
+            let centre = CGFloat.random(in: (gap - extent.lowerBound)...(size.width - gap - extent.upperBound),
+                                        using: &random)
+            let item = draft.placed(at: centre)
+            let span = item.span
+            let crowded = items.contains {
+                $0.span.lowerBound - gap < span.upperBound && span.lowerBound < $0.span.upperBound + gap
+            }
+            // Not under the cat either: it would fall before anyone saw it.
+            guard !crowded,
+                  !obstacles.contains(where: { Self.touches($0, span: span, height: item.height, in: size) })
+            else { continue }
+            return item
+        }
+        return nil
+    }
+
+    /// Crabs come out of the sand now and then, scuttle sideways, stop to look
+    /// around, turn back, and go under again when their time is up.
+    private mutating func roam(by dt: CGFloat, size: CGSize, intensity: SnowIntensity,
+                               obstacles: [CGRect],
+                               using random: inout some RandomNumberGenerator) {
+        crabClock += dt
+        if crabClock >= crabDue {
+            crabClock = 0
+            crabDue = CGFloat.random(in: Self.crabInterval, using: &random)
+                / intensity.profile.density
+            if crabs.count < crabLimit(for: size, intensity: intensity),
+               let crab = emerge(size: size, obstacles: obstacles, using: &random) {
+                crabs.append(crab)
+            }
+        }
+        for index in crabs.indices {
+            crabs[index].age += dt
+            // A crab whose time is up only sinks back under the sand.
+            guard crabs[index].age < crabs[index].life else { continue }
+            if crabs[index].pause > 0 {
+                crabs[index].pause -= dt
+                continue
+            }
+            crabs[index].walk(by: dt)
+            crabs[index].turnBack(within: size.width, margin: crabs[index].width)
+            // Now and then it stops for a moment, or turns round.
+            let roll = CGFloat.random(in: 0..<1, using: &random)
+            if roll < 0.4 * dt {
+                crabs[index].pause = CGFloat.random(in: 0.4...1.6, using: &random)
+            } else if roll < 0.55 * dt {
+                crabs[index].heading = -crabs[index].heading
+            }
+        }
+        crabs.removeAll { $0.isGone }
+    }
+
+    /// A crab at a random spot, away from the cat and the pointer.
+    private func emerge(size: CGSize, obstacles: [CGRect],
+                        using random: inout some RandomNumberGenerator) -> Crab? {
+        guard petHeight > 0 else { return nil }
+        let draft = Crab.random(petHeight: petHeight, using: &random)
+        guard draft.width * 4 < size.width else { return nil }
+        for _ in 0..<Self.placementTries {
+            let crab = draft.placed(at: CGFloat.random(in: draft.width...(size.width - draft.width),
+                                                       using: &random))
+            guard !obstacles.contains(where: {
+                Self.touches($0, span: crab.span, height: crab.height, in: size)
+            }) else { continue }
+            return crab
+        }
+        return nil
+    }
+
+    // MARK: Destruction
+
+    /// True when `obstacle` walks through something standing on `span`: it
+    /// crosses the stretch while its feet are on the sand. The reach is the
+    /// spring's own: a cat that hops still knocks things down, and what is
+    /// taller than that reach is also hit by anything touching its upper part.
+    private static func touches(_ obstacle: CGRect, span: ClosedRange<CGFloat>,
+                                height: CGFloat, in size: CGSize) -> Bool {
+        guard obstacle.maxY > size.height - max(SnowField.trailReach, height) else { return false }
+        return obstacle.minX <= span.upperBound && span.lowerBound <= obstacle.maxX
+    }
+
+    /// The cat or the pointer crosses the beach: every item it touches falls,
+    /// toy and all, every crab it touches goes under the sand, and the sand
+    /// goes up in a spray.
+    private mutating func trample(obstacles: [CGRect], size: CGSize, room: Int,
+                                  using random: inout some RandomNumberGenerator) -> [Snowflake] {
+        guard !obstacles.isEmpty, !items.isEmpty || !crabs.isEmpty else { return [] }
+        var grains: [Snowflake] = []
+        let ground = groundLine(in: size)
+
+        var standing: [BeachItem] = []
+        var fallen: [BeachItem] = []
+        for item in items {
+            if obstacles.contains(where: { Self.touches($0, span: item.span, height: item.height, in: size) }) {
+                fallen.append(item)
+            } else {
+                standing.append(item)
+            }
+        }
+        if !fallen.isEmpty {
+            items = standing
+            version += 1
+        }
+        for item in fallen {
+            let count = min(Self.grainsPerItem.upperBound,
+                            max(Self.grainsPerItem.lowerBound, Int(item.width / 4)))
+            throwSand(over: item.x - item.width / 2...item.x + item.width / 2, from: ground,
+                      up: item.height * item.progress, count: count, room: room,
+                      into: &grains, using: &random)
+            if let toy = item.toy, let toyX = item.toyX {
+                throwSand(over: toyX - toy.width / 2...toyX + toy.width / 2, from: ground,
+                          up: toy.height * item.toyProgress, count: 3, room: room,
+                          into: &grains, using: &random)
+            }
+        }
+
+        let underfoot = crabs.filter { crab in
+            obstacles.contains(where: { Self.touches($0, span: crab.span, height: crab.height, in: size) })
+        }
+        if !underfoot.isEmpty {
+            crabs.removeAll { crab in underfoot.contains(crab) }
+        }
+        for crab in underfoot {
+            throwSand(over: crab.span, from: crabGround(in: size), up: crab.height * crab.visibility,
+                      count: Self.grainsPerCrab, room: room, into: &grains, using: &random)
+        }
+        return grains
+    }
+
+    /// `count` grains thrown up from a stretch of the beach, at random
+    /// heights up to `up` above `ground`, as long as `room` is not used up.
+    private func throwSand(over span: ClosedRange<CGFloat>, from ground: CGFloat, up top: CGFloat,
+                           count: Int, room: Int, into grains: inout [Snowflake],
+                           using random: inout some RandomNumberGenerator) {
+        for _ in 0..<count {
+            guard grains.count < room else { return }
+            let life = CGFloat.random(in: Self.grainLife, using: &random)
+            grains.append(Snowflake(
+                kind: .puff,
+                x: CGFloat.random(in: span, using: &random),
+                y: ground - CGFloat.random(in: 0...max(1, top), using: &random),
+                radius: CGFloat.random(in: 1...2.4, using: &random),
+                fallSpeed: 0,
+                swayPhase: 0,
+                swaySpeed: 0,
+                swayAmplitude: 0,
+                alpha: 0.9,
+                velocityY: -CGFloat.random(in: Self.grainLift, using: &random),
+                velocityX: CGFloat.random(in: -Self.grainSpread...Self.grainSpread, using: &random),
+                life: life,
+                startLife: life,
+                variant: Int.random(in: 0..<BeachArt.grainVariants, using: &random)
+            ))
+        }
+    }
+}

@@ -4,7 +4,7 @@ import Foundation
 
 // The app sources are globbed, so a new file joins the target without an edit
 // here. SwiftPM caches the evaluated manifest, so a file added on disk only
-// lands once this manifest changes: bump this comment when you add one: flower crown.
+// lands once this manifest changes: bump this comment when you add one: beach.
 let appDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 let appSources = try FileManager.default.contentsOfDirectory(
     atPath: appDirectory.appendingPathComponent("Sources/Miaou").path

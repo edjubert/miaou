@@ -17,7 +17,10 @@ enum Season: String, CaseIterable, Identifiable {
     /// May to the summer solstice: petals fall and a bed of grass and
     /// flowers grows along the bottom edge.
     case spring
-    /// Summer solstice to the autumn equinox: a strip of sea and sand.
+    /// Summer solstice to the autumn equinox: a thin strip of beach along the
+    /// bottom edge, with sandcastles, parasols, deckchairs, surfboards, beach
+    /// balls, shells and the Sandman appearing on it, and crabs that scuttle
+    /// across.
     case summer
     /// Autumn equinox to late October: fallen leaves, still to draw. The
     /// umbrella moved to the spring showers.
@@ -61,7 +64,7 @@ enum Season: String, CaseIterable, Identifiable {
         case .winter: return SeasonEffects(weather: .snow, accessory: .skiMask)
         case .aprilShowers: return SeasonEffects(weather: .rain, accessory: .umbrella)
         case .spring: return SeasonEffects(weather: .petals, accessory: .flowers)
-        case .summer: return SeasonEffects(weather: .none, accessory: .sunglasses)
+        case .summer: return SeasonEffects(weather: .beach, accessory: .sunglasses)
         case .autumn: return SeasonEffects(weather: .none, accessory: .none)
         case .halloween: return SeasonEffects(weather: .none, accessory: .zombieCat)
         case .christmas: return SeasonEffects(weather: .snow, accessory: .santaHat)
@@ -112,11 +115,16 @@ enum Weather: String {
     /// Petals drifting down. They settle into a bed of grass and flowers
     /// along the bottom edge instead of a snow bank.
     case petals
+    /// Nothing falls: a thin strip of beach along the bottom edge, where
+    /// sandcastles, parasols, deckchairs and the like appear one now and then
+    /// and stay until the cat or the pointer walks through, and where crabs
+    /// scuttle.
+    case beach
 
     /// True when what falls settles along the bottom edge.
     var settles: Bool {
         switch self {
-        case .none, .rain: return false
+        case .none, .rain, .beach: return false
         case .snow, .petals: return true
         }
     }

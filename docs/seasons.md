@@ -2,9 +2,10 @@
 
 The desktop decorations follow the calendar. One `Season` per window of the
 year, each bringing a screen effect and an accessory for the desktop cat. The
-two winter seasons, the April showers and spring are drawn today; the others are
-declared so the settings and the code already speak about seasons, and so the
-plan below can be picked up later.
+two winter seasons, the April showers and spring are drawn today, and so is the
+summer's screen effect (its cat accessory is not); the others are declared so
+the settings and the code already speak about seasons, and so the plan below can
+be picked up later.
 
 ## Calendar
 
@@ -17,7 +18,7 @@ so the southern hemisphere simply gets the northern calendar for now.
 | Dec 25 → Mar 19 | Winter | Snow falling and piling up | Goggles, ski jumper and skis | yes |
 | Mar 20 → Apr 30 | April showers | Rain falling in streaks, no accumulation, a small splash where each drop lands and where the pointer touches the bottom edge | Umbrella | yes |
 | May 1 → Jun 20 | Spring | Petals falling, settling into a bed of grass and flowers | None | yes |
-| Jun 21 → Sep 21 | Summer | A strip of sea and sand along the bottom, about 80 % of the width, with small waves breaking on it | Sunglasses and straw hat | no |
+| Jun 21 → Sep 21 | Summer | A thin strip of sand along the bottom, where sandcastles (up to the height of the cat, a plastic bucket or shovel beside some), parasols, deckchairs, surfboards, beach balls and seashells appear at random, the Sandman now and then scatters a pinch of sand, and crabs scuttle across; the cat and the pointer sweep away what they cross, in a spray of sand | Sunglasses and straw hat | screen only |
 | Sep 22 → Oct 23 | Autumn | Russet leaves falling to the ground | None | no |
 | Oct 24 → Oct 31 | Halloween | Zombies crawling out of the bottom edge, bats flying, spider webs | Green cat | no |
 
@@ -43,11 +44,48 @@ so the southern hemisphere simply gets the northern calendar for now.
   two heads: four shapes and four colours, picked from the tuft's index so the
   mix never repeats in a visible pattern. A continuous drift in green would
   have read as snow with a filter on it.
-- `Weather` is a closed set (none, snow, rain, petals) rather than a boolean: rain
-  reuses the snow field, which already integrates real time and reads the
-  season, but it never fills the bank. It does reuse the puff particles,
-  short-lived and low, for the ploc of a drop on the edge and of the pointer
-  on the bottom band.
+- The summer is not a seaside. The first plan was a strip of sea and sand with
+  waves along the bottom; it was dropped on purpose, and what is left is a
+  floor: a ribbon of sand, 5 to 14 points deep (a tenth of the cat), whose only
+  job is to plant what stands on it. Do not bring the sea back.
+- The beach is `Weather.beach`, a fifth value of the closed set: nothing falls,
+  but the effect rides on the same field, panels and clock as the others. Its
+  model is `Beach`, not `SnowField`: the field only holds one, and carries the
+  grains it throws up. Everything on it is sized on the cat (`bedsPerCat` beds
+  high, without its decoration).
+- What stands on the beach is a `BeachItem` of one of eleven kinds: five
+  sandcastles (a tower on a hill with a flag, a bucket tower, a keep between
+  two towers, terraces, drip spires), a parasol, a deckchair, a surfboard
+  planted upright, a beach ball, a pair of seashells, and the Sandman, a little
+  man in a pointed hat with a white beard and a sack of sand on his back, who
+  throws a pinch of it from his hand every few seconds. The castles are the
+  beach, from 30 % of the cat's height up to all of it, and some carry a
+  plastic bucket or shovel; the rest is its company, each with its own
+  proportions (a parasol or a surfboard rises over the cat, shells stay at its
+  ankles) and the Sandman a rare visitor. Items appear one at a time on a
+  timer, never under the cat or the pointer and never closer than a gap to
+  another, until `Beach.limit` says the screen is full (one per two cat heights
+  of width at the reference step, scaled by the step's density); `itemCap`
+  guards against a runaway beach.
+- There was a cooler too. It went: drawn at the size of a cooler, a box with a
+  lid is just a box, and nobody could tell what it was. Anything added to the
+  beach has to read at the size of a cat's paw, on a screen that is not Retina:
+  check it at real pixels, not only magnified.
+- Items follow the spring's rules: one stays until the cat or the pointer
+  crosses it, and then it goes, toy and all, in a spray of sand. Whatever the
+  cat crosses is swept away, the Sandman included.
+- The crabs are not items. They move, so the beach walks them: out of the sand,
+  sideways at their own pace, stopping now and then, turning back at the
+  edges, and under the sand again when their time is up, or when the cat or the
+  pointer crosses them. They are drawn every frame, apart from the still
+  things, which are redrawn only when `Beach.version` moves.
+- The sand a fallen item throws up reuses the puff particles, in three tones of
+  sand, and lands in the floor.
+- `Weather` is a closed set (none, snow, rain, petals, beach) rather than
+  a boolean: rain reuses the snow field, which already integrates real time and
+  reads the season, but it never fills the bank. It does reuse the puff
+  particles, short-lived and low, for the ploc of a drop on the edge and of the
+  pointer on the bottom band.
 - The user setting stays the wish, the calendar has the last word: snow runs
   only when the setting is on *and* the season calls for it.
 
@@ -90,7 +128,12 @@ pure so the tests keep pinning the real calendar.
   shows (`SeasonEffects`), and the cat accessories (`CatAccessory`). Pure and
   tested: `SeasonTests` pins every boundary.
 - `SnowOverlay.swift`: refuses to start when the season has no weather, and
-  draws flakes or rain streaks from the same field.
+  draws flakes, rain streaks or the beach from the same field.
+- `Beach.swift`: the beach as a pure model, tested without a window: when an
+  item appears and where, how crabs walk, what the cat and the pointer sweep
+  away. `BeachItem.swift` holds the data (an item, its toy, a crab) and how the
+  dice draw one. `BeachArt.swift` is the drawing, in vector paths and colours,
+  and `BeachLayers.swift` the Core Animation layers that show it.
 - `Decoration.swift`: what the cat wears, drawn on its own dot grid
   (`SantaHat`, `SkiGear`, `Umbrella`).
 - `DesktopPet.swift`: the season's accessory dresses the cat.
@@ -102,8 +145,8 @@ pure so the tests keep pinning the real calendar.
 1. Turn `SeasonEffects` into a list of independent effects (`SeasonEffect`
    protocol with `apply`, `tick`, `clear`) so a season can compose several:
    snow plus a Santa hat, sea plus sunglasses, zombies plus webs.
-2. The sea needs a different field model: a fixed strip with a wave function,
-   not falling particles. Reuse the bank renderer for the shoreline.
+2. The summer's cat accessory (sunglasses, straw hat) is the one piece of the
+   summer left to draw. The sea is not coming back: the beach stays a floor.
 3. The autumn leaves share the petals' particle code with their own sprite
    and a thinner bed.
 4. Halloween needs a second particle layer that walks upward from the bottom
