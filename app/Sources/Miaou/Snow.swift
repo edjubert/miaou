@@ -166,6 +166,21 @@ struct SnowField {
         self.bedHeight = bedHeight
     }
 
+    /// The cat or the pointer crosses the bed: the flowers it passes are cut,
+    /// and the clippings go up in the air. The grass stays, it grows back on
+    /// its own clock.
+    private mutating func mow(obstacles: [CGRect], size: CGSize,
+                              using random: inout some RandomNumberGenerator) {
+        guard !obstacles.isEmpty, !blooms.isEmpty else { return }
+        for obstacle in obstacles {
+            guard obstacle.maxY > size.height - Self.trailReach else { continue }
+            for bloom in blooms where obstacle.minX <= bloom.x && bloom.x <= obstacle.maxX {
+                lift(1, at: CGPoint(x: bloom.x, y: size.height), using: &random)
+            }
+            blooms.removeAll { obstacle.minX <= $0.x && $0.x <= obstacle.maxX }
+        }
+    }
+
     /// A petal that reached the ground plants a flower there, in its own
     /// colour. The bed keeps the last few hundred and forgets the rest.
     private mutating func plant(at x: CGFloat, variant: Int) {
@@ -249,6 +264,7 @@ struct SnowField {
             for index in blooms.indices { blooms[index].age += dt }
             spawn(by: dt, size: size, intensity: intensity, using: &random)
             dispatch(by: dt, size: size, profile: intensity.profile, using: &random)
+            mow(obstacles: obstacles, size: size, using: &random)
             return
         }
         // Rain never settles: there is no bank to fill, clear or melt.
