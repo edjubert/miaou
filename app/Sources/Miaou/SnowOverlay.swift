@@ -426,12 +426,7 @@ final class SnowView: NSView {
     static let clippingVariants = 3
     private static let petalImages: [CGImage] = {
         let side: CGFloat = 32
-        let colours: [(CGFloat, CGFloat, CGFloat)] = [
-            (0.98, 0.74, 0.82),   // blossom pink
-            (0.94, 0.52, 0.66),   // rose
-            (0.99, 0.96, 0.94),   // white
-            (0.99, 0.89, 0.60),   // pale butter
-        ]
+        let colours = SnowView.petalColours
         var images: [CGImage] = []
         for colour in colours {
             for shape in 0..<3 {
@@ -485,12 +480,25 @@ final class SnowView: NSView {
         CGColor(red: 0.20, green: 0.45, blue: 0.24, alpha: 0.9),   // deep shade
         CGColor(red: 0.62, green: 0.72, blue: 0.40, alpha: 0.9),   // sun-bleached
     ]
-    private static let bloomColours: [CGColor] = [
-        CGColor(red: 0.96, green: 0.47, blue: 0.62, alpha: 0.95),
-        CGColor(red: 0.99, green: 0.83, blue: 0.36, alpha: 0.95),
-        CGColor(red: 0.99, green: 0.98, blue: 0.96, alpha: 0.95),
-        CGColor(red: 0.84, green: 0.60, blue: 0.96, alpha: 0.95),
+    /// The four petal colours, in the order a petal's variant reads them.
+    private static let petalColours: [(CGFloat, CGFloat, CGFloat)] = [
+        (0.98, 0.74, 0.82),   // blossom pink
+        (0.94, 0.52, 0.66),   // rose
+        (0.99, 0.96, 0.94),   // white
+        (0.99, 0.89, 0.60),   // pale butter
     ]
+
+    /// The same four colours as the petals, in the same order: a flower is
+    /// planted by a petal and takes its colour, so the two lists must agree.
+    private static let bloomColours: [CGColor] = {
+        let colours: [(CGFloat, CGFloat, CGFloat)] = [
+            (0.98, 0.74, 0.82),   // blossom pink
+            (0.94, 0.52, 0.66),   // rose
+            (0.99, 0.96, 0.94),   // white
+            (0.99, 0.89, 0.60),   // pale butter
+        ]
+        return colours.map { CGColor(red: $0.0, green: $0.1, blue: $0.2, alpha: 0.95) }
+    }()
 
     /// Which petal sprite each flake layer currently holds, so a swap only
     /// happens when the variant really changes.
