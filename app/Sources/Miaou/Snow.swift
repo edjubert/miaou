@@ -154,7 +154,8 @@ struct SnowField {
     /// petals plant where they land. It owes nothing to the snow's bank.
     private(set) var blooms: [Bloom] = []
     private(set) var grass: CGFloat = 0
-    /// Flowers the bed holds before the oldest starts making room.
+    /// Flowers the bed holds before nothing more takes root. It only guards
+    /// against runaway growth.
     static let bloomCap = 260
     /// How much grass is left, column by column: the cat and the pointer cut
     /// it to nothing, and it grows back at this rate.
@@ -213,7 +214,9 @@ struct SnowField {
     }
 
     private mutating func plant(at x: CGFloat, variant: Int) {
-        if blooms.count >= Self.bloomCap { blooms.removeFirst(blooms.count - Self.bloomCap + 1) }
+        // A flower never leaves on its own: only the cat or the pointer can
+        // cut one. Once the bed is full, nothing more takes root.
+        guard blooms.count < Self.bloomCap else { return }
         blooms.append(Bloom(x: x, variant: variant, age: 0))
     }
 
