@@ -155,8 +155,9 @@ struct SnowField {
     private(set) var blooms: [Bloom] = []
     private(set) var grass: CGFloat = 0
     /// Flowers the bed holds before nothing more takes root. It only guards
-    /// against runaway growth.
-    static let bloomCap = 260
+    /// against runaway growth, so it is set well above what a screen reads
+    /// as full: at 260 a mown gap had no room left to come back.
+    static let bloomCap = 520
     /// How much grass is left, column by column: the cat and the pointer cut
     /// it to nothing, and it grows back at this rate.
     private(set) var cut: [CGFloat] = []
