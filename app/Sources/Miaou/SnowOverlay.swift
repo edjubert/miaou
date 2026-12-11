@@ -533,10 +533,10 @@ final class SnowView: NSView {
         let blooms = Self.bloomColours.map(Self.bloomLayer)
         growthLayers = grass
         bloomLayers = blooms
-        stemLayer.fillColor = nil
-        stemLayer.strokeColor = CGColor(red: 0.58, green: 0.88, blue: 0.46, alpha: 1)
-        stemLayer.lineWidth = 2.2
-        stemLayer.lineCap = .round
+        // Filled rather than stroked: the heads prove a fill draws, and a
+        // stroked hairline did not.
+        stemLayer.fillColor = CGColor(red: 0.58, green: 0.88, blue: 0.46, alpha: 1)
+        stemLayer.strokeColor = nil
         stemLayer.frame = bounds
         for shape in grass + blooms {
             shape.frame = bounds
@@ -831,8 +831,9 @@ final class SnowView: NSView {
         let path = CGMutablePath()
         for bloom in blooms {
             let height = Self.stemHeight(bloom: bloom, tall: tall) * left(bloom.x)
-            path.move(to: CGPoint(x: bloom.x, y: bottom))
-            path.addLine(to: CGPoint(x: bloom.x, y: bottom - height))
+            guard height > 0.5 else { continue }
+            path.addRect(CGRect(x: bloom.x - 1, y: bottom - height,
+                                width: 2, height: height))
         }
         return path
     }
