@@ -782,9 +782,9 @@ final class SnowView: NSView {
             let grown = min(1, bloom.age / 1.2)
             let size = 4 + 4 * grown
             // The whole flower stays under the bed height, head included.
-            // A flower stands a little above the lawn, and no two of them at
-            // the same height: they are taller than the grass on purpose.
-            let lift = 1.03 + CGFloat(abs(Self.mix(bloom.variant &+ Int(bloom.x))) % 11) / 100
+            // A flower stands above the lawn, and no two of them at the same
+            // height: from three per cent over the grass to half again.
+            let lift = 1.03 + CGFloat(abs(Self.mix(bloom.variant &+ Int(bloom.x))) % 48) / 100
             let height = tall * lift
             let y = bottom - height - size / 2
             path.addPath(Self.flower(shape: shape, at: CGPoint(x: bloom.x, y: y), size: size))
