@@ -105,6 +105,18 @@ final class SeasonTests: XCTestCase {
         XCTAssertNotEqual(english, french)
     }
 
+    /// A season with nothing to show stays out of the settings, and a bare
+    /// "no accessory" does not count as something to show.
+    func testOnlySeasonsWithSomethingToShowAppearInTheSettings() {
+        for season in Season.allCases {
+            let accessory = season.effects.accessory
+            let shows = season.effects.weather != .none
+                || (accessory != .none && accessory.isDrawn)
+            XCTAssertEqual(season.hasVisibleEffect, shows, "\(season)")
+        }
+        XCTAssertFalse(Season.autumn.hasVisibleEffect, "autumn has no art yet")
+    }
+
     /// An accessory that is not drawn yet falls back to nothing, so a season
     /// can announce itself before its art exists.
     func testUndrawnAccessoriesFallBackToNothing() {

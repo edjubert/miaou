@@ -53,7 +53,11 @@ enum Season: String, CaseIterable, Identifiable {
     /// effects are still to draw keeps its section out of the settings
     /// instead of announcing an empty theme.
     var hasVisibleEffect: Bool {
-        effects.weather != .none || effects.accessory.isDrawn
+        // "No accessory" is drawn, in the sense that drawing it is a no-op:
+        // only a real accessory counts, or autumn would announce a theme with
+        // nothing on screen.
+        effects.weather != .none
+            || (effects.accessory != .none && effects.accessory.isDrawn)
     }
 
     /// What the season puts on screen today. Effects that are not written
