@@ -52,9 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   plops on the bed and throws a few droplets that die out, like the April
   showers. The leaves settle into a thin bed along the destination edge, where
   each one adds a leaf of its own colour where it falls, so the heap
-  accumulates as mixed leaves and not as a bar of mud. The rows are drawn as
-  blades of leaves, each turned a little off the vertical, and cut by the heaped
-  profile the snow uses, so the bed lies as one lit of leaves with a soft crest. The leaves are bigger and fall faster than the spring petals, the rain
+  accumulates as mixed leaves and not as a bar of mud. A landed leaf is drawn as
+  seven blades of its colour, half again as big as a leaf in the air and
+  overlapping each other, in the two shapes the fall uses, all of it cut by the
+  heaped profile the snow uses, so the bed lies as one lit of leaves with a soft
+  crest. The leaves are bigger and fall faster than the spring petals, the rain
   only comes from the third step up, and the cat ploughs the bed as it ploughs
   the snow: what it crosses goes, and flies up in the colours of the leaves it
   lifted.

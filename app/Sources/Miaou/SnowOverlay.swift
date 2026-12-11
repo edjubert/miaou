@@ -803,23 +803,37 @@ final class SnowView: NSView {
         }
     }
 
-    /// One blade of the leaf bed: an almond pointed at both ends, turned a
-    /// little off the vertical so a heap of them never lines up.
-    static func leafBlade(in rect: CGRect, tilt: CGFloat) -> CGPath {
-        let blade = CGMutablePath()
-        let waist = rect.width / 2
-        blade.move(to: CGPoint(x: rect.midX, y: rect.minY))
-        blade.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.maxY),
-                           control: CGPoint(x: rect.midX + waist, y: rect.midY))
-        blade.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.minY),
-                           control: CGPoint(x: rect.midX - waist, y: rect.midY))
-        blade.closeSubpath()
-        guard tilt != 0 else { return blade }
-        let turn = CGAffineTransform(translationX: rect.midX, y: rect.midY)
+    /// One leaf of the bed, drawn with the two shapes the fall uses: a broad
+    /// leaf pointed at one end, and a slim one on its stalk. The drawing is
+    /// made on the sprites' own 32-point grid, then scaled to the leaf and
+    /// turned a little so a heap of them never lines up.
+    static func leafBlade(in rect: CGRect, shape: Int, tilt: CGFloat) -> CGPath {
+        let grid: CGFloat = 32
+        let leaf = CGMutablePath()
+        switch shape {
+        case 0:   // a broad leaf, pointed at one end
+            leaf.addEllipse(in: CGRect(x: 4, y: 9, width: 20, height: 14))
+            leaf.move(to: CGPoint(x: 14, y: 22))
+            leaf.addLine(to: CGPoint(x: 30, y: 8))
+            leaf.addLine(to: CGPoint(x: 16, y: 9))
+            leaf.closeSubpath()
+        default:  // a slim leaf, on its stalk
+            leaf.addEllipse(in: CGRect(x: 11, y: 4, width: 10, height: 24))
+            leaf.addRect(CGRect(x: 14, y: 22, width: 3, height: 8))
+        }
+        let place = CGAffineTransform(translationX: rect.minX, y: rect.minY)
+            .scaledBy(x: rect.width / grid, y: rect.height / grid)
+        guard tilt != 0 else {
+            let placed = CGMutablePath()
+            placed.addPath(leaf, transform: place)
+            return placed
+        }
+        let centre = CGPoint(x: rect.midX, y: rect.midY)
+        let spin = CGAffineTransform(translationX: centre.x, y: centre.y)
             .rotated(by: tilt)
-            .translatedBy(x: -rect.midX, y: -rect.midY)
+            .translatedBy(x: -centre.x, y: -centre.y)
         let turned = CGMutablePath()
-        turned.addPath(blade, transform: turn)
+        turned.addPath(leaf, transform: place.concatenating(spin))
         return turned
     }
 
@@ -864,16 +878,28 @@ final class SnowView: NSView {
                         let top = y - row.height
                         if y <= crest { break }
                         if row.tint == index, row.height > 0 {
-                            // A leaf of the bed, as wide as its column and cut
-                            // by the crest. A heap of blades, tilted a little
-                            // each time, reads as leaves rather than as courses
-                            // of bricks.
+                            // Seven leaves for the one that fell, half again
+                            // as big as a leaf in the air: they spill over the
+                            // column and over each other, the way a heap lies.
                             let visible = max(top, crest)
-                            let blade = CGRect(x: x - 0.7, y: visible - 0.6,
-                                               width: column + 1.4,
-                                               height: y - visible + 1.2)
-                            let tilt = CGFloat((slot &* 7 &+ depth &* 5) % 9 - 4) * 0.06
-                            path.addPath(Self.leafBlade(in: blade, tilt: tilt))
+                            let centre = (visible + y) / 2
+                            let size = CGSize(width: (column + 3.2) * 1.5,
+                                              height: (y - visible + 1.6) * 1.5)
+                            for blade in 0..<7 {
+                                let spread = CGFloat((slot &* 13 &+ depth &* 7
+                                                      &+ blade &* 5) % 7) * 0.4 - 1.2
+                                let frame = CGRect(
+                                    x: x + column / 2 - size.width / 2
+                                        + CGFloat(blade - 3) * 2.8 + spread,
+                                    y: centre - size.height / 2
+                                        + CGFloat(blade % 3 - 1) * 1.1 + spread * 0.5,
+                                    width: size.width, height: size.height)
+                                let tilt = CGFloat((slot &* 7 &+ depth &* 5
+                                                    &+ blade &* 3) % 9 - 4) * 0.09
+                                path.addPath(Self.leafBlade(in: frame,
+                                                            shape: (row.shape + blade) % 2,
+                                                            tilt: tilt))
+                            }
                         }
                         y = top
                     }

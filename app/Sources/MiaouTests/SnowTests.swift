@@ -93,8 +93,11 @@ final class SnowTests: XCTestCase {
         XCTAssertFalse(laid.isEmpty, "the bed is laid in rows")
         XCTAssertTrue(laid.allSatisfy { (0..<SnowField.leafColours).contains($0.tint) })
         XCTAssertGreaterThan(Set(laid.map(\.tint)).count, 1, "the bed is not one tone")
-        XCTAssertTrue(laid.allSatisfy { abs($0.height - SnowField.leafCell) < 0.001 },
-                      "a leaf adds one pixel, not a row")
+        XCTAssertTrue(laid.allSatisfy { $0.height > 0 && $0.height <= SnowField.leafCell },
+                      "a leaf adds one leaf, and the oldest are eaten away")
+        XCTAssertTrue(laid.allSatisfy { (0..<2).contains($0.shape) },
+                      "a leaf keeps one of the two shapes of the fall")
+        XCTAssertEqual(Set(laid.map(\.shape)).count, 2, "both shapes lie in the bed")
         XCTAssertTrue(field.rows.contains { Set($0.map(\.tint)).count > 1 },
                       "a column stacks rows of different colours")
         for (column, columnRows) in field.rows.enumerated() {

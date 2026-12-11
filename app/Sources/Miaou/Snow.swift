@@ -143,15 +143,16 @@ struct SnowField {
     /// Colours of the leaves, gold to red: `SnowView.leafColours` holds the
     /// matching palette.
     static let leafColours = 5
-    /// Size of one leaf block on the bed, in points: a leaf that lands adds a
-    /// single block of its own colour, it does not repaint a column. The block
-    /// spans its whole column and is as tall as a leaf is big, which is coarse
-    /// enough to keep the heap smooth instead of spiky.
-    static let leafCell: CGFloat = 5
-    /// One block of the bed: how thick it lies, and which colour.
+    /// Size of one leaf on the bed, in points: a leaf that lands adds a single
+    /// blade of its own colour, the size of the leaves still in the air, so the
+    /// bed is a heap of recognisable leaves and not of grains.
+    static let leafCell: CGFloat = 9
+    /// One leaf of the bed: how thick it lies, which colour, and which of the
+    /// two shapes the fall draws.
     struct LeafRow {
         var height: CGFloat
         var tint: Int
+        var shape: Int
     }
 
     private(set) var flakes: [Snowflake] = []
@@ -694,7 +695,8 @@ struct SnowField {
         // bed, so the drift follows what they add up to.
         if weather == .leaves, rows.indices.contains(index) {
             let tint = abs(flake.variant) / 2 % Self.leafColours
-            rows[index].append(LeafRow(height: Self.leafCell, tint: tint))
+            let shape = abs(flake.variant) % 2
+            rows[index].append(LeafRow(height: Self.leafCell, tint: tint, shape: shape))
             trimRows(ofColumn: index)
             drift[index] = rows[index].reduce(0) { $0 + $1.height }
             return
@@ -728,11 +730,15 @@ struct SnowField {
     /// eaten away rather than dropped, so the heap keeps its shape and the
     /// stack stays short.
     private mutating func trimRows(ofColumn column: Int) {
-        let total = rows[column].reduce(0) { $0 + $1.height }
-        let excess = total - ceiling(forColumn: column)
-        guard excess > 0 else { return }
-        rows[column][0].height -= excess
-        if rows[column][0].height <= 0 { rows[column].removeFirst() }
+        var total = rows[column].reduce(0) { $0 + $1.height }
+        // A whole leaf may be more than the excess: eat through as many of the
+        // oldest as it takes, and never leave the column over its ceiling.
+        while total > ceiling(forColumn: column), !rows[column].isEmpty {
+            let eat = min(rows[column][0].height, total - ceiling(forColumn: column))
+            rows[column][0].height -= eat
+            total -= eat
+            if rows[column][0].height <= 0 { rows[column].removeFirst() }
+        }
     }
 
     /// Takes the bed down to `height`: the newest rows go first, the way a paw
