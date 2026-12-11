@@ -179,8 +179,9 @@ are drawn: Christmas (Santa hat, snow), winter (snow, goggles, ski jumper and
 skis), the April showers (rain falling in streaks, a small splash where each drop
 lands and where the pointer touches the bottom edge, an umbrella) and spring
 (petals drifting down into tufts of grass, some of them flowering) and summer
-(sandcastles up to the height of the cat, parasols, deckchairs, surfboards,
-beach balls, seashells and ice-cream tricycles appearing at random on a thin
+(sandcastles up to the height of the cat, striped beach huts like the ones on
+the Île d'Oléron, parasols, deckchairs, surfboards, beach balls, seashells and
+ice-cream tricycles appearing at random on a thin
 strip of sand, crabs scuttling across it, and what the cat and the pointer
 cross swept away in a spray of sand, except a ball that rolls off and bursts,
 a parasol, a deckchair or a surfboard that flies away, a tricycle that drives

@@ -157,8 +157,8 @@ final class BeachArtTests: XCTestCase {
     /// the shop, pink and cream for the shells, and a bit of everything for
     /// the ice-cream tricycle.
     func testEachKindIsMadeOfWhatItLooksLike() {
-        func paths(_ kind: BeachItem.Kind) -> BeachArt.Paths {
-            BeachArt.paths(for: [BeachItem(kind: kind, x: 300, width: 80, height: 60, seed: 4, age: 10)],
+        func paths(_ kind: BeachItem.Kind, seed: Int = 4) -> BeachArt.Paths {
+            BeachArt.paths(for: [BeachItem(kind: kind, x: 300, width: 80, height: 60, seed: seed, age: 10)],
                            ground: 500)
         }
         func vivid(_ paths: BeachArt.Paths) -> Int { paths.plastic.filter { !$0.isEmpty }.count }
@@ -182,6 +182,19 @@ final class BeachArtTests: XCTestCase {
             XCTAssertFalse(path.isEmpty, "the ice-cream tricycle has no \(name)")
         }
         XCTAssertTrue(cart.light.isEmpty, "a tricycle is not made of sand")
+        // A hut is white boards and one colour of paint, and its roof takes the
+        // paint too, one time in three only.
+        let roofs = (0..<12).map { vivid(paths(.hut, seed: $0)) }
+        XCTAssertTrue(roofs.contains(1), "no hut with a white roof")
+        XCTAssertTrue(roofs.contains(2), "no hut with a painted roof")
+        XCTAssertTrue(roofs.allSatisfy { $0 == 1 || $0 == 2 }, "a hut wears the stripes and one roof")
+        let hut = paths(.hut)
+        XCTAssertFalse(hut.canvas.isEmpty, "the boards, the door and the roof are white")
+        XCTAssertFalse(hut.marks.isEmpty, "the hinges, the latch and the diamond window")
+        XCTAssertFalse(hut.tint.isEmpty, "the shaded side")
+        XCTAssertTrue(hut.light.isEmpty, "a hut is not made of sand")
+        XCTAssertTrue(hut.ink.isEmpty, "nothing black on a hut")
+        XCTAssertTrue(hut.peach.isEmpty, "and no name board")
         XCTAssertTrue(cart.peach.isEmpty, "nobody stands by the tricycle")
     }
 

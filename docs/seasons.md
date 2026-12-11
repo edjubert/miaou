@@ -18,7 +18,7 @@ so the southern hemisphere simply gets the northern calendar for now.
 | Dec 25 → Mar 19 | Winter | Snow falling and piling up | Goggles, ski jumper and skis | yes |
 | Mar 20 → Apr 30 | April showers | Rain falling in streaks, no accumulation, a small splash where each drop lands and where the pointer touches the bottom edge | Umbrella | yes |
 | May 1 → Jun 20 | Spring | Petals falling, settling into a bed of grass and flowers | None | yes |
-| Jun 21 → Sep 21 | Summer | A thin strip of sand along the bottom, where sandcastles (up to the height of the cat, a plastic bucket or shovel beside some), parasols, deckchairs, surfboards, beach balls, seashells and ice-cream tricycles appear at random, and crabs scuttle across; the cat and the pointer sweep away what they cross, in a spray of sand, though a ball rolls off and bursts, a parasol, a deckchair and a surfboard fly away, the tricycle drives off the screen and a crab runs before it dives | Sunglasses and straw hat | screen only |
+| Jun 21 → Sep 21 | Summer | A thin strip of sand along the bottom, where sandcastles (up to the height of the cat, a plastic bucket or shovel beside some), parasols, deckchairs, surfboards, beach balls, seashells and ice-cream tricycles appear at random, and beach huts painted like the ones on the Île d'Oléron, and crabs scuttle across; the cat and the pointer sweep away what they cross, in a spray of sand, though a ball rolls off and bursts, a parasol, a deckchair and a surfboard fly away, the tricycle drives off the screen and a crab runs before it dives | Sunglasses and straw hat | screen only |
 | Sep 22 → Oct 23 | Autumn | Russet leaves falling to the ground | None | no |
 | Oct 24 → Oct 31 | Halloween | Zombies crawling out of the bottom edge, bats flying, spider webs | Green cat | no |
 
@@ -53,16 +53,23 @@ so the southern hemisphere simply gets the northern calendar for now.
   model is `Beach`, not `SnowField`: the field only holds one, and carries the
   grains it throws up. Everything on it is sized on the cat (`bedsPerCat` beds
   high, without its decoration).
-- What stands on the beach is a `BeachItem` of one of eleven kinds: five
+- What stands on the beach is a `BeachItem` of one of twelve kinds: five
   sandcastles (a tower on a hill with a flag, a bucket tower, a keep between
   two towers, terraces, drip spires), a parasol, a deckchair, a surfboard
-  planted upright, a beach ball, a pair of seashells, and an ice-cream
-  tricycle: a freezer box on wheels under a striped canopy with a scalloped
-  edge, a waffle cone on top with two scoops, a drop and a cherry, facing
-  either way. The castles are the beach,
+  planted upright, a beach ball, a pair of seashells, an ice-cream tricycle: a
+  freezer box on wheels under a striped canopy with a scalloped edge, a waffle
+  cone on top with two scoops, a drop and a cherry, facing either way, and a
+  beach hut, the simple kind they have on the Île d'Oléron: white boards with
+  four stripes of paint between them, rising to the roof, a white door with its
+  hinges and its latch, a gable roof whose bargeboards run down the two slopes,
+  white one hut in three and painted in another colour of the palette the rest
+  of the time, and a little diamond window in the gable. Nothing else: no porch, no
+  skids, no name board. The stripe takes one of the six vivid colours. The
+  castles are the beach,
   from 30 % of the cat's height up to all of it, and some carry a plastic
   bucket or shovel; the rest is its company, each with its own proportions (a
-  parasol, a surfboard or a tricycle rises over the cat, shells stay at its
+  parasol, a surfboard or a tricycle rises over the cat, a beach hut stands a
+  head over it and no wider than a changing cabin has to be, shells stay at its
   ankles), and the tricycle comes about one time in eight, and never more than
   one a screen. Items appear one at
   a time on a timer, never under the cat or the pointer and never closer than
@@ -80,7 +87,8 @@ so the southern hemisphere simply gets the northern calendar for now.
   surfboard lift off, turn twice round, drift, and the sand swallows them where
   they land, in a spray of their own, and the ice-cream tricycle drives off at a
   steady pace, upright, handlebars first and never backwards, until it is past
-  the edge of the screen. The castles and the shells fall at once.
+  the edge of the screen. The castles, the shells and the beach huts fall at
+  once.
 - The crabs are not items. They move, so the beach walks them: out of the sand,
   sideways at their own pace, stopping now and then, turning back at the
   edges, and under the sand again when their time is up. A cat or a pointer

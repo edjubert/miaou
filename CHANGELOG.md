@@ -26,7 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Sandcastles appear on it at random, in five shapes and every size up to the
   height of the cat (a tower on a hill with a flag, a bucket tower, a keep,
   terraces, drip spires), and now and then a plastic bucket or shovel in a vivid
-  colour lies beside one. Striped parasols, deckchairs, surfboards planted in
+  colour lies beside one, painted beach huts stand among them as on the Île
+  d'Oléron: white boards, four stripes of paint, a white door and a gable roof,
+  white or painted in another colour, all of it narrow enough to be the cabin
+  one changes in.
+  Striped parasols, deckchairs, surfboards planted in
   the sand, beach balls and seashells appear among them, now and then an
   ice-cream tricycle (a striped canopy with a scalloped edge over a freezer box
   on wheels, a waffle cone with two scoops and a cherry on top, one a screen at

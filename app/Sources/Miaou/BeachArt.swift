@@ -274,6 +274,7 @@ enum BeachArt {
         case .surfboard: return surfboard(seed: item.seed)
         case .ball: return ball(seed: item.seed)
         case .shells: return shells(seed: item.seed)
+        case .hut: return hut(seed: item.seed)
         case .iceCream:
             // The picture is drawn facing left: it is turned round, shade
             // included, when the tricycle faces right.
@@ -820,6 +821,57 @@ enum BeachArt {
                           (red, round((sx, 0.933), 0.024))]
         sketch.canvas.append(upper)
         sketch.tint += [clip(lower, from: sx + wide(0.028)), clip(upper, from: sx + wide(0.022))]
+        return sketch
+    }
+
+    /// A beach hut from the Île d'Oléron, the simple kind: white boards with a
+    /// few stripes of paint, a white door, and a gable roof whose bargeboards
+    /// run down the two slopes, white or painted in another colour, with a
+    /// little diamond window in the gable. No porch, no skids, nothing else.
+    private static func hut(seed: Int) -> Sketch {
+        // The eaves at the top of the walls, the ridge at the top of the box,
+        // and a roof band a seventh of the box deep the whole way down.
+        let eaves: CGFloat = 0.66
+        let ridge: CGFloat = 0.97
+        let band: CGFloat = 0.1
+        func roof(_ u: CGFloat) -> CGFloat { eaves + (1 - abs(u) / 0.48) * (ridge - eaves) }
+        // The walls stop under the roof band: where the paint of the stripes and
+        // the paint of the roof would otherwise overlap, the lower colour would
+        // cover the higher one, and half the roofs would go missing.
+        func inner(_ u: CGFloat) -> CGFloat { roof(u) - band }
+        var sketch = Sketch(colour: colour(of: seed))
+        sketch.plastic = [[(-0.45, 0), (0.45, 0), (0.45, inner(0.45)), (0, inner(0)),
+                           (-0.45, inner(0.45))]]
+        // Five white boards, which leave four stripes of paint between them,
+        // each cut off by the roof.
+        let boards: [(CGFloat, CGFloat)] = [(-0.45, -0.35), (-0.25, -0.15), (-0.05, 0.05),
+                                            (0.15, 0.25), (0.35, 0.45)]
+        sketch.canvas = boards.map {
+            [($0.0, 0), ($0.1, 0), ($0.1, inner($0.1)), ($0.0, inner($0.0))]
+        }
+        // The roof: white one hut in three, and one of the other colours of the
+        // palette for the rest, never the colour of the stripes.
+        let slopes: [[Unit]] = [
+            [(-0.48, eaves), (0, ridge), (0, inner(0)), (-0.48, inner(0.48))],
+            [(0.48, eaves), (0, ridge), (0, inner(0)), (0.48, inner(0.48))],
+        ]
+        if pick(seed, 11, 3) == 0 {
+            sketch.canvas += slopes
+        } else {
+            sketch.extras = [((colour(of: seed) + 3) % toyColours.count, slopes[0]),
+                             ((colour(of: seed) + 3) % toyColours.count, slopes[1])]
+        }
+        // The door, with its two hinges and its latch, and the diamond window
+        // of the gable.
+        sketch.canvas.append([(-0.2, 0), (0.2, 0), (0.2, 0.54), (-0.2, 0.54)])
+        sketch.marks = [[(-0.175, 0.36), (-0.145, 0.36), (-0.145, 0.4), (-0.175, 0.4)],
+                        [(-0.175, 0.14), (-0.145, 0.14), (-0.145, 0.18), (-0.175, 0.18)],
+                        [(0.14, 0.24), (0.17, 0.24), (0.17, 0.3), (0.14, 0.3)],
+                        [(0, 0.9), (0.045, 0.83), (0, 0.76), (-0.045, 0.83)]]
+        // The shade of the right side and of the right slope, the light coming
+        // from the left.
+        sketch.tint = [[(0.35, 0), (0.45, 0), (0.45, roof(0.45)), (0.35, roof(0.35))],
+                       [(0, ridge), (0.48, eaves), (0, eaves)]]
         return sketch
     }
 

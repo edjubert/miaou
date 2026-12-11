@@ -358,6 +358,18 @@ final class BeachTests: XCTestCase {
         XCTAssertFalse(beach.crabs.contains { $0.isWalking && !$0.isFleeing })
     }
 
+    /// A beach hut is not one of the things that leave: the cat or the pointer
+    /// takes it down where it stands, in a spray of sand, like a castle.
+    func testABeachHutIsTakenDownWhereItStands() throws {
+        var (beach, hut) = try beachHolding(.hut)
+        var random = Seeded(state: 23)
+        let grains = step(&beach, &random, size: wide, intensity: .blizzard,
+                           obstacles: [stripe(in: hut, height: wide.height)])
+        XCTAssertFalse(beach.items.contains { $0.x == hut.x }, "the hut is still there")
+        XCTAssertGreaterThanOrEqual(grains.count, Beach.grainsPerItem.lowerBound,
+                                    "a hut goes down without a spray")
+    }
+
     /// The pointer does it too, with the stroke box the view hands over.
     func testThePointerKnocksDownAnItemToo() throws {
         var beach = fullBeach()
@@ -626,7 +638,7 @@ final class BeachTests: XCTestCase {
 
     /// The grains of a fallen item come back down into the sand and are gone:
     /// none goes through the floor, none stays.
-    func testTheSandOfAFallenItemLandsInTheBeach() {
+    func testTheSandOfAFallenItemLandsInTheBeach() throws {
         var field = SnowField(weather: .beach, bedHeight: 20)
         XCTAssertEqual(field.beach.petHeight, cat, accuracy: 0.001, "the bed is a third of the cat")
         var random = Seeded(state: 6)
@@ -636,7 +648,8 @@ final class BeachTests: XCTestCase {
         XCTAssertFalse(field.beach.items.isEmpty)
         XCTAssertTrue(field.flakes.isEmpty, "nothing falls on the beach")
 
-        let target = field.beach.items[0]
+        // Something that falls where it stands: what is sent off throws no sand.
+        let target = try XCTUnwrap(field.beach.items.first { !$0.kind.isSentOff })
         field.advance(by: 1 / 30, size: screen, intensity: .snow, obstacles: [stripe(in: target)],
                       using: &random)
         XCTAssertGreaterThanOrEqual(field.puffs, 6)

@@ -31,6 +31,9 @@ struct BeachItem: Equatable {
         /// An ice-cream tricycle: a freezer box on wheels under a striped
         /// canopy, a big two-scoop cone on top.
         case iceCream
+        /// A painted beach hut on short skids, the kind that lines the Île
+        /// d'Oléron: a gabled roof, a door and a window, a name board over it.
+        case hut
 
         /// The first five kinds are sandcastles, the rest is what the beach
         /// brings along.
@@ -38,7 +41,7 @@ struct BeachItem: Equatable {
 
         /// A ball rolls off, a parasol, a deckchair and a surfboard take off,
         /// a tricycle drives away, when the cat or the pointer reaches them.
-        /// The castles and the shells fall where they stand.
+        /// The castles, the shells and the huts fall where they stand.
         var isSentOff: Bool {
             switch self {
             case .ball, .parasol, .deckchair, .surfboard, .iceCream: return true
@@ -60,6 +63,8 @@ struct BeachItem: Equatable {
             case .ball: return 1...1
             case .shells: return 1.8...2.6
             case .iceCream: return 1.2...1.4
+            // A changing cabin: just wide enough to stand in, and tall.
+            case .hut: return 0.55...0.75
             }
         }
 
@@ -75,6 +80,7 @@ struct BeachItem: Equatable {
             case .ball: return 0.22...0.34
             case .shells: return 0.2...0.3
             case .iceCream: return 1.1...1.5
+            case .hut: return 0.75...1.15
             }
         }
 
@@ -87,6 +93,7 @@ struct BeachItem: Equatable {
             case .shells: return 9
             case .deckchair, .surfboard, .ball: return 8
             case .iceCream: return 12
+            case .hut: return 10
             }
         }
 
@@ -97,6 +104,7 @@ struct BeachItem: Equatable {
         var buildTime: CGFloat {
             switch self {
             case .parasol, .iceCream: return 0.9
+            case .hut: return 1.1
             case .surfboard: return 0.7
             case .deckchair: return 0.5
             case .ball, .shells: return 0.4
