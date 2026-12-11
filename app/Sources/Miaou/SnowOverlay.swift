@@ -707,7 +707,17 @@ final class SnowView: NSView {
     /// True for the slots that carry flowers. A hash scatters them, so the
     /// groves land at uneven intervals instead of every third tuft.
     static func isGrove(_ slot: Int) -> Bool {
-        (slot &* 2_654_435_761) % 97 < 11
+        abs(Self.mix(slot)) % 100 < 12
+    }
+
+    /// Spreads the slots: a plain modulo repeated the groves at a readable
+    /// pitch, which is exactly what a lawn must not do.
+    static func mix(_ value: Int) -> Int {
+        var x = value &* 2_654_435_761
+        x ^= x >> 15
+        x = x &* 2_246_822_519
+        x ^= x >> 13
+        return x
     }
 
     /// The bed, slot by slot: a tuft wherever the petals have grown, and bare
@@ -747,10 +757,13 @@ final class SnowView: NSView {
             // index, so the same tuft looks the same from one frame to the
             // next instead of flickering.
             for blade in 0..<3 {
-                let seed = (index &* 131 &+ blade &* 67) & 0xFF
-                let lean = CGFloat(seed % 11) / 2 - 2.5
-                let reach = tall * (0.5 + CGFloat((seed / 11) % 6) / 10)
-                let x = base + columnWidth * (blade == 0 ? 0.16 : blade == 1 ? 0.5 : 0.84)
+                let seed = abs(Self.mix(index &* 3 &+ blade)) & 0xFFFF
+                let lean = CGFloat(seed % 23) / 4 - 2.8
+                var reach = tall * (0.35 + CGFloat((seed / 23) % 9) / 10)
+                // One blade in six shoots up, so the fringe has spikes.
+                if seed % 6 == 0 { reach *= 1.45 }
+                let jitter = CGFloat((seed / 7) % 7) / 10 - 0.3
+                let x = base + columnWidth * (blade == 0 ? 0.16 : blade == 1 ? 0.5 : 0.84) + jitter
                 path.move(to: CGPoint(x: x, y: bottom))
                 path.addLine(to: CGPoint(x: x + lean, y: bottom - reach))
             }
@@ -762,18 +775,17 @@ final class SnowView: NSView {
     /// two heads of different shapes and colours, once the tuft is tall
     /// enough to hide a stem.
     static func flowerPath(tufts: [Tuft], bottom: CGFloat, colour: Int, of count: Int) -> CGPath {
-        // Four heads make the grove read as one; a couple of them stood alone
-        // looked like stray dots.
-        let heads = 4
-        let spread: [CGFloat] = [-7.5, 0.4, 7.6, -3.4]
-        let lift: [CGFloat] = [0, 2.8, 0.9, -2.4]
-        let sizes: [CGFloat] = [8.5, 7.5, 6.5, 6]
+        let spread: [CGFloat] = [-7.5, 0.4, 7.6, -3.4, 4.6]
+        let lift: [CGFloat] = [0, 2.8, 0.9, -2.4, 4.2]
+        let sizes: [CGFloat] = [8.5, 7.5, 6.5, 6, 5.5]
         let path = CGMutablePath()
         for tuft in tufts
         where Self.isGrove(tuft.slot) && tuft.height > 2.5 {
             let tall = min(tuft.height * 1.4, 14)
+            // Two to five heads, so no two groves look alike.
+            let heads = 2 + abs(Self.mix(tuft.slot)) % 4
             for head in 0..<heads {
-                let pick = (tuft.slot * heads + head) % max(1, count)
+                let pick = (tuft.slot * 5 + head) % max(1, count)
                 guard pick == colour else { continue }
                 let shape = (tuft.slot + head) % 4
                 let x = tuft.x + spread[head]
