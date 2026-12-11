@@ -36,10 +36,15 @@ struct BeachItem: Equatable {
         /// brings along.
         var isCastle: Bool { rawValue <= Kind.spires.rawValue }
 
-        /// A ball rolls off and a parasol takes off when the cat or the
-        /// pointer reaches them. Everything else, castles included, falls
-        /// where it stands.
-        var isSentOff: Bool { self == .ball || self == .parasol }
+        /// A ball rolls off, a parasol, a deckchair and a surfboard take off,
+        /// a tricycle drives away, when the cat or the pointer reaches them.
+        /// The castles and the shells fall where they stand.
+        var isSentOff: Bool {
+            switch self {
+            case .ball, .parasol, .deckchair, .surfboard, .iceCream: return true
+            default: return false
+            }
+        }
 
         /// Width over height: a keep sprawls, a surfboard stands thin.
         var aspect: ClosedRange<CGFloat> {
@@ -102,12 +107,14 @@ struct BeachItem: Equatable {
 
     /// What a touched item does instead of falling apart where it stands: a
     /// ball rolls off and bursts, a parasol takes off and is swallowed by the
-    /// sand where it comes down.
+    /// sand where it comes down, a tricycle drives off the screen.
     enum Motion: Equatable {
         /// Rolls `distance` points the way `heading` says, then bursts.
         case roll(heading: CGFloat, distance: CGFloat)
         /// Lifts off, turns twice round, drifts `distance` points and lands.
         case lift(heading: CGFloat, distance: CGFloat)
+        /// Drives off at `pace` points a second until it is past the edge.
+        case drive(heading: CGFloat, distance: CGFloat, pace: CGFloat)
 
         /// Seconds a ball spends rolling before it bursts.
         static let rollTime: CGFloat = 0.7
@@ -124,7 +131,14 @@ struct BeachItem: Equatable {
             switch self {
             case .roll: return Self.rollTime
             case .lift: return Self.liftTime
+            case let .drive(_, distance, pace): return max(0.1, distance / max(1, pace))
             }
+        }
+
+        /// True for the tricycle, which rolls off without slowing down.
+        var isDriving: Bool {
+            if case .drive = self { return true }
+            return false
         }
     }
 
@@ -217,19 +231,24 @@ struct BeachItem: Equatable {
     /// The way it goes, and how far.
     private var run: (heading: CGFloat, distance: CGFloat)? {
         switch motion {
-        case let .roll(heading, distance), let .lift(heading, distance): return (heading, distance)
+        case let .roll(heading, distance), let .lift(heading, distance),
+             let .drive(heading, distance, _):
+            return (heading, distance)
         case nil: return nil
         }
     }
 
     /// Where it is drawn: a ball rolls away from what touched it, a parasol
-    /// drifts as it flies.
+    /// drifts as it flies, a tricycle drives off.
     var drawnX: CGFloat {
-        guard let run else { return x }
-        return x + run.heading * run.distance * Self.ease(motionProgress)
+        guard let run, let motion else { return x }
+        // A tricycle leaves at a steady pace: it does not brake on its way out.
+        let covered = run.distance * (motion.isDriving ? motionProgress
+                                                       : Self.ease(motionProgress))
+        return x + run.heading * covered
     }
 
-    /// How far above the sand it is drawn: only a parasol leaves it.
+    /// How far above the sand it is drawn: only a parasol takes off.
     var drawnLift: CGFloat {
         guard case .lift = motion else { return 0 }
         let air = min(1, motionProgress / Motion.flight)
@@ -247,6 +266,8 @@ struct BeachItem: Equatable {
             return run.heading * travelled / max(1, width / 2)
         case .lift:
             return run.heading * 2 * .pi * Motion.turns * Self.ease(motionProgress)
+        case .drive:
+            return 0
         }
     }
 
@@ -261,6 +282,8 @@ struct BeachItem: Equatable {
         case .lift:
             let sink = max(0, (motionProgress - Motion.flight) / (1 - Motion.flight))
             return 1 - sink * sink
+        case .drive:
+            return 1
         }
     }
 

@@ -34,9 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   scuttle across the sand,
   stopping and turning back, before they go under it again. The cat and the
   pointer sweep away whatever they cross, in a spray of sand, and what they
-  reach does not always fall: a ball rolls off and bursts, a parasol takes off
-  spinning and the sand swallows it where it lands, a crab runs a few body
-  widths before it dives. The intensity step sets how many things the beach
+  reach does not always fall: a ball rolls off and bursts, a parasol, a
+  deckchair and a surfboard take off spinning and the sand swallows them where
+  they land, the ice-cream tricycle drives off the screen, a crab runs a few
+  body widths before it dives. The intensity step sets how many things the beach
   holds and how fast it fills.
 - A development switch to force a season: `MIAOU_SEASON` in any build, or
   `seasonDevOverride` behind `-DSEASON_DEV` (`make -C app dev`).

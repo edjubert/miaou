@@ -183,7 +183,8 @@ lands and where the pointer touches the bottom edge, an umbrella) and spring
 beach balls, seashells and ice-cream tricycles appearing at random on a thin
 strip of sand, crabs scuttling across it, and what the cat and the pointer
 cross swept away in a spray of sand, except a ball that rolls off and bursts,
-a parasol that flies away and a crab that runs before it dives); the other
+a parasol, a deckchair or a surfboard that flies away, a tricycle that drives
+off the screen and a crab that runs before it dives); the other
 windows are
 declared and shown as "not drawn yet".
 The full calendar and the plan are in

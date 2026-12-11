@@ -395,8 +395,9 @@ final class BeachTests: XCTestCase {
     /// touching its upper part knocks it down, and passing above does not.
     func testATallItemFallsToATouchOnItsUpperPart() throws {
         var beach = fullBeach(petHeight: 150, intensity: .storm)
-        let tallest = try XCTUnwrap(beach.items.max { $0.height < $1.height })
-        XCTAssertGreaterThan(tallest.height, SnowField.trailReach + 10, "no tall item to test")
+        let castles = beach.items.filter { !$0.kind.isSentOff }
+        let tallest = try XCTUnwrap(castles.max { $0.height < $1.height })
+        XCTAssertGreaterThan(tallest.height, SnowField.trailReach, "no item taller than a hop")
 
         var random = Seeded(state: 4)
         let above = CGRect(x: tallest.x - 2, y: screen.height - tallest.height - 20, width: 4, height: 8)
@@ -434,10 +435,12 @@ final class BeachTests: XCTestCase {
 
     /// A beach that holds at least one item of `kind`, and that item: the
     /// seeds are tried in turn rather than betting on a single draw.
-    private func beachHolding(_ kind: BeachItem.Kind) throws -> (Beach, BeachItem) {
+    private func beachHolding(_ kind: BeachItem.Kind,
+                              size: CGSize? = nil) throws -> (Beach, BeachItem) {
+        let screen = size ?? wide
         for seed in UInt64(0)...20 {
             var beach = Beach(petHeight: cat)
-            run(&beach, seconds: 180, size: wide, intensity: .blizzard, seed: seed)
+            run(&beach, seconds: 180, size: screen, intensity: .blizzard, seed: seed)
             if let item = beach.items.first(where: { $0.kind == kind }) { return (beach, item) }
         }
         throw XCTSkip("no \(kind) on the beach after twenty seeds")
@@ -483,6 +486,19 @@ final class BeachTests: XCTestCase {
         XCTAssertFalse(parasol.isGone)
         parasol.motionAge = BeachItem.Motion.liftTime
         XCTAssertTrue(parasol.isGone)
+
+        // The tricycle drives off at a steady pace, upright and whole.
+        var tricycle = BeachItem(kind: .iceCream, x: 400, width: 100, height: 80, seed: 3)
+        tricycle.age = tricycle.settleTime
+        tricycle.start(.drive(heading: 1, distance: 300, pace: 300))
+        XCTAssertEqual(tricycle.motionProgress, 0)
+        tricycle.motionAge = 0.5
+        XCTAssertEqual(tricycle.drawnX, 550, accuracy: 0.001, "it does not drive at a steady pace")
+        XCTAssertEqual(tricycle.drawnSpin, 0, "it turned over")
+        XCTAssertEqual(tricycle.drawnLift, 0, "it left the sand")
+        XCTAssertEqual(tricycle.drawnScale, 1, accuracy: 0.001, "it shrank on the way out")
+        tricycle.motionAge = 1
+        XCTAssertTrue(tricycle.isGone)
     }
 
     /// A ball the cat crosses rolls away from it instead of bursting on the
@@ -516,35 +532,65 @@ final class BeachTests: XCTestCase {
                        "the ball is still there")
     }
 
-    /// A parasol the cat crosses takes off, spins, and goes under the sand
-    /// where it lands, in a spray.
-    func testAParasolFliesOffAndIsSwallowedWhereItLands() throws {
-        var (beach, parasol) = try beachHolding(.parasol)
-        var random = Seeded(state: 13)
-        step(&beach, &random, size: wide, intensity: .blizzard,
-             obstacles: [stripe(in: parasol, height: wide.height)])
-        XCTAssertTrue(try XCTUnwrap(beach.items.first { $0.kind == .parasol && $0.x == parasol.x }).isMoving,
-                      "the parasol fell where it stood")
+    /// A parasol, a deckchair or a surfboard the cat crosses takes off, spins,
+    /// and goes under the sand where it lands, in a spray.
+    func testWhatTakesOffFliesAwayAndTheSandSwallowsIt() throws {
+        for kind in [BeachItem.Kind.parasol, .deckchair, .surfboard] {
+            var (beach, item) = try beachHolding(kind)
+            var random = Seeded(state: 13)
+            step(&beach, &random, size: wide, intensity: .blizzard,
+                 obstacles: [stripe(in: item, height: wide.height)])
+            XCTAssertTrue(try XCTUnwrap(beach.items.first { $0.kind == kind && $0.x == item.x }).isMoving,
+                          "the \(kind) fell where it stood")
 
-        var highest: CGFloat = 0
-        for _ in 0..<Int(BeachItem.Motion.liftTime * 30 / 2) {
-            step(&beach, &random, size: wide, intensity: .blizzard)
-            if let flying = beach.items.first(where: { $0.kind == .parasol && $0.x == parasol.x }) {
-                highest = max(highest, flying.drawnLift)
+            var highest: CGFloat = 0
+            for _ in 0..<Int(BeachItem.Motion.liftTime * 30 / 2) {
+                step(&beach, &random, size: wide, intensity: .blizzard)
+                if let flying = beach.items.first(where: { $0.kind == kind && $0.x == item.x }) {
+                    highest = max(highest, flying.drawnLift)
+                }
             }
-        }
-        XCTAssertGreaterThan(highest, parasol.height, "the parasol never left the sand")
+            XCTAssertGreaterThan(highest, item.height, "the \(kind) never left the sand")
 
-        var grains: [Snowflake] = []
-        for _ in 0..<(Int(BeachItem.Motion.liftTime * 30 / 2) + 10) {
-            grains += step(&beach, &random, size: wide, intensity: .blizzard)
+            var grains: [Snowflake] = []
+            for _ in 0..<(Int(BeachItem.Motion.liftTime * 30 / 2) + 10) {
+                grains += step(&beach, &random, size: wide, intensity: .blizzard)
+            }
+            XCTAssertFalse(beach.items.contains { $0.kind == kind && $0.x == item.x },
+                           "the \(kind) is still there")
+            XCTAssertGreaterThanOrEqual(grains.count, Beach.grainsPerLanding,
+                                        "the \(kind) went under without a spray")
+            XCTAssertTrue(grains.contains { $0.x > item.span.upperBound },
+                          "the spray is where the \(kind) stood, not where it landed")
         }
-        XCTAssertFalse(beach.items.contains { $0.kind == .parasol && $0.x == parasol.x },
-                       "the parasol is still there")
-        XCTAssertGreaterThanOrEqual(grains.count, Beach.grainsPerLanding,
-                                    "it went under without a spray")
-        XCTAssertTrue(grains.contains { $0.x > parasol.span.upperBound },
-                      "the spray is where it stood, not where it landed")
+    }
+
+    /// The ice-cream tricycle drives off at a steady pace when the cat reaches
+    /// it, and is taken away once it is past the edge of the screen.
+    func testTheTricycleDrivesOffTheScreen() throws {
+        var (beach, tricycle) = try beachHolding(.iceCream, size: screen)
+        var random = Seeded(state: 19)
+        step(&beach, &random, obstacles: [stripe(in: tricycle)])
+        let leaving = try XCTUnwrap(beach.items.first { $0.kind == .iceCream && $0.x == tricycle.x },
+                                    "the tricycle was swept away instead of driving off")
+        XCTAssertTrue(leaving.isMoving)
+        XCTAssertEqual(leaving.drawnSpin, 0, "the tricycle turned over")
+        XCTAssertEqual(leaving.drawnScale, 1, "the tricycle shrank")
+
+        // It rolls until its whole width is past the edge, one steady step at
+        // a time.
+        let perFrame = tricycle.height * Beach.tricyclePace / 30
+        var last = leaving.drawnX
+        var frames = 0
+        while let now = beach.items.first(where: { $0.kind == .iceCream && $0.x == tricycle.x }) {
+            XCTAssertGreaterThanOrEqual(now.drawnX, last, "the tricycle went backwards")
+            XCTAssertLessThanOrEqual(now.drawnX - last, perFrame + 0.01, "the tricycle jumped")
+            last = now.drawnX
+            step(&beach, &random)
+            frames += 1
+            XCTAssertLessThan(frames, 30 * 30, "the tricycle never left")
+        }
+        XCTAssertGreaterThan(last, screen.width - perFrame, "it was taken away before the edge")
     }
 
     /// One ice-cream tricycle a screen at most, however long the beach runs.

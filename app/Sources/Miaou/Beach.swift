@@ -63,6 +63,8 @@ struct Beach {
     /// How far a ball rolls, and a parasol drifts, in their own widths.
     static let ballRoll: CGFloat = 3.2
     static let parasolDrift: CGFloat = 0.9
+    /// Pace of the ice-cream tricycle driving off, in its own heights a second.
+    static let tricyclePace: CGFloat = 4
 
     // MARK: Ground
 
@@ -323,7 +325,7 @@ struct Beach {
                 standing.append(item)
                 continue
             }
-            if let motion = Self.motion(for: item, awayFrom: obstacles) {
+            if let motion = Self.motion(for: item, in: size, awayFrom: obstacles) {
                 var moving = item
                 moving.start(motion)
                 standing.append(moving)
@@ -367,14 +369,25 @@ struct Beach {
     }
 
     /// What a touched item does rather than fall where it stands: a ball rolls
-    /// off and bursts, a parasol takes off. Nil for everything else, castles
-    /// included.
-    private static func motion(for item: BeachItem, awayFrom obstacles: [CGRect]) -> BeachItem.Motion? {
+    /// off and bursts, a parasol, a deckchair and a surfboard take off, the
+    /// ice-cream tricycle drives off the screen. Nil for everything else, the
+    /// castles and the shells included.
+    private static func motion(for item: BeachItem, in size: CGSize,
+                               awayFrom obstacles: [CGRect]) -> BeachItem.Motion? {
         let heading = side(of: obstacles, from: item.x)
         switch item.kind {
-        case .ball: return .roll(heading: heading, distance: item.width * ballRoll)
-        case .parasol: return .lift(heading: heading, distance: item.width * parasolDrift)
-        default: return nil
+        case .ball:
+            return .roll(heading: heading, distance: item.width * ballRoll)
+        case .parasol, .deckchair, .surfboard:
+            return .lift(heading: heading, distance: item.width * parasolDrift)
+        case .iceCream:
+            // Whatever is left of the screen, plus its own half width to clear
+            // the edge: it has to leave, not stop on the last pixel.
+            let edge = heading > 0 ? size.width - item.x : item.x
+            return .drive(heading: heading, distance: edge + item.width / 2,
+                          pace: item.height * tricyclePace)
+        default:
+            return nil
         }
     }
 

@@ -18,7 +18,7 @@ so the southern hemisphere simply gets the northern calendar for now.
 | Dec 25 → Mar 19 | Winter | Snow falling and piling up | Goggles, ski jumper and skis | yes |
 | Mar 20 → Apr 30 | April showers | Rain falling in streaks, no accumulation, a small splash where each drop lands and where the pointer touches the bottom edge | Umbrella | yes |
 | May 1 → Jun 20 | Spring | Petals falling, settling into a bed of grass and flowers | None | yes |
-| Jun 21 → Sep 21 | Summer | A thin strip of sand along the bottom, where sandcastles (up to the height of the cat, a plastic bucket or shovel beside some), parasols, deckchairs, surfboards, beach balls, seashells and ice-cream tricycles appear at random, and crabs scuttle across; the cat and the pointer sweep away what they cross, in a spray of sand, though a ball rolls off and bursts, a parasol flies away and a crab runs before it dives | Sunglasses and straw hat | screen only |
+| Jun 21 → Sep 21 | Summer | A thin strip of sand along the bottom, where sandcastles (up to the height of the cat, a plastic bucket or shovel beside some), parasols, deckchairs, surfboards, beach balls, seashells and ice-cream tricycles appear at random, and crabs scuttle across; the cat and the pointer sweep away what they cross, in a spray of sand, though a ball rolls off and bursts, a parasol, a deckchair and a surfboard fly away, the tricycle drives off the screen and a crab runs before it dives | Sunglasses and straw hat | screen only |
 | Sep 22 → Oct 23 | Autumn | Russet leaves falling to the ground | None | no |
 | Oct 24 → Oct 31 | Halloween | Zombies crawling out of the bottom edge, bats flying, spider webs | Green cat | no |
 
@@ -74,13 +74,13 @@ so the southern hemisphere simply gets the northern calendar for now.
   beach has to read at the size of a cat's paw, on a screen that is not Retina:
   check it at real pixels, not only magnified.
 - Items follow the spring's rules: one stays until the cat or the pointer
-  crosses it, and then it goes, toy and all, in a spray of sand. Whatever the
-  cat crosses is swept away, the tricycle included. Three kinds go their own
-  way instead of falling where they stand, a `BeachItem.Motion` each: a ball
-  rolls off, turning as it covers ground, and bursts as it stops, a parasol
-  lifts off, turns twice round and drifts, then the sand swallows it where it
-  lands, in a spray of its own, and a crab runs a few body widths before it
-  dives. Everything else falls at once.
+  crosses it, and then it goes, toy and all, in a spray of sand. What does not
+  fall where it stands carries a `BeachItem.Motion`: a ball rolls off, turning
+  as it covers ground, and bursts as it stops, a parasol, a deckchair and a
+  surfboard lift off, turn twice round, drift, and the sand swallows them where
+  they land, in a spray of their own, and the ice-cream tricycle drives off at a
+  steady pace, upright and whole, until it is past the edge of the screen. The
+  castles and the shells fall at once.
 - The crabs are not items. They move, so the beach walks them: out of the sand,
   sideways at their own pace, stopping now and then, turning back at the
   edges, and under the sand again when their time is up. A cat or a pointer
