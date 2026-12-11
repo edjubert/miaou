@@ -67,6 +67,16 @@ enum MistralLogo {
         NSColor(white: 0.95 - CGFloat($0) * 0.10, alpha: 1)
     }
 
+    /// The cat on Halloween: the same ramp, gone rotten, from a pale
+    /// grave-green down to a dark moss.
+    static let zombie: [NSColor] = [
+        NSColor(red: 0.800, green: 0.930, blue: 0.720, alpha: 1),
+        NSColor(red: 0.635, green: 0.860, blue: 0.560, alpha: 1),
+        NSColor(red: 0.455, green: 0.760, blue: 0.410, alpha: 1),
+        NSColor(red: 0.290, green: 0.590, blue: 0.300, alpha: 1),
+        NSColor(red: 0.160, green: 0.400, blue: 0.200, alpha: 1),
+    ]
+
     /// Block rectangles in the 24x24 viewBox: (x, y, width, height, row).
     /// Coordinates follow the SVG convention (y grows downward); draw
     /// converts them to the context's bottom-left origin.

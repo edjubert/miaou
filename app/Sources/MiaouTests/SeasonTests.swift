@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import Miaou
 
@@ -82,6 +83,20 @@ final class SeasonTests: XCTestCase {
         }
         XCTAssertNotNil(Season.summer.accessoryToggle, "the sunglasses are drawn now")
         XCTAssertFalse(Season.halloween.hasVisibleEffect, "nothing is drawn for it yet")
+    }
+
+    /// The cat on Halloween goes green: five steps, every one of them more
+    /// green than anything else, from pale to dark.
+    func testTheHalloweenCatTakesTheZombieRamp() {
+        XCTAssertEqual(MistralLogo.zombie.count, MistralLogo.brand.count)
+        let ramp = MistralLogo.zombie.compactMap { $0.usingColorSpace(.sRGB) }
+        XCTAssertEqual(ramp.count, MistralLogo.zombie.count)
+        for (index, colour) in ramp.enumerated() {
+            XCTAssertGreaterThan(colour.greenComponent, colour.redComponent, "step \(index)")
+            XCTAssertGreaterThan(colour.greenComponent, colour.blueComponent, "step \(index)")
+        }
+        XCTAssertGreaterThan(ramp[0].greenComponent, ramp[4].greenComponent,
+                             "the ramp runs from pale to dark")
     }
 
     /// The autumn announces its leaves, in both languages.

@@ -295,6 +295,7 @@ final class DesktopPetController {
         }
         let selection = selectedPet
         let decoration = Self.decoration(defaults)
+        let zombie = Season.effective() == .halloween
         let selectedSize = DesktopPetSize(
             rawValue: defaults.string(forKey: "desktopPetSize") ?? ""
         ) ?? .medium
@@ -315,10 +316,11 @@ final class DesktopPetController {
         for display in displays {
             if let companion = companions[display.id] {
                 companion.configure(display: display, pet: selection, size: selectedSize,
-                                    decoration: decoration)
+                                    decoration: decoration, zombie: zombie)
             } else {
                 companions[display.id] = DesktopPetCompanion(
                     display: display, pet: selection, size: selectedSize, decoration: decoration,
+                    zombie: zombie,
                     startingFraction: displays.count > 1 ? .random(in: 0.2...0.8) : 0.2,
                     direction: displays.count > 1 && Bool.random() ? -1 : 1
                 )
@@ -460,6 +462,8 @@ private final class DesktopPetCompanion {
     private var pet: BarPet
     private var sizeClass: DesktopPetSize
     private var decoration: PetDecoration
+    /// Halloween paints the cat green, whatever it wears.
+    private var zombie: Bool
     private let panel: DesktopPetPanel
     private var artwork: DesktopPetView
     private var motion = DesktopPetMotion()
@@ -467,15 +471,17 @@ private final class DesktopPetCompanion {
     private var speechView: DesktopPetSpeechView?
 
     init(display: DesktopPetDisplay, pet: BarPet, size: DesktopPetSize,
-         decoration: PetDecoration, startingFraction: CGFloat, direction: CGFloat) {
+         decoration: PetDecoration, zombie: Bool = false,
+         startingFraction: CGFloat, direction: CGFloat) {
         self.display = display
         self.pet = pet
         self.decoration = decoration
+        self.zombie = zombie
         sizeClass = size
         let dimensions = size.dimensions(for: pet, decoration: decoration)
         artwork = DesktopPetView(pet: pet, size: dimensions,
                                  backingScaleFactor: display.backingScaleFactor,
-                                 decoration: decoration)
+                                 decoration: decoration, zombie: zombie)
         panel = DesktopPetPanel(contentRect: CGRect(origin: .zero, size: dimensions),
                                 identifier: "miaou-desktop-pet-\(display.id)",
                                 title: L10n.t("desktopPet.headline"))
@@ -492,19 +498,21 @@ private final class DesktopPetCompanion {
     }
 
     func configure(display: DesktopPetDisplay, pet: BarPet, size: DesktopPetSize,
-                   decoration: PetDecoration) {
+                   decoration: PetDecoration, zombie: Bool = false) {
         // A display can move in global coordinates when another is connected.
         // Preserve the current hop/walk on that display.
         motion.translate(by: display.frame.minX - self.display.frame.minX)
         self.display = display
-        guard self.pet != pet || sizeClass != size || self.decoration != decoration else { return }
+        guard self.pet != pet || sizeClass != size || self.decoration != decoration
+                || self.zombie != zombie else { return }
         self.pet = pet
         self.decoration = decoration
+        self.zombie = zombie
         sizeClass = size
         let dimensions = size.dimensions(for: pet, decoration: decoration)
         artwork = DesktopPetView(pet: pet, size: dimensions,
                                  backingScaleFactor: display.backingScaleFactor,
-                                 decoration: decoration)
+                                 decoration: decoration, zombie: zombie)
         panel.contentView = artwork
         panel.setContentSize(dimensions)
     }
@@ -638,6 +646,8 @@ final class DesktopPetView: NSView {
 
     private let pet: BarPet
     private let selected: PetDecoration
+    /// Whether the cat wears the Halloween ramp.
+    private let zombie: Bool
     private let poses: [Pose]
     private let walking: [Int]
     private let dots: DesktopPetDots
@@ -647,9 +657,10 @@ final class DesktopPetView: NSView {
     private var shownMirrored = false
 
     init(pet: BarPet, size: CGSize, backingScaleFactor: CGFloat = 0,
-         decoration selected: PetDecoration = .none) {
+         decoration selected: PetDecoration = .none, zombie: Bool = false) {
         self.pet = pet
         self.selected = selected
+        self.zombie = zombie
         let frames = pet == .chonk ? Chonk.frames : Chaton.frames
         // A decoration hangs above the crown and under the paws, so its crop
         // grows on both sides and the cat keeps its dot size.
@@ -729,6 +740,7 @@ final class DesktopPetView: NSView {
               glassTransparency: Double = 0) {
         DesktopPetGlass.apply(transparency: glassTransparency, to: glass)
         dots.colored = colored
+        dots.zombie = zombie
         guard frame != shownFrame || mirrored != shownMirrored else { return }
         shownFrame = frame
         shownMirrored = mirrored
@@ -757,6 +769,13 @@ private final class DesktopPetDots: NSView {
             if colored != oldValue { needsDisplay = true }
         }
     }
+    /// The cat on Halloween: the dots take the zombie ramp instead of the
+    /// brand or the grayscale one.
+    var zombie = false {
+        didSet {
+            if zombie != oldValue { needsDisplay = true }
+        }
+    }
     override var isOpaque: Bool { false }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -766,7 +785,8 @@ private final class DesktopPetDots: NSView {
             context.translateBy(x: bounds.width, y: 0)
             context.scaleBy(x: -1, y: 1)
         }
-        let palette = colored ? MistralLogo.brand : MistralLogo.grayscale
+        let palette = zombie ? MistralLogo.zombie
+            : (colored ? MistralLogo.brand : MistralLogo.grayscale)
         for dot in dots {
             context.setFillColor(palette[min(4, dot.row * 5 / gridHeight)].cgColor)
             context.fill(dot.rect)
