@@ -806,7 +806,9 @@ final class SnowView: NSView {
     static func stemHeight(bloom: SnowField.Bloom, tall: CGFloat) -> CGFloat {
         // Above the grass on purpose: a flower grows on a stem, and a head
         // buried in the lawn has none. Every flower keeps its own height.
-        let lift = 1.08 + CGFloat(abs(Self.mix(bloom.variant &+ Int(bloom.x))) % 47) / 100
+        // Above the tallest blade, which reaches 1.22 times the grass: a head
+        // inside the lawn hides its own stem.
+        let lift = 1.35 + CGFloat(abs(Self.mix(bloom.variant &+ Int(bloom.x))) % 61) / 100
         return tall * lift
     }
 
