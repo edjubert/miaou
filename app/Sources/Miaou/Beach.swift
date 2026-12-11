@@ -52,11 +52,17 @@ struct Beach {
     /// Grains a fallen item throws, and how many may be in the air at once:
     /// a stampede over the beach must not become a sandstorm.
     static let grainsPerItem = 6...18
-    static let grainsPerCrab = 3
     static let grainCap = 140
     static let grainLife: ClosedRange<CGFloat> = 0.45...0.95
     static let grainLift: ClosedRange<CGFloat> = 60...150
     static let grainSpread: CGFloat = 60
+    /// Grains thrown where a parasol goes under the sand, and where a crab
+    /// that was running dives.
+    static let grainsPerLanding = 8
+    static let grainsPerDive = 8
+    /// How far a ball rolls, and a parasol drifts, in their own widths.
+    static let ballRoll: CGFloat = 3.2
+    static let parasolDrift: CGFloat = 0.9
 
     // MARK: Ground
 
@@ -92,13 +98,57 @@ struct Beach {
 
     /// Moves the beach on: items come up and a new one is raised when its
     /// time comes, crabs walk, and whatever the cat or the pointer crosses
-    /// falls. Returns the grains thrown up by what fell, at most `room`.
+    /// goes: castles fall, a ball rolls off and bursts, a parasol flies away,
+    /// a crab runs before it dives. Returns the grains thrown up, at most
+    /// `room`.
     mutating func advance(by dt: CGFloat, size: CGSize, intensity: SnowIntensity,
                           obstacles: [CGRect], room: Int,
                           using random: inout some RandomNumberGenerator) -> [Snowflake] {
         build(by: dt, size: size, intensity: intensity, obstacles: obstacles, using: &random)
-        roam(by: dt, size: size, intensity: intensity, obstacles: obstacles, using: &random)
-        return trample(obstacles: obstacles, size: size, room: room, using: &random)
+        var impacts = animate(by: dt)
+        impacts += roam(by: dt, size: size, intensity: intensity, obstacles: obstacles, using: &random)
+        return trample(obstacles: obstacles, impacts: impacts, size: size, room: room,
+                       using: &random)
+    }
+
+    /// A patch of sand the beach throws up on its own, with nothing to fall:
+    /// a parasol going under where it lands, a crab diving.
+    private struct Impact {
+        let span: ClosedRange<CGFloat>
+        /// Height of what went under, for the grains to start at.
+        let top: CGFloat
+        /// True for the crabs, which walk on the front of the strip.
+        let front: Bool
+        let count: Int
+    }
+
+    /// Items sent off by the cat or the pointer carry on: a ball rolls and
+    /// bursts, a parasol flies and sinks where it lands. They are redrawn on
+    /// every frame they move. Returns the sand thrown where one came down.
+    private mutating func animate(by dt: CGFloat) -> [Impact] {
+        guard items.contains(where: \.isMoving) else { return [] }
+        var impacts: [Impact] = []
+        var changed = false
+        for index in items.indices where items[index].isMoving {
+            items[index].motionAge += dt
+            guard !items[index].isGone else {
+                // A parasol is swallowed by the sand where it lands: that is
+                // the spot that throws some up.
+                if case .lift = items[index].motion {
+                    let landed = items[index].drawnX, half = items[index].width / 2
+                    impacts.append(Impact(span: landed - half...landed + half, top: 0,
+                                          front: false, count: Self.grainsPerLanding))
+                }
+                continue
+            }
+            changed = true
+        }
+        let count = items.count
+        items.removeAll(where: \.isGone)
+        // The frame that moves something and the frame that takes it away both
+        // have to reach the screen.
+        if changed || items.count != count { version += 1 }
+        return impacts
     }
 
     /// Items come up on a timer, one at a time, until the screen holds as
@@ -135,7 +185,14 @@ struct Beach {
     private func raise(size: CGSize, obstacles: [CGRect],
                        using random: inout some RandomNumberGenerator) -> BeachItem? {
         guard petHeight > 0 else { return nil }
-        let draft = BeachItem.random(petHeight: petHeight, using: &random)
+        var draft = BeachItem.random(petHeight: petHeight, using: &random)
+        // One ice-cream tricycle a screen is plenty: it is the loudest thing
+        // here, so a second roll is taken rather than leaving the beach bare.
+        if draft.kind == .iceCream, items.contains(where: { $0.kind == .iceCream }) {
+            draft = BeachItem.random(petHeight: petHeight, using: &random)
+        }
+        guard draft.kind != .iceCream || !items.contains(where: { $0.kind == .iceCream })
+        else { return nil }
         let gap = petHeight * Self.gap
         let extent = draft.span
         guard extent.upperBound - extent.lowerBound + 2 * gap < size.width else { return nil }
@@ -157,10 +214,12 @@ struct Beach {
     }
 
     /// Crabs come out of the sand now and then, scuttle sideways, stop to look
-    /// around, turn back, and go under again when their time is up.
+    /// around, turn back, and go under again when their time is up. Returns
+    /// the sand thrown by those that dived on the way.
     private mutating func roam(by dt: CGFloat, size: CGSize, intensity: SnowIntensity,
                                obstacles: [CGRect],
-                               using random: inout some RandomNumberGenerator) {
+                               using random: inout some RandomNumberGenerator) -> [Impact] {
+        var impacts: [Impact] = []
         crabClock += dt
         if crabClock >= crabDue {
             crabClock = 0
@@ -175,6 +234,20 @@ struct Beach {
             crabs[index].age += dt
             // A crab whose time is up only sinks back under the sand.
             guard crabs[index].age < crabs[index].life else { continue }
+            if crabs[index].isFleeing {
+                // It runs flat out, then dives where it stands, or at the edge
+                // of the screen rather than back into what startled it.
+                let done = crabs[index].run(by: dt)
+                let edge = crabs[index].x <= crabs[index].width / 2
+                    || crabs[index].x >= size.width - crabs[index].width / 2
+                if done || edge {
+                    impacts.append(Impact(span: crabs[index].span,
+                                          top: crabs[index].height * crabs[index].visibility,
+                                          front: true, count: Self.grainsPerDive))
+                    crabs[index].dive()
+                }
+                continue
+            }
             if crabs[index].pause > 0 {
                 crabs[index].pause -= dt
                 continue
@@ -190,6 +263,7 @@ struct Beach {
             }
         }
         crabs.removeAll { $0.isGone }
+        return impacts
     }
 
     /// A crab at a random spot, away from the cat and the pointer.
@@ -221,25 +295,44 @@ struct Beach {
         return obstacle.minX <= span.upperBound && span.lowerBound <= obstacle.maxX
     }
 
-    /// The cat or the pointer crosses the beach: every item it touches falls,
-    /// toy and all, every crab it touches goes under the sand, and the sand
-    /// goes up in a spray.
-    private mutating func trample(obstacles: [CGRect], size: CGSize, room: Int,
+    /// The cat or the pointer crosses the beach: castles and the rest fall
+    /// where they stand, toy and all, a ball rolls off, a parasol flies away,
+    /// a crab runs, and the sand goes up in a spray where anything fell.
+    private mutating func trample(obstacles: [CGRect], impacts: [Impact], size: CGSize,
+                                  room: Int,
                                   using random: inout some RandomNumberGenerator) -> [Snowflake] {
-        guard !obstacles.isEmpty, !items.isEmpty || !crabs.isEmpty else { return [] }
         var grains: [Snowflake] = []
         let ground = groundLine(in: size)
 
+        // What came down on its own, before anything is touched this frame.
+        for impact in impacts {
+            throwSand(over: impact.span, from: impact.front ? crabGround(in: size) : ground,
+                      up: impact.top, count: impact.count, room: room, into: &grains,
+                      using: &random)
+        }
+        guard !obstacles.isEmpty, !items.isEmpty || !crabs.isEmpty else { return grains }
+
         var standing: [BeachItem] = []
         var fallen: [BeachItem] = []
+        var sent = false
         for item in items {
-            if obstacles.contains(where: { Self.touches($0, span: item.span, height: item.height, in: size) }) {
-                fallen.append(item)
-            } else {
+            let touched = !item.isMoving && obstacles.contains {
+                Self.touches($0, span: item.span, height: item.height, in: size)
+            }
+            guard touched else {
                 standing.append(item)
+                continue
+            }
+            if let motion = Self.motion(for: item, awayFrom: obstacles) {
+                var moving = item
+                moving.start(motion)
+                standing.append(moving)
+                sent = true
+            } else {
+                fallen.append(item)
             }
         }
-        if !fallen.isEmpty {
+        if sent || !fallen.isEmpty {
             items = standing
             version += 1
         }
@@ -256,17 +349,33 @@ struct Beach {
             }
         }
 
-        let underfoot = crabs.filter { crab in
-            obstacles.contains(where: { Self.touches($0, span: crab.span, height: crab.height, in: size) })
-        }
-        if !underfoot.isEmpty {
-            crabs.removeAll { crab in underfoot.contains(crab) }
-        }
-        for crab in underfoot {
-            throwSand(over: crab.span, from: crabGround(in: size), up: crab.height * crab.visibility,
-                      count: Self.grainsPerCrab, room: room, into: &grains, using: &random)
+        // A crab would rather run than be walked over: it dives further off.
+        for index in crabs.indices where !crabs[index].isFleeing {
+            guard obstacles.contains(where: {
+                Self.touches($0, span: crabs[index].span, height: crabs[index].height, in: size)
+            }) else { continue }
+            crabs[index].startle(towards: Self.side(of: obstacles, from: crabs[index].x))
         }
         return grains
+    }
+
+    /// The way a startled thing runs: away from whatever came down on it, and
+    /// to the right when it straddles the thing.
+    private static func side(of obstacles: [CGRect], from x: CGFloat) -> CGFloat {
+        let middle = obstacles.reduce(0) { $0 + $1.midX } / CGFloat(max(1, obstacles.count))
+        return middle <= x ? 1 : -1
+    }
+
+    /// What a touched item does rather than fall where it stands: a ball rolls
+    /// off and bursts, a parasol takes off. Nil for everything else, castles
+    /// included.
+    private static func motion(for item: BeachItem, awayFrom obstacles: [CGRect]) -> BeachItem.Motion? {
+        let heading = side(of: obstacles, from: item.x)
+        switch item.kind {
+        case .ball: return .roll(heading: heading, distance: item.width * ballRoll)
+        case .parasol: return .lift(heading: heading, distance: item.width * parasolDrift)
+        default: return nil
+        }
     }
 
     /// `count` grains thrown up from a stretch of the beach, at random

@@ -29,12 +29,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   colour lies beside one. Striped parasols, deckchairs, surfboards planted in
   the sand, beach balls and seashells appear among them, now and then an
   ice-cream tricycle (a striped canopy with a scalloped edge over a freezer box
-  on wheels, a waffle cone with two scoops and a cherry on top), and crabs
+  on wheels, a waffle cone with two scoops and a cherry on top, one a screen at
+  most), and crabs
   scuttle across the sand,
   stopping and turning back, before they go under it again. The cat and the
-  pointer sweep away whatever they cross, in a spray of sand, and the crabs go
-  under it. The intensity step sets how many things the beach holds and how
-  fast it fills.
+  pointer sweep away whatever they cross, in a spray of sand, and what they
+  reach does not always fall: a ball rolls off and bursts, a parasol takes off
+  spinning and the sand swallows it where it lands, a crab runs a few body
+  widths before it dives. The intensity step sets how many things the beach
+  holds and how fast it fills.
 - A development switch to force a season: `MIAOU_SEASON` in any build, or
   `seasonDevOverride` behind `-DSEASON_DEV` (`make -C app dev`).
 

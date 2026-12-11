@@ -36,6 +36,11 @@ struct BeachItem: Equatable {
         /// brings along.
         var isCastle: Bool { rawValue <= Kind.spires.rawValue }
 
+        /// A ball rolls off and a parasol takes off when the cat or the
+        /// pointer reaches them. Everything else, castles included, falls
+        /// where it stands.
+        var isSentOff: Bool { self == .ball || self == .parasol }
+
         /// Width over height: a keep sprawls, a surfboard stands thin.
         var aspect: ClosedRange<CGFloat> {
             switch self {
@@ -95,6 +100,34 @@ struct BeachItem: Equatable {
         }
     }
 
+    /// What a touched item does instead of falling apart where it stands: a
+    /// ball rolls off and bursts, a parasol takes off and is swallowed by the
+    /// sand where it comes down.
+    enum Motion: Equatable {
+        /// Rolls `distance` points the way `heading` says, then bursts.
+        case roll(heading: CGFloat, distance: CGFloat)
+        /// Lifts off, turns twice round, drifts `distance` points and lands.
+        case lift(heading: CGFloat, distance: CGFloat)
+
+        /// Seconds a ball spends rolling before it bursts.
+        static let rollTime: CGFloat = 0.7
+        /// Seconds a parasol spends in the air, its landing included.
+        static let liftTime: CGFloat = 1.6
+        /// How high a parasol rises, in its own heights.
+        static let liftHeight: CGFloat = 1.8
+        /// The share of the flight spent in the air: the rest is the landing.
+        static let flight = 0.8
+        /// Turns a parasol takes before it comes down.
+        static let turns: CGFloat = 2
+
+        var duration: CGFloat {
+            switch self {
+            case .roll: return Self.rollTime
+            case .lift: return Self.liftTime
+            }
+        }
+    }
+
     /// A plastic toy left on the sand beside a sandcastle.
     struct Toy: Equatable {
         enum Kind: Int, CaseIterable {
@@ -122,6 +155,10 @@ struct BeachItem: Equatable {
     let seed: Int
     /// Seconds since the item started to come up.
     var age: CGFloat = 0
+    /// What it is doing instead of standing still, once the cat or the
+    /// pointer has reached it, and how long it has been at it.
+    private(set) var motion: Motion?
+    var motionAge: CGFloat = 0
     private(set) var toy: Toy?
 
     /// When a castle's toy is put down beside it, and how long that takes.
@@ -150,6 +187,91 @@ struct BeachItem: Equatable {
 
     /// Where the toy stands, if there is one.
     var toyX: CGFloat? { toy.map { x + $0.offset } }
+
+    // MARK: On the move
+
+    /// True from the moment the cat or the pointer sends it off until it is
+    /// gone.
+    var isMoving: Bool { motion != nil }
+
+    /// True once it has finished what it had to do: the beach then forgets it.
+    var isGone: Bool { motion.map { motionAge >= $0.duration } ?? false }
+
+    /// Puts the item in motion, unless it is already at it.
+    mutating func start(_ motion: Motion) {
+        guard self.motion == nil else { return }
+        self.motion = motion
+        motionAge = 0
+    }
+
+    /// Out of the sand fast, then slowing down: the ease of `progress`, kept
+    /// for the motions.
+    private static func ease(_ step: CGFloat) -> CGFloat { 1 - pow(1 - step, 2) }
+
+    /// How far through its motion the item is, from 0 to 1.
+    var motionProgress: CGFloat {
+        guard let motion else { return 0 }
+        return min(1, max(0, motionAge / motion.duration))
+    }
+
+    /// The way it goes, and how far.
+    private var run: (heading: CGFloat, distance: CGFloat)? {
+        switch motion {
+        case let .roll(heading, distance), let .lift(heading, distance): return (heading, distance)
+        case nil: return nil
+        }
+    }
+
+    /// Where it is drawn: a ball rolls away from what touched it, a parasol
+    /// drifts as it flies.
+    var drawnX: CGFloat {
+        guard let run else { return x }
+        return x + run.heading * run.distance * Self.ease(motionProgress)
+    }
+
+    /// How far above the sand it is drawn: only a parasol leaves it.
+    var drawnLift: CGFloat {
+        guard case .lift = motion else { return 0 }
+        let air = min(1, motionProgress / Motion.flight)
+        return height * Motion.liftHeight * sin(.pi * air)
+    }
+
+    /// How far it is turned round its own middle, clockwise: a ball rolls, a
+    /// parasol spins as it flies.
+    var drawnSpin: CGFloat {
+        guard let run, let motion else { return 0 }
+        switch motion {
+        case .roll:
+            // A ball rolls without slipping: one turn per turn of its rim.
+            let travelled = run.distance * Self.ease(motionProgress)
+            return run.heading * travelled / max(1, width / 2)
+        case .lift:
+            return run.heading * 2 * .pi * Motion.turns * Self.ease(motionProgress)
+        }
+    }
+
+    /// The share of its size it still shows: a ball bursts in the last stretch
+    /// of its roll, a parasol is swallowed by the sand as it lands.
+    var drawnScale: CGFloat {
+        guard let motion else { return 1 }
+        switch motion {
+        case .roll:
+            let burst = max(0, (motionProgress - 0.86) / 0.14)
+            return 1 - burst * burst
+        case .lift:
+            let sink = max(0, (motionProgress - Motion.flight) / (1 - Motion.flight))
+            return 1 - sink * sink
+        }
+    }
+
+    /// The size it is drawn with: a bursting ball shrinks both ways, a parasol
+    /// going under the sand only loses its height.
+    var drawnWidth: CGFloat {
+        if case .roll = motion { return width * drawnScale }
+        return width
+    }
+
+    var drawnHeight: CGFloat { height * progress * drawnScale }
 
 
     /// Everything the item holds on the beach, toy included: the stretch
@@ -228,12 +350,18 @@ struct Crab: Equatable {
     let life: CGFloat
     /// Distance walked so far, which drives the legs.
     private(set) var gait: CGFloat = 0
+    /// Points left to run when the cat or the pointer has startled it.
+    private(set) var flee: CGFloat = 0
     /// Width of the body, and pace in points per second.
     let width: CGFloat
     let pace: CGFloat
 
     static let emergeTime: CGFloat = 0.5
     static let burrowTime: CGFloat = 0.5
+    /// How much faster a startled crab runs, and how far it runs before it
+    /// dives, in body widths.
+    static let panic: CGFloat = 2.6
+    static let fleeDistance: CGFloat = 4
 
     /// A crab is a little wider than it is tall.
     var height: CGFloat { width * 0.62 }
@@ -253,6 +381,9 @@ struct Crab: Equatable {
 
     /// True while it walks: not paused, not sinking back into the sand.
     var isWalking: Bool { pause <= 0 && age < life }
+
+    /// True while it runs away from what came down on it.
+    var isFleeing: Bool { flee > 0 }
 
     func placed(at x: CGFloat) -> Crab {
         var crab = self
@@ -277,6 +408,31 @@ struct Crab: Equatable {
             x = limit - margin
             heading = -1
         }
+    }
+
+    /// The cat or the pointer came down on it: it drops what it was doing and
+    /// runs the other way, at a pace it does not keep for long.
+    mutating func startle(towards side: CGFloat) {
+        guard flee <= 0 else { return }
+        heading = side
+        pause = 0
+        flee = width * Self.fleeDistance
+    }
+
+    /// One step of that run, `dt` seconds long. True once the distance is
+    /// covered and there is nothing left to do but dive.
+    mutating func run(by dt: CGFloat) -> Bool {
+        let step = pace * Self.panic * dt
+        x += heading * step
+        gait += step
+        flee = max(0, flee - step)
+        return flee <= 0
+    }
+
+    /// Goes under the sand where it stands, its time served.
+    mutating func dive() {
+        flee = 0
+        age = max(age, life)
     }
 
     /// A crab of random size, pace, direction and stay, not yet placed.

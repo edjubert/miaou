@@ -18,7 +18,7 @@ so the southern hemisphere simply gets the northern calendar for now.
 | Dec 25 → Mar 19 | Winter | Snow falling and piling up | Goggles, ski jumper and skis | yes |
 | Mar 20 → Apr 30 | April showers | Rain falling in streaks, no accumulation, a small splash where each drop lands and where the pointer touches the bottom edge | Umbrella | yes |
 | May 1 → Jun 20 | Spring | Petals falling, settling into a bed of grass and flowers | None | yes |
-| Jun 21 → Sep 21 | Summer | A thin strip of sand along the bottom, where sandcastles (up to the height of the cat, a plastic bucket or shovel beside some), parasols, deckchairs, surfboards, beach balls, seashells and ice-cream tricycles appear at random, and crabs scuttle across; the cat and the pointer sweep away what they cross, in a spray of sand | Sunglasses and straw hat | screen only |
+| Jun 21 → Sep 21 | Summer | A thin strip of sand along the bottom, where sandcastles (up to the height of the cat, a plastic bucket or shovel beside some), parasols, deckchairs, surfboards, beach balls, seashells and ice-cream tricycles appear at random, and crabs scuttle across; the cat and the pointer sweep away what they cross, in a spray of sand, though a ball rolls off and bursts, a parasol flies away and a crab runs before it dives | Sunglasses and straw hat | screen only |
 | Sep 22 → Oct 23 | Autumn | Russet leaves falling to the ground | None | no |
 | Oct 24 → Oct 31 | Halloween | Zombies crawling out of the bottom edge, bats flying, spider webs | Green cat | no |
 
@@ -63,7 +63,8 @@ so the southern hemisphere simply gets the northern calendar for now.
   from 30 % of the cat's height up to all of it, and some carry a plastic
   bucket or shovel; the rest is its company, each with its own proportions (a
   parasol, a surfboard or a tricycle rises over the cat, shells stay at its
-  ankles), and the tricycle comes about one time in eight. Items appear one at
+  ankles), and the tricycle comes about one time in eight, and never more than
+  one a screen. Items appear one at
   a time on a timer, never under the cat or the pointer and never closer than
   a gap to another, until `Beach.limit` says the screen is full (one per two
   cat heights of width at the reference step, scaled by the step's density);
@@ -74,12 +75,20 @@ so the southern hemisphere simply gets the northern calendar for now.
   check it at real pixels, not only magnified.
 - Items follow the spring's rules: one stays until the cat or the pointer
   crosses it, and then it goes, toy and all, in a spray of sand. Whatever the
-  cat crosses is swept away, the tricycle included.
+  cat crosses is swept away, the tricycle included. Three kinds go their own
+  way instead of falling where they stand, a `BeachItem.Motion` each: a ball
+  rolls off, turning as it covers ground, and bursts as it stops, a parasol
+  lifts off, turns twice round and drifts, then the sand swallows it where it
+  lands, in a spray of its own, and a crab runs a few body widths before it
+  dives. Everything else falls at once.
 - The crabs are not items. They move, so the beach walks them: out of the sand,
   sideways at their own pace, stopping now and then, turning back at the
-  edges, and under the sand again when their time is up, or when the cat or the
-  pointer crosses them. They are drawn every frame, apart from the still
-  things, which are redrawn only when `Beach.version` moves.
+  edges, and under the sand again when their time is up. A cat or a pointer
+  that reaches one startles it: it runs from it at nearly three times its pace,
+  dives once the distance is covered or the screen edge stops it, and throws
+  sand where it goes under. They are drawn every frame, apart from the still
+  things, which are redrawn when `Beach.version` moves, and on every frame
+  while something is in motion.
 - The sand a fallen item throws up reuses the puff particles, in three tones of
   sand, and lands in the floor.
 - `Weather` is a closed set (none, snow, rain, petals, beach) rather than
@@ -132,7 +141,8 @@ pure so the tests keep pinning the real calendar.
   draws flakes, rain streaks or the beach from the same field.
 - `Beach.swift`: the beach as a pure model, tested without a window: when an
   item appears and where, how crabs walk, what the cat and the pointer sweep
-  away. `BeachItem.swift` holds the data (an item, its toy, a crab) and how the
+  away or send off. `BeachItem.swift` holds the data (an item, its toy, a crab,
+  and the motion that carries a ball, a parasol or a crab off) and how the
   dice draw one. `BeachArt.swift` is the drawing, in vector paths and colours,
   and `BeachLayers.swift` the Core Animation layers that show it.
 - `Decoration.swift`: what the cat wears, drawn on its own dot grid

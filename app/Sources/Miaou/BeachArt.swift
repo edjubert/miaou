@@ -69,14 +69,16 @@ enum BeachArt {
         let eyes: CGPath
     }
 
-    /// The items and their toys standing on the line `ground`.
+    /// The items and their toys standing on the line `ground`, where their
+    /// motions have taken them.
     static func paths(for items: [BeachItem], ground: CGFloat) -> Paths {
         let layers = Layers()
         for item in items {
-            if item.progress > 0.01 {
+            if item.progress > 0.01, item.drawnScale > 0.01 {
                 layers.paint(sketch(of: item),
-                             in: Frame(centre: item.x, width: item.width, ground: ground,
-                                       height: item.height * item.progress))
+                             in: Frame(centre: item.drawnX, width: item.drawnWidth,
+                                       ground: ground, height: item.drawnHeight,
+                                       lift: item.drawnLift, spin: item.drawnSpin))
             }
             if let toy = item.toy, let toyX = item.toyX, item.toyProgress > 0.01 {
                 layers.paint(sketch(of: toy),
@@ -180,9 +182,23 @@ enum BeachArt {
         let width: CGFloat
         let ground: CGFloat
         let height: CGFloat
+        /// How far the box hangs above the ground, and how far it is turned
+        /// round its own middle: a parasol in the air.
+        var lift: CGFloat = 0
+        var spin: CGFloat = 0
 
         func point(_ unit: Unit) -> CGPoint {
-            CGPoint(x: centre + unit.u * width, y: ground - unit.v * height)
+            let across = unit.u * width
+            let up = -unit.v * height
+            guard spin != 0 else {
+                return CGPoint(x: centre + across, y: ground - lift + up)
+            }
+            // Turned round the middle of the box, so a ball rolls on the spot
+            // instead of swinging from its foot.
+            let pivot = -height / 2
+            let x = across * cos(spin) - (up - pivot) * sin(spin)
+            let y = across * sin(spin) + (up - pivot) * cos(spin) + pivot
+            return CGPoint(x: centre + x, y: ground - lift + y)
         }
     }
 
