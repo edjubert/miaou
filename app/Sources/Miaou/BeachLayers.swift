@@ -23,15 +23,20 @@ final class BeachLayers {
     private let crabLimbs = BeachLayers.layer(fill: nil, edge: BeachArt.crabLimb, width: 1.1)
     private let crabShell = BeachLayers.layer(fill: BeachArt.crabShell)
     private let crabEyes = BeachLayers.layer(fill: BeachArt.crabEye)
+    private let waveWater = BeachLayers.layer(fill: BeachArt.seaWater)
+    private let waveFoam = BeachLayers.layer(fill: BeachArt.foam)
 
     /// The beach version on screen, or -1 when there is none to compare with.
     private var shown = -1
     private var hasPaths = false
     private var hasCrabs = false
+    private var hasWave = false
 
     /// Every layer, back to front.
     private var all: [CAShapeLayer] {
-        [light, shade] + plastic + [peach, canvas, inkHalo, ink, marks, tint, floor, crabLimbs, crabShell, crabEyes]
+        [light, shade] + plastic
+            + [peach, canvas, inkHalo, ink, marks, tint, floor, crabLimbs, crabShell, crabEyes,
+               waveWater, waveFoam]
     }
 
     /// The grains a fallen item throws up: one small disc per tone of sand.
@@ -85,6 +90,16 @@ final class BeachLayers {
             shown = beach.version
             hasPaths = true
         }
+        if beach.wave != nil || hasWave {
+            let paths = beach.wave.map {
+                BeachArt.wave($0, ground: beach.groundLine(in: size), bottom: size.height,
+                              height: beach.petHeight * Beach.waveHeight)
+            }
+            waveWater.path = paths?.water
+            waveFoam.path = paths?.foam
+            hasWave = beach.wave != nil
+            hasPaths = true
+        }
         if !beach.crabs.isEmpty || hasCrabs {
             let paths = BeachArt.crabPaths(for: beach.crabs, ground: beach.crabGround(in: size))
             crabLimbs.path = paths.limbs
@@ -101,6 +116,7 @@ final class BeachLayers {
         all.forEach { $0.path = nil }
         hasPaths = false
         hasCrabs = false
+        hasWave = false
         shown = -1
     }
 

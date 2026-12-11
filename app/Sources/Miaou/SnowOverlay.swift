@@ -626,14 +626,21 @@ final class SnowView: NSView {
 
     /// The desktop changed: the bank leaves the ground at once, so the next
     /// space never shows snow it did not earn, and the snow still in the air
-    /// is shaken like a snow globe.
+    /// is shaken like a snow globe. On the beach, a wave comes in from one
+    /// edge and takes with it everything it passes.
     func spaceChanged() {
-        guard weather == .snow else { return }
-        field.dropBank()
-        field.shake(using: &random)
-        // The bank now sinks over a third of a second: let the next frame
-        // draw it as it goes.
-        sinceBankUpdate = 1
+        switch weather {
+        case .snow:
+            field.dropBank()
+            field.shake(using: &random)
+            // The bank now sinks over a third of a second: let the next frame
+            // draw it as it goes.
+            sinceBankUpdate = 1
+        case .beach:
+            field.wash(in: bounds.size, using: &random)
+        case .none, .rain, .petals:
+            break
+        }
     }
 
     /// The sprites the weather's particles choose from, when they choose.

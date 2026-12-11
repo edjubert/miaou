@@ -615,6 +615,12 @@ struct SnowField {
         collapseLeft = Self.collapseDuration
     }
 
+    /// A desktop switch washes the beach: the wave sends in from one edge
+    /// takes what it passes, as the cat would.
+    mutating func wash(in size: CGSize, using random: inout some RandomNumberGenerator) {
+        beach.wash(in: size, using: &random)
+    }
+
     /// True while the bank is sinking away.
     var isCollapsing: Bool { collapseLeft > 0 }
 

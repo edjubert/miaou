@@ -37,6 +37,9 @@ enum BeachArt {
     ]
     /// Laid over a vivid thing to darken its far side, whatever its colour.
     static let shadow = CGColor(red: 0, green: 0, blue: 0, alpha: 0.2)
+    /// The wave that washes the beach when the desktop changes, and its foam.
+    static let seaWater = CGColor(red: 0.42, green: 0.76, blue: 0.90, alpha: 0.55)
+    static let foam = CGColor(red: 1, green: 1, blue: 1, alpha: 0.85)
     /// The grains a fallen item throws up: three tones of sand.
     static let grainColours: [(CGFloat, CGFloat, CGFloat)] = [
         (0.96, 0.86, 0.62), (0.88, 0.74, 0.50), (0.76, 0.62, 0.40),
@@ -89,6 +92,47 @@ enum BeachArt {
         return Paths(light: layers.light, shade: layers.shade, marks: layers.marks,
                      canvas: layers.canvas, peach: layers.peach, ink: layers.ink,
                      plastic: layers.plastic, tint: layers.tint)
+    }
+
+    /// The wave as it stands this frame: a long sheet of water with its crest
+    /// at the front, and the foam that rides the crest and runs ahead of it.
+    static func wave(_ wave: Beach.Wave, ground: CGFloat, bottom: CGFloat,
+                     height: CGFloat) -> (water: CGPath, foam: CGPath) {
+        let water = CGMutablePath(), foam = CGMutablePath()
+        let back = wave.front - wave.heading * height * 2.6
+        let span = wave.front - back
+        guard span != 0 else { return (water, foam) }
+        // A hand's depth of water behind, the crest at the foam, and a swell
+        // running through the whole of it.
+        func top(_ x: CGFloat) -> CGFloat {
+            let t = max(0, min(1, (x - back) / span))
+            return ground + 1 - height * (0.3 + 0.7 * pow(t, 1.8))
+                - height * 0.08 * sin(t * 3.2 * .pi)
+        }
+        var crest: [CGPoint] = []
+        for step in 0...24 {
+            let x = back + span * CGFloat(step) / 24
+            crest.append(CGPoint(x: x, y: top(x)))
+        }
+        water.move(to: CGPoint(x: back, y: bottom))
+        crest.forEach { water.addLine(to: $0) }
+        water.addLine(to: CGPoint(x: wave.front, y: bottom))
+        water.closeSubpath()
+        // The foam rides the crest from the middle of the swell, and a few
+        // drops of it run on ahead over the sand.
+        let lip = crest.map { CGPoint(x: $0.x, y: $0.y + height * 0.14) }
+        let half = crest.count / 2
+        foam.move(to: crest[half])
+        crest[(half + 1)...].forEach { foam.addLine(to: $0) }
+        lip[half...].reversed().forEach { foam.addLine(to: $0) }
+        foam.closeSubpath()
+        for step in 0..<3 {
+            let radius = height * 0.055
+            let x = wave.front + wave.heading * height * (0.1 + 0.15 * CGFloat(step))
+            foam.addEllipse(in: CGRect(x: x - radius, y: ground - radius * 1.2,
+                                       width: 2 * radius, height: radius * 1.4))
+        }
+        return (water, foam)
     }
 
     /// The strip of sand along the bottom edge: just deep enough to plant the

@@ -634,6 +634,70 @@ final class BeachTests: XCTestCase {
         XCTAssertEqual(most, 1, "the beach parked \(most) tricycles")
     }
 
+    // MARK: The wave
+
+    /// A desktop switch sends a wave in from one edge, at random. It crosses
+    /// the beach once, taking with it whatever it passes, and is gone.
+    func testAWaveWashesTheBeachFromOneEdgeToTheOther() throws {
+        var beach = fullBeach(intensity: .blizzard)
+        XCTAssertNil(beach.wave, "a wave comes only when a desktop changes")
+        let standing = beach.items.count
+        // What was on the sand and the crabs that were out before it came.
+        let planted = beach.items.map { ($0.x, $0.seed) }
+        let walking = beach.crabs.map(\.width)
+        var random = Seeded(state: 31)
+        beach.wash(in: screen, using: &random)
+        let wave = try XCTUnwrap(beach.wave)
+        XCTAssertTrue(wave.front < 0 || wave.front > screen.width,
+                      "it starts outside the screen, not on the sand")
+        XCTAssertEqual(abs(wave.pace), screen.width / Beach.waveTime, accuracy: 0.001)
+
+        // Halfway across, the items it has passed are gone or on their way,
+        // and those still ahead stand.
+        var frames = 0
+        let half = screen.width / 2
+        while let now = beach.wave, wave.heading > 0 ? now.front < half : now.front > half {
+            step(&beach, &random, intensity: .blizzard)
+            frames += 1
+            XCTAssertLessThan(frames, 30 * 10, "the wave never came")
+        }
+        let swept = planted.filter { wave.heading > 0 ? $0.0 < half : $0.0 > half }
+        XCTAssertFalse(swept.isEmpty, "the wave swept nothing")
+        for (x, seed) in swept {
+            XCTAssertNil(beach.items.first { $0.x == x && $0.seed == seed && !$0.isMoving },
+                         "an item the wave had passed is still standing")
+        }
+
+        // It leaves once it is past the far edge, and the beach is bare.
+        for _ in 0..<(30 * 12) {
+            step(&beach, &random, intensity: .blizzard)
+        }
+        XCTAssertNil(beach.wave, "the wave never left")
+        for (x, seed) in planted {
+            XCTAssertFalse(beach.items.contains { $0.x == x && $0.seed == seed && !$0.isMoving },
+                           "the wave left an item it had passed standing")
+        }
+        XCTAssertFalse(beach.crabs.contains { walking.contains($0.width) && $0.isWalking && !$0.isFleeing },
+                       "a crab the wave had passed walks on")
+
+        // Then the beach fills again, as it did before.
+        for _ in 0..<(30 * 60) {
+            step(&beach, &random, intensity: .blizzard)
+        }
+        XCTAssertGreaterThan(beach.items.count, standing / 2, "the beach never came back")
+    }
+
+    /// A wave only starts once: a second desktop switch while it is running
+    /// does not stack another one.
+    func testTheWaveIsOnlySentOnceAtATime() throws {
+        var beach = fullBeach()
+        var random = Seeded(state: 33)
+        beach.wash(in: screen, using: &random)
+        let first = try XCTUnwrap(beach.wave)
+        beach.wash(in: screen, using: &random)
+        XCTAssertEqual(beach.wave, first)
+    }
+
     // MARK: Through the snow field and the view
 
     /// The grains of a fallen item come back down into the sand and are gone:
@@ -664,6 +728,33 @@ final class BeachTests: XCTestCase {
         }
         XCTAssertGreaterThanOrEqual(airborne, 6)
         XCTAssertEqual(field.puffs, 0, "the sand lands and is gone")
+    }
+
+    /// A desktop switch sends a wave over the view: it is drawn, it crosses,
+    /// and it is gone once it has washed the sand.
+    func testADesktopSwitchSendsAWaveOverTheBeach() throws {
+        let size = CGSize(width: 900, height: 120)
+        let view = SnowView(frame: CGRect(origin: .zero, size: size), intensity: .snow,
+                            weather: .beach, bedHeight: 20)
+        let water = try XCTUnwrap(layer(of: view, filledWith: BeachArt.seaWater))
+        let foam = try XCTUnwrap(layer(of: view, filledWith: BeachArt.foam))
+        for _ in 0..<(30 * 60) { view.advance(by: 1 / 30) }
+        XCTAssertNil(water.path, "a wave with no desktop change")
+        XCTAssertNil(foam.path)
+
+        view.spaceChanged()
+        var sawWater = false, sawFoam = false
+        for _ in 0..<(30 * 3) {
+            view.advance(by: 1 / 30)
+            if let path = water.path, !path.boundingBox.isNull {
+                sawWater = true
+                XCTAssertGreaterThan(path.boundingBox.height, 10, "the wave is a puddle")
+            }
+            if let path = foam.path, !path.boundingBox.isNull { sawFoam = true }
+        }
+        XCTAssertTrue(sawWater, "the wave was never drawn")
+        XCTAssertTrue(sawFoam, "the foam was never drawn")
+        XCTAssertTrue(water.path?.boundingBox.isNull ?? true, "the wave stayed on the sand")
     }
 
     private func layer(of view: SnowView, filledWith colour: CGColor) -> CAShapeLayer? {

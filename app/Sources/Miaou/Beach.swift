@@ -12,6 +12,9 @@ struct Beach {
     let petHeight: CGFloat
     private(set) var items: [BeachItem] = []
     private(set) var crabs: [Crab] = []
+    /// A wave washing the beach from one edge to the other, taking with it
+    /// everything it passes. Only a desktop switch brings one.
+    private(set) var wave: Wave?
     /// Moves on every change of the still things (an item coming up, standing
     /// up, falling), so the view redraws them only when something happened.
     /// The crabs move all the time and are drawn every frame.
@@ -65,6 +68,21 @@ struct Beach {
     static let parasolDrift: CGFloat = 0.9
     /// Pace of the ice-cream tricycle driving off, in its own heights a second.
     static let tricyclePace: CGFloat = 4
+    /// Seconds a wave takes to cross the screen, and how high it stands, in
+    /// cat heights. Only a desktop switch brings one.
+    static let waveTime: CGFloat = 1.6
+    static let waveHeight: CGFloat = 0.55
+
+    /// A wave on its way across the beach: the line of its foam, the way it
+    /// goes, and the pace it goes at.
+    struct Wave: Equatable {
+        /// Where the foam is, across the view.
+        var front: CGFloat
+        /// +1 washes to the right, -1 to the left.
+        let heading: CGFloat
+        /// Points a second: the screen is crossed in `waveTime`.
+        let pace: CGFloat
+    }
 
     // MARK: Ground
 
@@ -96,6 +114,39 @@ struct Beach {
         return min(Self.crabCap, max(1, Int(room)))
     }
 
+    // MARK: The wave
+
+    /// Sends a wave in from one edge, or the other, at random. Whatever it
+    /// passes goes the way the cat or the pointer would have sent it.
+    mutating func wash(in size: CGSize, using random: inout some RandomNumberGenerator) {
+        guard petHeight > 0, wave == nil, size.width > 0 else { return }
+        let heading: CGFloat = Bool.random(using: &random) ? 1 : -1
+        let pace = size.width / Self.waveTime
+        wave = Wave(front: heading > 0 ? -Self.waveStart : size.width + Self.waveStart,
+                    heading: heading, pace: pace)
+    }
+
+    /// How far outside the screen a wave starts and ends, so it is never seen
+    /// to appear or vanish on the last pixel.
+    static let waveStart: CGFloat = 12
+
+    /// The front moves on, and the wave is done once it is past the far edge.
+    private mutating func advanceWave(by dt: CGFloat, size: CGSize) {
+        guard var wave else { return }
+        wave.front += wave.heading * wave.pace * dt
+        let over = wave.heading > 0 ? wave.front > size.width + Self.waveStart
+                                    : wave.front < -Self.waveStart
+        self.wave = over ? nil : wave
+    }
+
+    /// The stretch of beach the wave crosses this frame, so nothing slips
+    /// between two frames of a wave that fast.
+    private func waveBox(_ wave: Wave, dt: CGFloat, size: CGSize) -> CGRect {
+        let reach = wave.pace * max(dt, 0.01) + 8
+        let left = wave.heading > 0 ? wave.front - reach : wave.front
+        return CGRect(x: left, y: 0, width: reach, height: size.height)
+    }
+
     // MARK: Time
 
     /// Moves the beach on: items come up and a new one is raised when its
@@ -107,9 +158,12 @@ struct Beach {
                           obstacles: [CGRect], room: Int,
                           using random: inout some RandomNumberGenerator) -> [Snowflake] {
         build(by: dt, size: size, intensity: intensity, obstacles: obstacles, using: &random)
+        advanceWave(by: dt, size: size)
         var impacts = animate(by: dt)
         impacts += roam(by: dt, size: size, intensity: intensity, obstacles: obstacles, using: &random)
-        return trample(obstacles: obstacles, impacts: impacts, size: size, room: room,
+        var crossing = obstacles
+        if let wave { crossing.append(waveBox(wave, dt: dt, size: size)) }
+        return trample(obstacles: crossing, impacts: impacts, size: size, room: room,
                        using: &random)
     }
 

@@ -89,6 +89,14 @@ so the southern hemisphere simply gets the northern calendar for now.
   steady pace, upright, handlebars first and never backwards, until it is past
   the edge of the screen. The castles, the shells and the beach huts fall at
   once.
+- A desktop switch washes the beach: a wave comes in from one edge or the
+  other, at random, and crosses the screen in a second and a half, taking what
+  the cat would have taken as it passes, in the same spray, and leaving the sand
+  bare behind it. The beach fills again on its own clock. It is a `Beach.Wave`,
+  drawn by `BeachArt.wave` over the items on two layers of its own, the water
+  and then the foam that rides its crest. `SnowController` already listens for
+  `activeSpaceDidChangeNotification`: `SnowView.spaceChanged()` sends the wave
+  in for the beach, as it drops the bank for the snow.
 - The crabs are not items. They move, so the beach walks them: out of the sand,
   sideways at their own pace, stopping now and then, turning back at the
   edges, and under the sand again when their time is up. A cat or a pointer
