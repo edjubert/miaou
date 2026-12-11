@@ -23,6 +23,8 @@ final class SnowController {
     /// App Nap throttles the display link to nothing, which freezes the snow.
     private var activity: NSObjectProtocol?
     private var previousTime: TimeInterval = 0
+    /// The cat's frames at the last tick, to know whether it moved at all.
+    private var lastFeet: [CGRect] = []
 
     init(pets: DesktopPetController? = nil) {
         self.pets = pets
@@ -253,11 +255,16 @@ final class SnowController {
         let elapsed = min(max(now - previousTime, 0), 0.1)
         previousTime = now
         let feet = pets?.petFrames ?? []
+        // A sleeping cat neither ploughs nor mows: its frames only count as
+        // obstacles while they move. Otherwise the bed grew back under it and
+        // was cut again, over and over.
+        let moved = feet != lastFeet
+        lastFeet = feet
         let pointer = NSEvent.mouseLocation
         for panel in panels.values {
             let events = panel.pointerEvents(to: pointer)
             panel.tick(elapsed: elapsed,
-                       obstacles: panel.localFrames(feet) + events.stroke,
+                       obstacles: (moved ? panel.localFrames(feet) : []) + events.stroke,
                        touch: events.touch)
         }
     }
@@ -775,8 +782,11 @@ final class SnowView: NSView {
             let grown = min(1, bloom.age / 1.2)
             let size = 4 + 4 * grown
             // The whole flower stays under the bed height, head included.
-            let height = min(tall - size / 2, tall * (0.7 + CGFloat(bloom.variant % 5) / 10))
-            let y = bottom - max(0, height) - size / 2
+            // A flower stands a little above the lawn, and no two of them at
+            // the same height: they are taller than the grass on purpose.
+            let lift = 1.03 + CGFloat(abs(Self.mix(bloom.variant &+ Int(bloom.x))) % 11) / 100
+            let height = tall * lift
+            let y = bottom - height - size / 2
             path.addPath(Self.flower(shape: shape, at: CGPoint(x: bloom.x, y: y), size: size))
         }
         return path
