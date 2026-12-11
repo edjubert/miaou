@@ -891,22 +891,30 @@ final class SnowView: NSView {
                         let top = y - row.height
                         if y <= crest { break }
                         if row.height > 0, row.tint == index {
-                            // The leaf itself, in the colour it fell in, about
-                            // the size of a leaf in the air, so what lies under
-                            // it still shows and the heap reads as a stack.
+                            // Three leaves for the one that fell, all in the
+                            // colour it fell in, about the size of a leaf in the
+                            // air: they spill over the column and over each
+                            // other, the way a heap lies, and what is under
+                            // them still shows.
                             let visible = max(top, crest)
                             let centre = (visible + y) / 2
                             let size = CGSize(width: (column + 3.2) * 1.5,
                                               height: (y - visible + 1.6) * 1.5)
-                            let spread = CGFloat((slot &* 13 &+ depth &* 7) % 7) * 0.4 - 1.2
-                            let frame = CGRect(
-                                x: x + column / 2 - size.width / 2 + spread,
-                                y: centre - size.height / 2
-                                    + CGFloat((slot &* 5 &+ depth &* 3) % 5 - 2) * 0.6,
-                                width: size.width, height: size.height)
-                            let tilt = CGFloat((slot &* 7 &+ depth &* 5) % 9 - 4) * 0.1
-                            path.addPath(Self.leafBlade(in: frame, shape: row.shape,
-                                                        tilt: tilt))
+                            for blade in 0..<3 {
+                                let spread = CGFloat((slot &* 13 &+ depth &* 7
+                                                      &+ blade &* 5) % 7) * 0.4 - 1.2
+                                let frame = CGRect(
+                                    x: x + column / 2 - size.width / 2
+                                        + CGFloat(blade - 1) * 3.6 + spread,
+                                    y: centre - size.height / 2
+                                        + CGFloat(blade % 3 - 1) * 0.8 + spread * 0.5,
+                                    width: size.width, height: size.height)
+                                let tilt = CGFloat((slot &* 7 &+ depth &* 5
+                                                    &+ blade &* 3) % 9 - 4) * 0.1
+                                path.addPath(Self.leafBlade(in: frame,
+                                                            shape: (row.shape + blade) % 2,
+                                                            tilt: tilt))
+                            }
                         }
                         y = top
                     }
