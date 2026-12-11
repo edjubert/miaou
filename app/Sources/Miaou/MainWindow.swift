@@ -115,7 +115,7 @@ struct MainWindow: View {
     @AppStorage("desktopPetSleepMode") private var desktopPetSleepModeRaw = DesktopPetSleepMode.edge.rawValue
     // Snow over the whole screen, off by default.
     @AppStorage("snowEnabled") private var snowEnabled = false
-    @AppStorage("snowIntensity") private var snowIntensity = SnowIntensity.default.rawValue
+    @AppStorage("snowIntensity") private var effectStep = EffectStep.default.rawValue
     @AppStorage("snowScreens") private var snowScreensRaw = DesktopPetScreenMode.primary.rawValue
     @AppStorage("analyticsTab") private var analyticsTab: String = "daily"
     @AppStorage("language") private var languageRaw: String = "system"
@@ -695,8 +695,8 @@ struct MainWindow: View {
             if season.hasVisibleEffect {
                 Section(season.title) {
                     Toggle(season.toggle, isOn: $snowEnabled)
-                    Picker(L10n.t("season.intensity"), selection: $snowIntensity) {
-                        ForEach(SnowIntensity.allCases) { step in
+                    Picker(L10n.t("season.intensity"), selection: $effectStep) {
+                        ForEach(EffectStep.allCases) { step in
                             Text("\(step.rawValue)")
                                 .tag(step.rawValue)
                                 .accessibilityLabel(step.label)
@@ -759,7 +759,7 @@ struct MainWindow: View {
         desktopPetPetRaw = BarPet.chaton.rawValue
         desktopPetSantaHat = false
         snowEnabled = false
-        snowIntensity = SnowIntensity.default.rawValue
+        effectStep = EffectStep.default.rawValue
         snowScreensRaw = DesktopPetScreenMode.primary.rawValue
         desktopPetSpeechEnabled = false
         desktopPetAnimationRaw = ChatonAnimationMode.session.rawValue

@@ -167,7 +167,7 @@ struct Halloween {
     var height: CGFloat { max(16, petHeight * 0.5) }
 
     mutating func advance<R: RandomNumberGenerator>(by elapsed: CGFloat, size: CGSize,
-                                                    intensity: SnowIntensity,
+                                                    intensity: EffectStep,
                                                     obstacles: [CGRect],
                                                     using random: inout R) {
         let dt = min(max(elapsed, 0), 0.05)
@@ -779,10 +779,10 @@ enum HalloweenArt {
     static func burst(in rect: CGRect, progress: CGFloat, seed: Int) -> CGPath {
         let path = CGMutablePath()
         let grow = 0.4 + progress * 0.8
-        for puff in 0..<7 {
-            let angle = CGFloat((seed &* 37 &+ puff &* 73) % 360) * .pi / 180
-            let far = rect.width * (0.16 + CGFloat((seed &* 11 &+ puff &* 29) % 30) / 60)
-            let radius = rect.width * (0.14 + CGFloat((seed &* 7 &+ puff &* 17) % 20) / 100) * grow
+        for mote in 0..<7 {
+            let angle = CGFloat((seed &* 37 &+ mote &* 73) % 360) * .pi / 180
+            let far = rect.width * (0.16 + CGFloat((seed &* 11 &+ mote &* 29) % 30) / 60)
+            let radius = rect.width * (0.14 + CGFloat((seed &* 7 &+ mote &* 17) % 20) / 100) * grow
             let centre = CGPoint(x: rect.midX + cos(angle) * far * grow,
                                  y: rect.midY + sin(angle) * far * grow)
             path.addEllipse(in: CGRect(x: centre.x - radius, y: centre.y - radius,

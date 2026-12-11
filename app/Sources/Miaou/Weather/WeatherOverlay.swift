@@ -31,7 +31,7 @@ final class SnowController {
     }
 
     /// Reduced motion wins over the setting: a full screen of drifting
-    /// flakes is exactly what the accessibility option asks us not to do.
+    /// particles is exactly what the accessibility option asks us not to do.
     private static var reducedMotion: Bool {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
@@ -276,7 +276,7 @@ private final class SnowPanel: NSPanel {
     private let snowView: WeatherView
     private(set) var display: DesktopPetDisplay
 
-    init(display: DesktopPetDisplay, intensity: SnowIntensity, weather: Weather,
+    init(display: DesktopPetDisplay, intensity: EffectStep, weather: Weather,
          bedHeight: CGFloat) {
         self.display = display
         snowView = WeatherView(frame: CGRect(origin: .zero, size: display.frame.size),
@@ -303,7 +303,7 @@ private final class SnowPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    func configure(display: DesktopPetDisplay, intensity: SnowIntensity, weather: Weather,
+    func configure(display: DesktopPetDisplay, intensity: EffectStep, weather: Weather,
                    bedHeight: CGFloat) {
         self.display = display
         snowView.intensity = intensity
@@ -365,12 +365,12 @@ private final class SnowPanel: NSPanel {
     }
 }
 
-/// Draws the flakes and the drift as Core Animation layers: one sprite
-/// layer per flake and one shape layer for the bank. A full-screen
+/// Draws the particles and the drift as Core Animation layers: one sprite
+/// layer per particle and one shape layer for the bank. A full-screen
 /// `draw(_:)` would re-rasterize thirty megabytes every frame, which costs
 /// a quarter of a core; moving layer positions is left to the GPU instead.
 final class WeatherView: NSView {
-    var intensity: SnowIntensity
+    var intensity: EffectStep
     /// What falls. Switching it throws the particles away: a season change
     /// must not leave a half-fallen snowfield drifting as rain.
     var weather: Weather {
@@ -389,8 +389,8 @@ final class WeatherView: NSView {
     var bedHeight: CGFloat
     private var field: WeatherField
     private var random = SystemRandomNumberGenerator()
-    /// One shared white disc, scaled by each flake layer.
-    private static let flakeImage: CGImage? = {
+    /// One shared white disc, scaled by each particle layer.
+    private static let particleImage: CGImage? = {
         let side = 64
         guard let context = CGContext(data: nil, width: side, height: side,
                                       bitsPerComponent: 8, bytesPerRow: 0,
@@ -534,7 +534,7 @@ final class WeatherView: NSView {
         return colours.map { CGColor(red: $0.0, green: $0.1, blue: $0.2, alpha: 0.95) }
     }()
 
-    /// Which petal sprite each flake layer currently holds, so a swap only
+    /// Which petal sprite each particle layer currently holds, so a swap only
     /// happens when the variant really changes.
     private var spriteVariants: [Int] = []
     private let bankLayer = CAShapeLayer()
@@ -567,10 +567,10 @@ final class WeatherView: NSView {
     private let beachLayers = BeachLayers()
     /// The graves, the bats and what a touch leaves behind.
     private let halloweenLayers = HalloweenLayers()
-    private var flakeLayers: [CALayer] = []
+    private var particleLayers: [CALayer] = []
     private var sinceBankUpdate: CGFloat = 1
 
-    init(frame: CGRect, intensity: SnowIntensity, weather: Weather = .snow,
+    init(frame: CGRect, intensity: EffectStep, weather: Weather = .snow,
          bedHeight: CGFloat = WeatherField.deepestDrift) {
         self.intensity = intensity
         self.weather = weather
@@ -652,13 +652,13 @@ final class WeatherView: NSView {
     }
 
     /// Number of sprite layers currently attached, for the tests.
-    var flakeLayerCount: Int { flakeLayers.count }
+    var flakeLayerCount: Int { particleLayers.count }
 
     /// Throws the particles away and starts the new weather on a clean field.
     private func reset() {
         field = WeatherField(weather: weather, bedHeight: bedHeight)
-        for sprite in flakeLayers { sprite.removeFromSuperlayer() }
-        flakeLayers.removeAll()
+        for sprite in particleLayers { sprite.removeFromSuperlayer() }
+        particleLayers.removeAll()
         spriteVariants.removeAll()
         beachLayers.invalidate()
         CATransaction.begin()
@@ -676,7 +676,7 @@ final class WeatherView: NSView {
                       obstacles: obstacles, using: &random)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        syncFlakeLayers()
+        syncParticleLayers()
         sinceBankUpdate += elapsed
         // The bank moves a fraction of a point per second: redrawing it at
         // the frame rate would be wasted work, except while it sinks away.
@@ -727,47 +727,47 @@ final class WeatherView: NSView {
         }
     }
 
-    private func syncFlakeLayers() {
-        let flakes = field.flakes
-        while flakeLayers.count < flakes.count {
+    private func syncParticleLayers() {
+        let particles = field.particles
+        while particleLayers.count < particles.count {
             let sprite = CALayer()
             switch weather {
             case .rain: sprite.contents = Self.streakImage
             case .none, .snow, .petals, .leaves, .beach, .halloween:
-                sprite.contents = Self.flakeImage
+                sprite.contents = Self.particleImage
             }
             sprite.magnificationFilter = .linear
             sprite.minificationFilter = .linear
             // Without these, every frame resolves an implicit animation for
-            // each property of each flake, which is the bulk of the cost.
+            // each property of each particle, which is the bulk of the cost.
             sprite.actions = ["position": NSNull(), "bounds": NSNull(),
                               "opacity": NSNull(), "contents": NSNull(),
                               "hidden": NSNull(), "transform": NSNull()]
             layer?.addSublayer(sprite)
-            flakeLayers.append(sprite)
+            particleLayers.append(sprite)
             spriteVariants.append(variantImages.isEmpty ? 0 : -1)
         }
-        for (index, sprite) in flakeLayers.enumerated() {
-            guard index < flakes.count else {
+        for (index, sprite) in particleLayers.enumerated() {
+            guard index < particles.count else {
                 if !sprite.isHidden { sprite.isHidden = true }
                 continue
             }
-            let flake = flakes[index]
+            let particle = particles[index]
             if sprite.isHidden { sprite.isHidden = false }
             // A drop among the autumn leaves: a streak, no turning.
-            if flake.kind == .drop {
+            if particle.kind == .drop {
                 if spriteVariants[index] != -2 {
                     spriteVariants[index] = -2
                     sprite.contents = Self.streakImage
                 }
-                let streak = CGSize(width: max(1, flake.radius * 0.9),
-                                    height: max(6, flake.radius * 7))
+                let streak = CGSize(width: max(1, particle.radius * 0.9),
+                                    height: max(6, particle.radius * 7))
                 if sprite.bounds.size != streak {
                     sprite.bounds = CGRect(origin: .zero, size: streak)
                 }
-                sprite.position = CGPoint(x: flake.x, y: flake.y)
+                sprite.position = CGPoint(x: particle.x, y: particle.y)
                 sprite.transform = CATransform3DIdentity
-                let dropAlpha = Float(flake.alpha)
+                let dropAlpha = Float(particle.alpha)
                 if sprite.opacity != dropAlpha { sprite.opacity = dropAlpha }
                 continue
             }
@@ -777,13 +777,13 @@ final class WeatherView: NSView {
             let images = variantImages
             // A droplet thrown up by a splash is water, not a leaf: it keeps
             // the plain grain, whichever season throws it.
-            if flake.water, weather == .leaves {
+            if particle.water, weather == .leaves {
                 if spriteVariants[index] != -3 {
                     spriteVariants[index] = -3
-                    sprite.contents = Self.flakeImage
+                    sprite.contents = Self.particleImage
                 }
             } else if !images.isEmpty {
-                let variant = abs(flake.variant) % images.count
+                let variant = abs(particle.variant) % images.count
                 if spriteVariants[index] != variant {
                     spriteVariants[index] = variant
                     sprite.contents = images[variant]
@@ -792,21 +792,21 @@ final class WeatherView: NSView {
             // A particle never changes size: bounds are set once, the frame
             // only moves it. A drop is a streak, so it is taller than wide.
             let size = weather == .rain
-                ? CGSize(width: max(1, flake.radius * 0.9), height: max(6, flake.radius * 7))
-                : CGSize(width: flake.radius * 2, height: flake.radius * 2)
+                ? CGSize(width: max(1, particle.radius * 0.9), height: max(6, particle.radius * 7))
+                : CGSize(width: particle.radius * 2, height: particle.radius * 2)
             if sprite.bounds.size != size {
                 sprite.bounds = CGRect(origin: .zero, size: size)
             }
-            sprite.position = CGPoint(x: flake.x, y: flake.y)
+            sprite.position = CGPoint(x: particle.x, y: particle.y)
             // A petal and a leaf turn and tumble on their own; snow and rain
             // do not.
             if weather == .petals || weather == .leaves {
-                let edge = max(0.25, abs(cos(flake.tumble)))
+                let edge = max(0.25, abs(cos(particle.tumble)))
                 sprite.transform = CATransform3DConcat(
-                    CATransform3DMakeRotation(flake.spin, 0, 0, 1),
+                    CATransform3DMakeRotation(particle.spin, 0, 0, 1),
                     CATransform3DMakeScale(edge, 1, 1))
             }
-            let alpha = Float(flake.alpha)
+            let alpha = Float(particle.alpha)
             if sprite.opacity != alpha { sprite.opacity = alpha }
         }
     }
@@ -848,7 +848,7 @@ final class WeatherView: NSView {
     /// The bank along the bottom edge: a filled silhouette of the height
     /// field, restricted to the columns that hold snow. A path across the
     /// whole width would draw a hairline over the entire screen as soon as
-    /// one flake lands.
+    /// one particle lands.
     private func updateBank() {
         // A bed of leaves lies in soft mounds, not in the columns it was built
         // from: its crest takes three rounds of the average, the snow one.

@@ -21,7 +21,7 @@ final class SnowTests: XCTestCase {
     }
 
     private func run(_ field: inout WeatherField, seconds: TimeInterval,
-                     size: CGSize, intensity: SnowIntensity, seed: UInt64 = 42,
+                     size: CGSize, intensity: EffectStep, seed: UInt64 = 42,
                      obstacles: [CGRect] = []) {
         var random = Seeded(state: seed)
         let step: CGFloat = 1 / 30
@@ -32,25 +32,25 @@ final class SnowTests: XCTestCase {
     }
 
     func testStoredIntensityFallsBackToTheReferenceSnowfall() {
-        XCTAssertEqual(SnowIntensity.stored(nil), .snow)
-        XCTAssertEqual(SnowIntensity.stored(0), .snow)
-        XCTAssertEqual(SnowIntensity.stored(9), .snow)
-        XCTAssertEqual(SnowIntensity.stored("2"), .snow)
-        XCTAssertEqual(SnowIntensity.stored(1), .flurry)
-        XCTAssertEqual(SnowIntensity.stored(5), .blizzard)
-        XCTAssertEqual(SnowIntensity.default, .snow)
+        XCTAssertEqual(EffectStep.stored(nil), .snow)
+        XCTAssertEqual(EffectStep.stored(0), .snow)
+        XCTAssertEqual(EffectStep.stored(9), .snow)
+        XCTAssertEqual(EffectStep.stored("2"), .snow)
+        XCTAssertEqual(EffectStep.stored(1), .flurry)
+        XCTAssertEqual(EffectStep.stored(5), .blizzard)
+        XCTAssertEqual(EffectStep.default, .snow)
     }
 
     /// Rain falls harder and thinner than snow, and it never settles: no
-    /// bank to fill, no puff thrown up, however long it runs.
+    /// bank to fill, no mote thrown up, however long it runs.
     func testRainRunsDownAndNeverPilesUp() {
         var field = WeatherField(weather: .rain)
         run(&field, seconds: 20, size: screen, intensity: .snow)
-        XCTAssertFalse(field.flakes.isEmpty)
+        XCTAssertFalse(field.particles.isEmpty)
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "rain never settles")
-        XCTAssertGreaterThan(field.puffs, 0, "a drop that reaches the edge splashes")
-        // A drop is a streak: much thinner than a flake, and faster.
-        let radius = field.flakes.map(\.radius).max() ?? 0
+        XCTAssertGreaterThan(field.motes, 0, "a drop that reaches the edge splashes")
+        // A drop is a streak: much thinner than a particle, and faster.
+        let radius = field.particles.map(\.radius).max() ?? 0
         XCTAssertLessThanOrEqual(radius, 1.5)
         // The two softest steps stay gentle, the three above scale up.
         XCTAssertLessThan(WeatherField.rainDensity(for: .flurry), 2)
@@ -58,9 +58,9 @@ final class SnowTests: XCTestCase {
         XCTAssertEqual(WeatherField.rainDensity(for: .blizzard),
                        WeatherField.rainDensity(for: .snow))
         // Thinner particles, so the same screen asks for more of them.
-        XCTAssertGreaterThan(WeatherField.targetFlakes(size: screen, intensity: .snow,
+        XCTAssertGreaterThan(WeatherField.targetParticles(size: screen, intensity: .snow,
                                                     weather: .rain),
-                             WeatherField.targetFlakes(size: screen, intensity: .snow))
+                             WeatherField.targetParticles(size: screen, intensity: .snow))
     }
 
     /// Touching the ground throws a few droplets that die out: the rain's
@@ -69,11 +69,11 @@ final class SnowTests: XCTestCase {
         var field = WeatherField(weather: .rain)
         var random = Seeded(state: 3)
         field.splash(at: CGPoint(x: 400, y: screen.height), using: &random)
-        XCTAssertEqual(field.puffs, WeatherField.splashDrops)
+        XCTAssertEqual(field.motes, WeatherField.splashDrops)
         for _ in 0..<40 {
             field.advance(by: 1 / 60, size: screen, intensity: .snow, using: &random)
         }
-        XCTAssertEqual(field.puffs, 0, "the splash dies out")
+        XCTAssertEqual(field.motes, 0, "the splash dies out")
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "a splash leaves nothing")
     }
 
@@ -83,7 +83,7 @@ final class SnowTests: XCTestCase {
     func testTheAutumnLeavesAreManyColoursAndPileInRows() {
         var field = WeatherField(weather: .leaves)
         run(&field, seconds: 20, size: screen, intensity: .snow)
-        let colours = Set(field.flakes.filter { $0.kind == .falling }
+        let colours = Set(field.particles.filter { $0.kind == .falling }
             .map { abs($0.variant) / 2 })
         XCTAssertGreaterThan(colours.count, 1, "the fall is not all one colour")
         XCTAssertTrue(colours.allSatisfy { (0..<WeatherField.leafColours).contains($0) },
@@ -113,7 +113,7 @@ final class SnowTests: XCTestCase {
         run(&leaves, seconds: 6, size: screen, intensity: .snow)
         var petals = WeatherField(weather: .petals)
         run(&petals, seconds: 6, size: screen, intensity: .snow)
-        let falling = { (field: WeatherField) in field.flakes.filter { $0.kind == .falling } }
+        let falling = { (field: WeatherField) in field.particles.filter { $0.kind == .falling } }
         XCTAssertFalse(falling(leaves).isEmpty)
         XCTAssertFalse(falling(petals).isEmpty)
         let leafRadius = falling(leaves).map(\.radius).reduce(0, +)
@@ -131,11 +131,11 @@ final class SnowTests: XCTestCase {
     /// The two softest steps only have leaves: rain comes with the third step
     /// and above, like the reference snowfall.
     func testTheLeavesRainOnlyFromTheThirdStep() {
-        for step in SnowIntensity.allCases {
+        for step in EffectStep.allCases {
             var field = WeatherField(weather: .leaves)
             run(&field, seconds: 8, size: screen, intensity: step)
-            let drops = field.flakes.count { $0.kind == .drop }
-            if step.rawValue >= SnowIntensity.snow.rawValue {
+            let drops = field.particles.count { $0.kind == .drop }
+            if step.rawValue >= EffectStep.snow.rawValue {
                 XCTAssertGreaterThan(drops, 0, "step \(step.rawValue) rains")
             } else {
                 XCTAssertEqual(drops, 0, "step \(step.rawValue) keeps only leaves")
@@ -168,9 +168,9 @@ final class SnowTests: XCTestCase {
         var field = WeatherField(weather: .leaves)
         var random = Seeded(state: 5)
         field.splash(at: CGPoint(x: 100, y: screen.height), using: &random)
-        XCTAssertEqual(field.flakes.filter { $0.water }.count, WeatherField.splashDrops,
+        XCTAssertEqual(field.particles.filter { $0.water }.count, WeatherField.splashDrops,
                        "a splash throws water")
-        // What the cat lifts dies out in a second, so watch the puffs as they
+        // What the cat lifts dies out in a second, so watch the motes as they
         // are thrown instead of the state left at the end of the run.
         var swept = WeatherField(weather: .leaves)
         var walker = Seeded(state: 9)
@@ -180,8 +180,8 @@ final class SnowTests: XCTestCase {
         for _ in 0..<Int(30 / Double(step)) {
             swept.advance(by: step, size: screen, intensity: .snow,
                           obstacles: [trail], using: &walker)
-            for puff in swept.flakes where puff.kind == .puff && !puff.water {
-                lifted.insert(abs(puff.variant))
+            for mote in swept.particles where mote.kind == .mote && !mote.water {
+                lifted.insert(abs(mote.variant))
             }
         }
         XCTAssertFalse(lifted.isEmpty, "the sweep lifts leaves out of the bed")
@@ -198,10 +198,10 @@ final class SnowTests: XCTestCase {
         let step: CGFloat = 1 / 30
         for _ in 0..<Int(20 / Double(step)) {
             field.advance(by: step, size: screen, intensity: .snow, using: &random)
-            if field.puffs > 0 { plopped = true }
+            if field.motes > 0 { plopped = true }
         }
         XCTAssertTrue(plopped, "a drop that reaches the ground plops")
-        XCTAssertTrue(field.flakes.allSatisfy { $0.kind != .drop || $0.y < screen.height },
+        XCTAssertTrue(field.particles.allSatisfy { $0.kind != .drop || $0.y < screen.height },
                       "no drop survives the ground")
     }
 
@@ -210,11 +210,11 @@ final class SnowTests: XCTestCase {
     func testPetalsGrowGrassAndPlantFlowers() {
         var field = WeatherField(weather: .petals, bedHeight: 59)
         run(&field, seconds: 20, size: screen, intensity: .snow)
-        XCTAssertFalse(field.flakes.isEmpty)
+        XCTAssertFalse(field.particles.isEmpty)
         XCTAssertGreaterThan(field.grass, 1.5, "the grass grows without a petal")
         XCTAssertFalse(field.blooms.isEmpty, "the petals plant flowers")
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "spring keeps no snow bank")
-        XCTAssertEqual(field.puffs, 0, "petals throw nothing up")
+        XCTAssertEqual(field.motes, 0, "petals throw nothing up")
         // The cat mows a gap, and the grass grows back behind it.
         var mowed = WeatherField(weather: .petals, bedHeight: 59)
         run(&mowed, seconds: 40, size: screen, intensity: .snow)
@@ -262,51 +262,51 @@ final class SnowTests: XCTestCase {
     }
 
     func testEachStepIsASupersetOfTheOneBelow() {
-        for (step, profile) in SnowIntensity.allCases.map({ ($0.rawValue, $0.profile) }) {
-            guard step > 1, let below = SnowIntensity(rawValue: step - 1)?.profile else { continue }
+        for (step, profile) in EffectStep.allCases.map({ ($0.rawValue, $0.profile) }) {
+            guard step > 1, let below = EffectStep(rawValue: step - 1)?.profile else { continue }
             XCTAssertGreaterThan(profile.density, below.density)
             XCTAssertGreaterThanOrEqual(profile.fallSpeed, below.fallSpeed)
             XCTAssertGreaterThanOrEqual(profile.sway, below.sway)
             XCTAssertGreaterThanOrEqual(profile.wind, below.wind)
         }
         // Wind only once the snow reads as a storm.
-        XCTAssertEqual(SnowIntensity.snow.profile.wind, 0)
-        XCTAssertGreaterThan(SnowIntensity.storm.profile.wind, 0)
+        XCTAssertEqual(EffectStep.snow.profile.wind, 0)
+        XCTAssertGreaterThan(EffectStep.storm.profile.wind, 0)
     }
 
     func testTargetFlakesFollowTheScreenAndTheStep() {
-        let flurry = WeatherField.targetFlakes(size: screen, intensity: .flurry)
-        let snow = WeatherField.targetFlakes(size: screen, intensity: .snow)
-        let blizzard = WeatherField.targetFlakes(size: screen, intensity: .blizzard)
+        let flurry = WeatherField.targetParticles(size: screen, intensity: .flurry)
+        let snow = WeatherField.targetParticles(size: screen, intensity: .snow)
+        let blizzard = WeatherField.targetParticles(size: screen, intensity: .blizzard)
         XCTAssertLessThan(flurry, snow)
         XCTAssertLessThan(snow, blizzard)
         XCTAssertGreaterThanOrEqual(flurry, 8)
-        XCTAssertLessThanOrEqual(blizzard, WeatherField.flakeCap)
+        XCTAssertLessThanOrEqual(blizzard, WeatherField.particleCap)
         // A huge screen still stops at the cap, and a tiny one keeps a few
-        // flakes so the effect never disappears.
+        // particles so the effect never disappears.
         // A huge screen saturates at the cap instead of asking for thousands.
         let huge = CGSize(width: 8000, height: 4000)
-        XCTAssertEqual(WeatherField.targetFlakes(size: huge, intensity: .blizzard),
-                       WeatherField.flakeCap)
-        XCTAssertEqual(WeatherField.targetFlakes(size: screen, intensity: .blizzard),
-                       WeatherField.flakeCap)
-        XCTAssertGreaterThanOrEqual(WeatherField.targetFlakes(size: CGSize(width: 40, height: 30),
+        XCTAssertEqual(WeatherField.targetParticles(size: huge, intensity: .blizzard),
+                       WeatherField.particleCap)
+        XCTAssertEqual(WeatherField.targetParticles(size: screen, intensity: .blizzard),
+                       WeatherField.particleCap)
+        XCTAssertGreaterThanOrEqual(WeatherField.targetParticles(size: CGSize(width: 40, height: 30),
                                                            intensity: .flurry), 8)
     }
 
     func testFlakesFillTheScreenAndStayInsideIt() {
         var field = WeatherField()
         run(&field, seconds: 8, size: screen, intensity: .snow)
-        XCTAssertGreaterThan(field.flakes.count, 10)
-        XCTAssertLessThanOrEqual(field.flakes.count,
-                                 WeatherField.targetFlakes(size: screen, intensity: .snow))
-        for flake in field.flakes {
-            XCTAssertGreaterThanOrEqual(flake.x, -12)
-            XCTAssertLessThanOrEqual(flake.x, screen.width + 12)
-            XCTAssertGreaterThanOrEqual(flake.y, -12)
-            XCTAssertLessThanOrEqual(flake.y, screen.height + 24)
-            XCTAssertGreaterThanOrEqual(flake.radius, 1.4)
-            XCTAssertLessThanOrEqual(flake.radius, 3.4)
+        XCTAssertGreaterThan(field.particles.count, 10)
+        XCTAssertLessThanOrEqual(field.particles.count,
+                                 WeatherField.targetParticles(size: screen, intensity: .snow))
+        for particle in field.particles {
+            XCTAssertGreaterThanOrEqual(particle.x, -12)
+            XCTAssertLessThanOrEqual(particle.x, screen.width + 12)
+            XCTAssertGreaterThanOrEqual(particle.y, -12)
+            XCTAssertLessThanOrEqual(particle.y, screen.height + 24)
+            XCTAssertGreaterThanOrEqual(particle.radius, 1.4)
+            XCTAssertLessThanOrEqual(particle.radius, 3.4)
         }
     }
 
@@ -348,16 +348,16 @@ final class SnowTests: XCTestCase {
         for _ in 0..<10 {
             field.advance(by: 1 / 30, size: .zero, intensity: .blizzard, using: &random)
         }
-        XCTAssertTrue(field.flakes.isEmpty)
+        XCTAssertTrue(field.particles.isEmpty)
         XCTAssertTrue(field.drift.isEmpty)
         // Negative or huge elapsed times are clamped, not propagated.
         field.advance(by: -5, size: screen, intensity: .blizzard, using: &random)
         field.advance(by: 500, size: screen, intensity: .blizzard, using: &random)
-        XCTAssertFalse(field.flakes.isEmpty)
+        XCTAssertFalse(field.particles.isEmpty)
     }
 
     /// The bank covers the columns that hold snow, not the whole screen: a
-    /// full-width path drew a hairline across it as soon as one flake landed.
+    /// full-width path drew a hairline across it as soon as one particle landed.
     func testTheBankPathOnlyCoversTheColumnsThatHoldSnow() throws {
         let width = WeatherField.columnWidth
         let single = try XCTUnwrap(WeatherView.bankPath(heights: [0, 0, 2, 0, 0],
@@ -470,11 +470,11 @@ final class SnowTests: XCTestCase {
         let sweep = CGRect(x: 300, y: 560, width: 60, height: 40)
         field.advance(by: 1 / 30, size: size, intensity: .blizzard,
                       obstacles: [sweep], using: &random)
-        XCTAssertGreaterThan(field.puffs, 0, "no snow thrown in the air")
-        XCTAssertLessThanOrEqual(field.puffs, WeatherField.puffCap)
-        let puff = try XCTUnwrap(field.flakes.first { $0.kind == .puff })
-        XCTAssertLessThan(puff.velocityY, 0, "a puff must start upward")
-        XCTAssertGreaterThan(puff.life, 0)
+        XCTAssertGreaterThan(field.motes, 0, "no snow thrown in the air")
+        XCTAssertLessThanOrEqual(field.motes, WeatherField.moteCap)
+        let mote = try XCTUnwrap(field.particles.first { $0.kind == .mote })
+        XCTAssertLessThan(mote.velocityY, 0, "a mote must start upward")
+        XCTAssertGreaterThan(mote.life, 0)
         let width = WeatherField.columnWidth
         for column in before.indices {
             let x = (CGFloat(column) + 0.5) * width
@@ -493,11 +493,11 @@ final class SnowTests: XCTestCase {
         let sweep = CGRect(x: 300, y: 560, width: 60, height: 40)
         field.advance(by: 1 / 30, size: size, intensity: .blizzard,
                       obstacles: [sweep], using: &random)
-        XCTAssertGreaterThan(field.puffs, 0)
-        // A puff thrown at 70 to 190 points per second is back on the ground
+        XCTAssertGreaterThan(field.motes, 0)
+        // A mote thrown at 70 to 190 points per second is back on the ground
         // or out of life well before this.
         run(&field, seconds: 2, size: size, intensity: .flurry, seed: 7)
-        XCTAssertEqual(field.puffs, 0, "puffs never disappear")
+        XCTAssertEqual(field.motes, 0, "motes never disappear")
     }
 
     /// A bank at its maximum keeps a relief: every column has its own depth,
@@ -529,18 +529,18 @@ final class SnowTests: XCTestCase {
         run(&field, seconds: 60, size: size, intensity: .blizzard)
         let before = field.drift.max() ?? 0
         XCTAssertGreaterThan(before, 1)
-        let air = field.flakes.filter { $0.kind == .falling }
+        let air = field.particles.filter { $0.kind == .falling }
         XCTAssertGreaterThan(air.count, 10)
         var random = Seeded(state: 13)
         field.dropBank()
         field.shake(using: &random)
         XCTAssertTrue(field.isCollapsing, "the bank must sink, not blink out")
-        XCTAssertEqual(field.puffs, 0, "a desktop switch must not spray snow")
-        let shaken = field.flakes.filter { $0.kind == .falling }
-        XCTAssertEqual(shaken.count, air.count, "the flakes must survive the shake")
-        for flake in shaken {
-            XCTAssertGreaterThan(abs(flake.shakeX), 0, "a flake was left out of the swirl")
-            XCTAssertGreaterThan(flake.shakeY, 0, "the swirl must lift the flakes")
+        XCTAssertEqual(field.motes, 0, "a desktop switch must not spray snow")
+        let shaken = field.particles.filter { $0.kind == .falling }
+        XCTAssertEqual(shaken.count, air.count, "the particles must survive the shake")
+        for particle in shaken {
+            XCTAssertGreaterThan(abs(particle.shakeX), 0, "a particle was left out of the swirl")
+            XCTAssertGreaterThan(particle.shakeY, 0, "the swirl must lift the particles")
         }
 
         var easing = Seeded(state: 3)
@@ -555,7 +555,7 @@ final class SnowTests: XCTestCase {
         XCTAssertLessThan(field.drift.max() ?? 0, 1.5, "the old bank is still there")
     }
 
-    /// The swirl dies out: after a second the flakes fall normally again and
+    /// The swirl dies out: after a second the particles fall normally again and
     /// the bank starts filling from scratch.
     func testTheSnowGlobeSettlesBack() {
         let size = CGSize(width: 800, height: 600)
@@ -565,7 +565,7 @@ final class SnowTests: XCTestCase {
         field.dropBank()
         field.shake(using: &random)
         run(&field, seconds: 3, size: size, intensity: .blizzard)
-        XCTAssertTrue(field.flakes.filter { $0.kind == .falling }
+        XCTAssertTrue(field.particles.filter { $0.kind == .falling }
             .allSatisfy { abs($0.shakeX) < 1 && $0.shakeY < 1 },
                       "the swirl never settles")
         XCTAssertGreaterThan(field.drift.max() ?? 0, 0.2, "the bank never comes back")
@@ -594,7 +594,7 @@ final class SnowTests: XCTestCase {
         }
     }
 
-    /// The view hands the field to Core Animation: one sprite per flake,
+    /// The view hands the field to Core Animation: one sprite per particle,
     /// and a shape layer for the bank. Nothing is CPU-rasterized per frame,
     /// which is what keeps a full screen of snow cheap.
     func testTheViewAttachesASpritePerFlakeAndABank() throws {

@@ -112,7 +112,7 @@ enum Season: String, CaseIterable, Identifiable {
 enum Weather: String {
     /// Nothing falls.
     case none
-    /// Snow flakes, and the drift they pile up along the bottom edge.
+    /// Snow particles, and the drift they pile up along the bottom edge.
     case snow
     /// Rain streaks. They run down and vanish at the edge, nothing piles up.
     case rain

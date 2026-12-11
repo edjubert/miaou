@@ -101,14 +101,14 @@ struct Beach {
     /// Items a screen of `size` holds at a step: the ceiling of the beach.
     /// It grows with the width, shrinks with the cat, since items are sized
     /// on it, and follows the step's density.
-    func limit(for size: CGSize, intensity: SnowIntensity) -> Int {
+    func limit(for size: CGSize, intensity: EffectStep) -> Int {
         guard petHeight > 0 else { return 0 }
         let room = size.width / petHeight * Self.itemsPerCat * intensity.profile.density
         return min(Self.itemCap, max(1, Int(room)))
     }
 
     /// Crabs a screen of `size` holds at a step.
-    func crabLimit(for size: CGSize, intensity: SnowIntensity) -> Int {
+    func crabLimit(for size: CGSize, intensity: EffectStep) -> Int {
         guard petHeight > 0 else { return 0 }
         let room = size.width / petHeight * Self.crabsPerCat * intensity.profile.density
         return min(Self.crabCap, max(1, Int(room)))
@@ -154,7 +154,7 @@ struct Beach {
     /// goes: castles fall, a ball rolls off and bursts, a parasol flies away,
     /// a crab runs before it dives. Returns the grains thrown up, at most
     /// `room`.
-    mutating func advance(by dt: CGFloat, size: CGSize, intensity: SnowIntensity,
+    mutating func advance(by dt: CGFloat, size: CGSize, intensity: EffectStep,
                           obstacles: [CGRect], room: Int,
                           using random: inout some RandomNumberGenerator) -> [Particle] {
         build(by: dt, size: size, intensity: intensity, obstacles: obstacles, using: &random)
@@ -209,7 +209,7 @@ struct Beach {
 
     /// Items come up on a timer, one at a time, until the screen holds as
     /// many as the step allows. Those already up only finish coming up.
-    private mutating func build(by dt: CGFloat, size: CGSize, intensity: SnowIntensity,
+    private mutating func build(by dt: CGFloat, size: CGSize, intensity: EffectStep,
                                 obstacles: [CGRect],
                                 using random: inout some RandomNumberGenerator) {
         var changed = false
@@ -272,7 +272,7 @@ struct Beach {
     /// Crabs come out of the sand now and then, scuttle sideways, stop to look
     /// around, turn back, and go under again when their time is up. Returns
     /// the sand thrown by those that dived on the way.
-    private mutating func roam(by dt: CGFloat, size: CGSize, intensity: SnowIntensity,
+    private mutating func roam(by dt: CGFloat, size: CGSize, intensity: EffectStep,
                                obstacles: [CGRect],
                                using random: inout some RandomNumberGenerator) -> [Impact] {
         var impacts: [Impact] = []
@@ -456,7 +456,7 @@ struct Beach {
             guard grains.count < room else { return }
             let life = CGFloat.random(in: Self.grainLife, using: &random)
             grains.append(Particle(
-                kind: .puff,
+                kind: .mote,
                 x: CGFloat.random(in: span, using: &random),
                 y: ground - CGFloat.random(in: 0...max(1, top), using: &random),
                 radius: CGFloat.random(in: 1...2.4, using: &random),

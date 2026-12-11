@@ -205,10 +205,10 @@ enum SkiGear {
             let middleRow = (top + bottom) / 2
             let middleCol = (left + right) / 2
             for cell in knit {
-                let flake = abs(cell.col - middleCol) == abs(cell.row - middleRow)
+                let particle = abs(cell.col - middleCol) == abs(cell.row - middleRow)
                     && abs(cell.col - middleCol) <= 1
                 dots.append(DecorationDot(col: cell.col, row: cell.row,
-                                          tone: flake ? .motif : .light))
+                                          tone: particle ? .motif : .light))
             }
         }
 

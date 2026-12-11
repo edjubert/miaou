@@ -26,7 +26,7 @@ final class BeachTests: XCTestCase {
     /// One 30th of a second, returning the grains the frame threw up.
     @discardableResult
     private func step(_ beach: inout Beach, _ random: inout Seeded, size: CGSize? = nil,
-                      intensity: SnowIntensity = .snow, obstacles: [CGRect] = [],
+                      intensity: EffectStep = .snow, obstacles: [CGRect] = [],
                       room: Int = Beach.grainCap) -> [Particle] {
         beach.advance(by: 1 / 30, size: size ?? screen, intensity: intensity,
                       obstacles: obstacles, room: room, using: &random)
@@ -35,7 +35,7 @@ final class BeachTests: XCTestCase {
     /// Runs the beach for `seconds`, and returns every grain it threw.
     @discardableResult
     private func run(_ beach: inout Beach, seconds: TimeInterval, size: CGSize? = nil,
-                     intensity: SnowIntensity = .snow, seed: UInt64 = 42,
+                     intensity: EffectStep = .snow, seed: UInt64 = 42,
                      obstacles: [CGRect] = []) -> [Particle] {
         var random = Seeded(state: seed)
         var grains: [Particle] = []
@@ -47,7 +47,7 @@ final class BeachTests: XCTestCase {
 
     /// A beach as full as the step leaves it.
     private func fullBeach(petHeight: CGFloat = 60, size: CGSize? = nil,
-                           intensity: SnowIntensity = .snow) -> Beach {
+                           intensity: EffectStep = .snow) -> Beach {
         var beach = Beach(petHeight: petHeight)
         run(&beach, seconds: 20 * 60, size: size, intensity: intensity)
         return beach
@@ -323,7 +323,7 @@ final class BeachTests: XCTestCase {
         XCTAssertLessThanOrEqual(grains.count, Beach.grainCap)
         let lowest = beach.crabGround(in: screen)
         for grain in grains {
-            XCTAssertEqual(grain.kind, .puff)
+            XCTAssertEqual(grain.kind, .mote)
             XCTAssertLessThan(grain.velocityY, 0, "a grain must start upward")
             XCTAssertTrue((0..<BeachArt.grainVariants).contains(grain.variant))
             XCTAssertLessThanOrEqual(grain.y, lowest + 0.001)
@@ -710,24 +710,24 @@ final class BeachTests: XCTestCase {
             field.advance(by: 1 / 30, size: screen, intensity: .snow, using: &random)
         }
         XCTAssertFalse(field.beach.items.isEmpty)
-        XCTAssertTrue(field.flakes.isEmpty, "nothing falls on the beach")
+        XCTAssertTrue(field.particles.isEmpty, "nothing falls on the beach")
 
         // Something that falls where it stands: what is sent off throws no sand.
         let target = try XCTUnwrap(field.beach.items.first { !$0.kind.isSentOff })
         field.advance(by: 1 / 30, size: screen, intensity: .snow, obstacles: [stripe(in: target)],
                       using: &random)
-        XCTAssertGreaterThanOrEqual(field.puffs, 6)
+        XCTAssertGreaterThanOrEqual(field.motes, 6)
         let lowest = field.beach.crabGround(in: screen)
         var airborne = 0
         for _ in 0..<90 {
             field.advance(by: 1 / 30, size: screen, intensity: .snow, using: &random)
-            for grain in field.flakes {
+            for grain in field.particles {
                 XCTAssertLessThanOrEqual(grain.y, lowest + 0.001, "a grain went into the floor")
             }
-            airborne = max(airborne, field.puffs)
+            airborne = max(airborne, field.motes)
         }
         XCTAssertGreaterThanOrEqual(airborne, 6)
-        XCTAssertEqual(field.puffs, 0, "the sand lands and is gone")
+        XCTAssertEqual(field.motes, 0, "the sand lands and is gone")
     }
 
     /// A desktop switch sends a wave over the view: it is drawn, it crosses,
