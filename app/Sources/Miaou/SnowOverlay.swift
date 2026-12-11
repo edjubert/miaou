@@ -534,8 +534,8 @@ final class SnowView: NSView {
         growthLayers = grass
         bloomLayers = blooms
         stemLayer.fillColor = nil
-        stemLayer.strokeColor = CGColor(red: 0.42, green: 0.72, blue: 0.36, alpha: 0.95)
-        stemLayer.lineWidth = 1.4
+        stemLayer.strokeColor = CGColor(red: 0.58, green: 0.88, blue: 0.46, alpha: 1)
+        stemLayer.lineWidth = 2.2
         stemLayer.lineCap = .round
         stemLayer.frame = bounds
         for shape in grass + blooms {
@@ -821,7 +821,7 @@ final class SnowView: NSView {
     static func stemHeight(bloom: SnowField.Bloom, tall: CGFloat) -> CGFloat {
         // Above the grass on purpose: a flower grows on a stem, and a head
         // buried in the lawn has none. Every flower keeps its own height.
-        let lift = 0.95 + CGFloat(abs(Self.mix(bloom.variant &+ Int(bloom.x))) % 56) / 100
+        let lift = 1.08 + CGFloat(abs(Self.mix(bloom.variant &+ Int(bloom.x))) % 47) / 100
         return tall * lift
     }
 
