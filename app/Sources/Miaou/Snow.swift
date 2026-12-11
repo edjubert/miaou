@@ -160,7 +160,10 @@ struct SnowField {
     /// How much grass is left, column by column: the cat and the pointer cut
     /// it to nothing, and it grows back at this rate.
     private(set) var cut: [CGFloat] = []
-    static let regrowRate: CGFloat = 0.22
+    /// Seconds the grass takes to reach the bed height, and a mown patch to
+    /// grow back: one clock for both, so the first growth and a regrowth
+    /// read the same.
+    static let grassRamp: CGFloat = 450
 
     /// How tall the bed may grow, in points. A tall cat ploughs a deeper bed,
     /// so the same weather reads the same against it whatever the pet size.
@@ -293,10 +296,10 @@ struct SnowField {
             // The grass grows on its own: it never waits for a petal. The
             // petals only plant flowers where they land.
             // Slow on purpose: the bed takes minutes to fill, not seconds.
-            grass = min(bedHeight, grass + bedHeight * dt / 450)
+            grass = min(bedHeight, grass + bedHeight * dt / Self.grassRamp)
             for index in blooms.indices { blooms[index].age += dt }
             fitCut(to: size)
-            for index in cut.indices { cut[index] = min(1, cut[index] + dt * Self.regrowRate) }
+            for index in cut.indices { cut[index] = min(1, cut[index] + dt / Self.grassRamp) }
             spawn(by: dt, size: size, intensity: intensity, using: &random)
             dispatch(by: dt, size: size, profile: intensity.profile, using: &random)
             mow(obstacles: obstacles, size: size, using: &random)

@@ -100,7 +100,15 @@ final class SnowTests: XCTestCase {
         for _ in 0..<60 {
             mowed.advance(by: 1 / 30, size: screen, intensity: .snow, using: &regrowRandom)
         }
-        XCTAssertGreaterThan(mowed.grassLeft(at: 400), 0.3, "the grass grows back")
+        // The patch heals on the same clock the grass first grew on: slowly.
+        let soon = mowed.grassLeft(at: 400)
+        XCTAssertGreaterThan(soon, 0, "the grass grows back")
+        mowed.advance(by: 0.05, size: screen, intensity: .snow, using: &regrowRandom)
+        XCTAssertLessThan(soon, 0.2, "and it takes its time")
+        for _ in 0..<(30 * 200) {
+            mowed.advance(by: 1 / 30, size: screen, intensity: .snow, using: &regrowRandom)
+        }
+        XCTAssertGreaterThan(mowed.grassLeft(at: 400), 0.4, "half way after three minutes")
         // The grass stops at the bed height the season asks for.
         run(&field, seconds: 200, size: screen, intensity: .snow)
         XCTAssertLessThanOrEqual(field.grass, 59)
