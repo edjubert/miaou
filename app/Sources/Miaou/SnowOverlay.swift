@@ -708,12 +708,16 @@ final class SnowView: NSView {
                                             offset: index,
                                             left: { field.grassLeft(at: $0) })
             }
+            // A flower rides on the grass around it: over a mown patch it
+            // shrinks with the lawn, and comes back at the same pace.
+            let bed = field
+            let left: (CGFloat) -> CGFloat = { bed.grassLeft(at: $0) }
             stemLayer.path = Self.stemPath(blooms: field.blooms, tall: tall,
-                                           bottom: bottom)
+                                           bottom: bottom, left: left)
             for (index, shape) in bloomLayers.enumerated() {
                 shape.path = Self.flowerPath(blooms: field.blooms, tall: tall,
                                              bottom: bottom, colour: index,
-                                             of: bloomLayers.count)
+                                             of: bloomLayers.count, left: left)
             }
         case .none, .rain:
             bankLayer.path = nil
@@ -795,7 +799,8 @@ final class SnowView: NSView {
     /// The flowers the petals planted: one head where each petal landed, in
     /// the colour of that petal, on a stem as tall as the grass.
     static func flowerPath(blooms: [SnowField.Bloom], tall: CGFloat, bottom: CGFloat,
-                           colour: Int, of count: Int) -> CGPath {
+                           colour: Int, of count: Int,
+                           left: (CGFloat) -> CGFloat = { _ in 1 }) -> CGPath {
         let path = CGMutablePath()
         let palette = max(1, count)
         for bloom in blooms where (bloom.variant / 3) % palette == colour {
@@ -817,10 +822,11 @@ final class SnowView: NSView {
     }
 
     /// The stems: one line per flower, from the ground up to its head.
-    static func stemPath(blooms: [SnowField.Bloom], tall: CGFloat, bottom: CGFloat) -> CGPath {
+    static func stemPath(blooms: [SnowField.Bloom], tall: CGFloat, bottom: CGFloat,
+                         left: (CGFloat) -> CGFloat = { _ in 1 }) -> CGPath {
         let path = CGMutablePath()
         for bloom in blooms {
-            let height = Self.stemHeight(bloom: bloom, tall: tall)
+            let height = Self.stemHeight(bloom: bloom, tall: tall) * left(bloom.x)
             path.move(to: CGPoint(x: bloom.x, y: bottom))
             path.addLine(to: CGPoint(x: bloom.x, y: bottom - height))
         }
