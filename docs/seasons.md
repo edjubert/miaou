@@ -45,11 +45,10 @@ so the southern hemisphere simply gets the northern calendar for now.
   five points tall and as wide as its column, oldest at the bottom, and one
   layer per colour paints the leaves that colour laid. A column stops at its
   ceiling: the oldest leaves are eaten away rather than dropped, so the stack
-  stays short and the heap keeps its shape. Each leaf that fell is drawn as three
-  blades, half again as big as a leaf in the air, spread over the column and
-  overlapping each other and their neighbours, and each of the five takes the
-  colour next to the one that landed, so a heap is a mix and not a patch of one
-  tone. A blade takes one of the two shapes the fall uses and is turned a little
+  stays short and the heap keeps its shape. Each leaf that fell is drawn as the
+  leaf itself, in the colour it fell in, half again as big as a leaf in the air
+  and spilling a little over its column. It takes one of the two shapes the fall
+  uses and is turned a little
   off the vertical. There is no bed drawn underneath: the blades are the bed, cut
   by the snow's heaped profile taken through three rounds of the average, so the
   heap lies as one lit of leaves with a soft crest instead of a row of spikes.

@@ -53,10 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   showers. The leaves settle into a thin bed along the destination edge, where
   each one adds a leaf of its own colour where it falls, so the heap
   accumulates as mixed leaves and not as a bar of mud. A landed leaf is drawn as
-  three blades, half again as big as a leaf in the air and overlapping each other,
-  each in the colour next to the one that landed and in one of the two shapes the
-  fall uses, all of it cut by the heaped profile the snow uses, so the bed lies as
-  one lit of leaves with a soft crest. Nothing is drawn under the blades. The leaves are bigger and fall faster than the spring petals, the rain
+  the leaf itself, half again as big as a leaf in the air, in the colour it
+  fell in and in one of the two shapes the fall uses, all of it cut by the heaped
+  profile the snow uses, so the bed lies as one lit of leaves with a soft crest. Nothing is drawn under the blades. The leaves are bigger and fall faster than the spring petals, the rain
   only comes from the third step up, and the cat ploughs the bed as it ploughs
   the snow: what it crosses goes, and flies up in the colours of the leaves it
   lifted.
