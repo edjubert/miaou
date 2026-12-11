@@ -814,10 +814,12 @@ final class SnowView: NSView {
         return path
     }
 
-    /// How tall a flower stands: just above the lawn, and no two of them at
-    /// the same height, from the grass itself to a third over it.
+    /// How tall a flower stands: anywhere in the grass's own range, and no
+    /// two of them at the same height.
     static func stemHeight(bloom: SnowField.Bloom, tall: CGFloat) -> CGFloat {
-        let lift = 1 + CGFloat(abs(Self.mix(bloom.variant &+ Int(bloom.x))) % 31) / 100
+        // The same envelope as the blades themselves, so flowers stand among
+        // the grass instead of all reaching its highest point.
+        let lift = 0.45 + CGFloat(abs(Self.mix(bloom.variant &+ Int(bloom.x))) % 81) / 100
         return tall * lift
     }
 
