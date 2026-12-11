@@ -784,7 +784,7 @@ final class SnowView: NSView {
     }
 
     /// The flowers the petals planted: one head where each petal landed, in
-    /// the colour of that petal, on a stem as tall as the grass.
+    /// the colour of that petal, on a stem that reaches the ground.
     static func flowerPath(blooms: [SnowField.Bloom], tall: CGFloat, bottom: CGFloat,
                            colour: Int, of count: Int,
                            left: (CGFloat) -> CGFloat = { _ in 1 }) -> CGPath {
@@ -792,10 +792,19 @@ final class SnowView: NSView {
         let palette = max(1, count)
         for bloom in blooms where (bloom.variant / 3) % palette == colour {
             let shape = bloom.variant % 4
+            let kept = left(bloom.x)
             let grown = min(1, bloom.age / 1.2)
-            let size = 4 + 4 * grown
-            // The whole flower stays under the bed height, head included.
-            let y = bottom - Self.stemHeight(bloom: bloom, tall: tall) - size / 2
+            let size = (4 + 4 * grown) * max(0.45, kept)
+            // Where the head meets its stem: the stem stops there, and the
+            // head is centred half its size above.
+            let head = bottom - Self.stemHeight(bloom: bloom, tall: tall) * kept
+            let y = head - size / 2
+            // The stem is a bar from the ground up to the head, added to the
+            // head's own path: one layer per colour already carries both, so
+            // the two can never drift apart. The height is measured down from
+            // the head to the bottom edge, which is positive in this y-down
+            // space; an empty rect would vanish instead of drawing.
+            path.addRect(CGRect(x: bloom.x - 1, y: head, width: 2, height: bottom - head))
             path.addPath(Self.flower(shape: shape, at: CGPoint(x: bloom.x, y: y), size: size))
         }
         return path

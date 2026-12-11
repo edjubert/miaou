@@ -115,6 +115,20 @@ final class SnowTests: XCTestCase {
         XCTAssertGreaterThan(field.grass, 25)
     }
 
+    /// A head on its own floats: the stem has to reach the ground, and only
+    /// the flower's own path can carry it, since one layer holds one colour.
+    func testFlowerStemReachesTheGround() {
+        let bloom = SnowField.Bloom(x: 120, variant: 0, age: 2)
+        let bottom: CGFloat = 900
+        let path = SnowView.flowerPath(blooms: [bloom], tall: 40, bottom: bottom,
+                                      colour: 0, of: 4)
+        XCTAssertGreaterThan(path.boundingBox.height, 40, "the stem stands under the head")
+        XCTAssertEqual(path.boundingBox.maxY, bottom, accuracy: 0.01,
+                       "the stem reaches the ground")
+        XCTAssertTrue(path.contains(CGPoint(x: bloom.x, y: bottom - 1)),
+                      "a stem sits under the flower")
+    }
+
     func testEachStepIsASupersetOfTheOneBelow() {
         for (step, profile) in SnowIntensity.allCases.map({ ($0.rawValue, $0.profile) }) {
             guard step > 1, let below = SnowIntensity(rawValue: step - 1)?.profile else { continue }
