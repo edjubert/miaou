@@ -881,8 +881,8 @@ final class SnowView: NSView {
                             // heap lies.
                             let visible = max(top, crest)
                             let centre = (visible + y) / 2
-                            let size = CGSize(width: (column + 3.2) * 1.5,
-                                              height: (y - visible + 1.6) * 1.5)
+                            let size = CGSize(width: (column + 3.2) * 3,
+                                              height: (y - visible + 1.6) * 3)
                             for blade in 0..<5 {
                                 let colour = (row.tint + blade) % Self.leafColours.count
                                 guard colour == index else { continue }
