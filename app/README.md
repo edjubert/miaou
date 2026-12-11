@@ -190,7 +190,7 @@ the desktop changes, and the cat itself in sunglasses) and autumn (leaves in
 five colours, from gold to red, turning on their own axis, mixed with a light
 rain whose drops plop where they land, settling into a thin bed where each
 leaf comes to rest in its own colour, the rain only from the third step up) and
-Halloween (tombstones coming up along the bottom edge, zombies clawing out of
+Halloween (carved pumpkins with a lit face along the bottom edge, tombstones coming up, zombies clawing out of
 them hand first, skeletons climbing out, a touch bursting one in red and leaving
 the other in a heap of bones, bats and witches crossing the sky, spiders coming
 down their white thread, and the cat itself in green); the other

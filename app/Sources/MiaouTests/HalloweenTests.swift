@@ -160,6 +160,17 @@ final class HalloweenTests: XCTestCase {
         XCTAssertFalse(night.graves.isEmpty, "the grave it opened is still there")
     }
 
+    /// Pumpkins come up on their own clock and stay on the ground.
+    func testTheNightBringsPumpkins() {
+        var night = Halloween(petHeight: 78)
+        run(&night, seconds: 30)
+        XCTAssertFalse(night.pumpkins.isEmpty, "pumpkins come up")
+        XCTAssertLessThanOrEqual(night.pumpkins.count, Halloween.pumpkinCap)
+        XCTAssertTrue(night.pumpkins.allSatisfy { night.pumpkinOut($0) > 0 })
+        night.clear()
+        XCTAssertTrue(night.pumpkins.isEmpty)
+    }
+
     /// A desktop change takes the whole night with it.
     func testClearingTheNightLeavesNothing() {
         var night = Halloween(petHeight: 78)

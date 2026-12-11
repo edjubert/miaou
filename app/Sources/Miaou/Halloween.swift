@@ -22,6 +22,15 @@ struct Halloween {
         var facing: CGFloat = 1
     }
 
+    /// A pumpkin sitting on the ground: it comes up on its own clock and
+    /// stays until the night ends.
+    struct Pumpkin {
+        var x: CGFloat
+        var age: CGFloat = 0
+        /// Which face it was carved with.
+        var seed: Int = 0
+    }
+
     /// A tombstone: it comes up where the grave opened and stays there, long
     /// after whatever climbed out of it is gone.
     struct Stone {
@@ -84,6 +93,8 @@ struct Halloween {
     private(set) var bats: [Bat] = []
     /// Tombstones still standing, oldest first.
     private(set) var stones: [Stone] = []
+    /// Pumpkins on the ground.
+    private(set) var pumpkins: [Pumpkin] = []
     private(set) var witches: [Witch] = []
     private(set) var spiders: [Spider] = []
     private(set) var bursts: [Burst] = []
@@ -100,6 +111,8 @@ struct Halloween {
     private var witchDue: CGFloat = 6
     private var spiderClock: CGFloat = 0
     private var spiderDue: CGFloat = 3
+    private var pumpkinClock: CGFloat = 0
+    private var pumpkinDue: CGFloat = 5
 
     init(petHeight: CGFloat) {
         self.petHeight = petHeight
@@ -142,6 +155,11 @@ struct Halloween {
     static let spiderSpeed: ClosedRange<CGFloat> = 22...38
     static let spiderDepth: ClosedRange<CGFloat> = 90...320
     static let spiderWait: ClosedRange<CGFloat> = 1...2.6
+    /// Pumpkins come up on their own clock, a few at a time.
+    static let pumpkinInterval: ClosedRange<CGFloat> = 7...14
+    static let pumpkinCap = 4
+    /// How long one takes to come out of the ground.
+    static let pumpkinTime: CGFloat = 0.4
     /// Share of the creature's height a touch reaches on each side.
     static let touchReach: CGFloat = 0.4
 
@@ -283,6 +301,17 @@ struct Halloween {
             }
         }
         spiders.removeAll { $0.y < -20 }
+        // Pumpkins.
+        pumpkinClock += dt
+        if pumpkinClock >= pumpkinDue, pumpkins.count < Self.pumpkinCap {
+            pumpkinClock = 0
+            pumpkinDue = .random(in: Self.pumpkinInterval, using: &random)
+            let margin = height * 0.4
+            pumpkins.append(Pumpkin(x: .random(in: margin...(size.width - margin),
+                                                 using: &random),
+                                    seed: Int.random(in: 0..<1_000, using: &random)))
+        }
+        for index in pumpkins.indices { pumpkins[index].age += dt }
     }
 
     /// Whether a footprint or a pointer reaches the creature standing at `x`.
@@ -298,12 +327,18 @@ struct Halloween {
     mutating func clear() {
         graves.removeAll()
         stones.removeAll()
+        pumpkins.removeAll()
         bats.removeAll()
         witches.removeAll()
         spiders.removeAll()
         bursts.removeAll()
         bones.removeAll()
         version += 1
+    }
+
+    /// 0 while the pumpkin is underground, 1 once it lies on the ground.
+    func pumpkinOut(_ pumpkin: Pumpkin) -> CGFloat {
+        min(1, pumpkin.age / Self.pumpkinTime)
     }
 
     /// 0 while the tombstone is underground, 1 once it stands.
@@ -349,6 +384,9 @@ enum HalloweenArt {
     static let witchGown = CGColor(red: 0.26, green: 0.17, blue: 0.36, alpha: 1)
     static let spider = CGColor(red: 0.10, green: 0.09, blue: 0.12, alpha: 1)
     static let thread = CGColor(red: 0.96, green: 0.96, blue: 0.98, alpha: 1)
+    static let pumpkin = CGColor(red: 0.95, green: 0.55, blue: 0.08, alpha: 1)
+    static let ridge = CGColor(red: 0.76, green: 0.40, blue: 0.05, alpha: 1)
+    static let glow = CGColor(red: 1.00, green: 0.84, blue: 0.30, alpha: 1)
     /// Eyes, mouths, outlines: the darkest thing on the night.
     static let dark = CGColor(red: 0.05, green: 0.05, blue: 0.06, alpha: 1)
 
@@ -675,6 +713,68 @@ enum HalloweenArt {
         return path
     }
 
+    /// A pumpkin: a round orange body with ridges and a stem.
+    static func pumpkinBody(in rect: CGRect) -> CGPath {
+        let path = CGMutablePath()
+        path.addEllipse(in: rect)
+        return path
+    }
+
+    /// The ridges of the pumpkin and its stem, a shade darker.
+    static func pumpkinRidges(in rect: CGRect) -> CGPath {
+        let path = CGMutablePath()
+        for ridge in 0..<3 {
+            let inset = rect.width * (0.22 + CGFloat(ridge) * 0.2)
+            path.addEllipse(in: rect.insetBy(dx: inset, dy: 0))
+        }
+        path.addRoundedRect(in: CGRect(x: rect.midX - rect.width * 0.05,
+                                        y: rect.minY - rect.height * 0.08,
+                                        width: rect.width * 0.1,
+                                        height: rect.height * 0.12),
+                            cornerWidth: rect.width * 0.04, cornerHeight: rect.width * 0.04)
+        return path
+    }
+
+    /// The face carved into the pumpkin: two triangle eyes, a nose, and a jagged
+    /// mouth. Drawn in the glow first, then in the dark a hair smaller, so the
+    /// cuts shine around their edge.
+    static func pumpkinFace(in rect: CGRect, seed: Int, inset: CGFloat) -> CGPath {
+        let face = rect.insetBy(dx: rect.width * inset, dy: rect.height * inset)
+        let path = CGMutablePath()
+        let eyeY = face.minY + face.height * 0.32
+        let eyeW = face.width * 0.16
+        let eyeH = face.height * 0.16
+        for side in 0..<2 {
+            let sign: CGFloat = side == 0 ? -1 : 1
+            let centre = CGPoint(x: face.midX + sign * face.width * 0.22, y: eyeY)
+            path.move(to: CGPoint(x: centre.x - eyeW, y: centre.y + eyeH))
+            path.addLine(to: CGPoint(x: centre.x, y: centre.y - eyeH))
+            path.addLine(to: CGPoint(x: centre.x + eyeW, y: centre.y + eyeH))
+            path.closeSubpath()
+        }
+        // The nose.
+        path.move(to: CGPoint(x: face.midX - face.width * 0.05,
+                              y: face.minY + face.height * 0.5))
+        path.addLine(to: CGPoint(x: face.midX, y: face.minY + face.height * 0.58))
+        path.addLine(to: CGPoint(x: face.midX + face.width * 0.05,
+                                  y: face.minY + face.height * 0.5))
+        path.closeSubpath()
+        // The mouth: a zigzag, wider on one side as the seed says.
+        let teeth = 3 + (seed % 3)
+        let mouthY = face.minY + face.height * 0.72
+        let mouthW = face.width * (0.34 + CGFloat(seed % 5) * 0.03)
+        path.move(to: CGPoint(x: face.midX - mouthW, y: mouthY))
+        for tooth in 0...teeth {
+            let x = face.midX - mouthW + mouthW * 2 * CGFloat(tooth) / CGFloat(teeth)
+            let up = tooth % 2 == 0
+            path.addLine(to: CGPoint(x: x, y: mouthY + (up ? -face.height * 0.07
+                                                             : face.height * 0.07)))
+        }
+        path.addLine(to: CGPoint(x: face.midX + mouthW, y: mouthY))
+        path.closeSubpath()
+        return path
+    }
+
     /// The red cloud a zombie goes up in.
     static func burst(in rect: CGRect, progress: CGFloat, seed: Int) -> CGPath {
         let path = CGMutablePath()
@@ -733,6 +833,9 @@ final class HalloweenLayers {
     private let threadLayer = CAShapeLayer()
     private let spiderLayer = CAShapeLayer()
     private let legLayer = CAShapeLayer()
+    private let pumpkinLayer = CAShapeLayer()
+    private let ridgeLayer = CAShapeLayer()
+    private let glowLayer = CAShapeLayer()
 
     private var fills: [(CAShapeLayer, CGColor)] {
         [(earthLayer, HalloweenArt.earth),
@@ -748,7 +851,10 @@ final class HalloweenLayers {
          (witchLayer, HalloweenArt.witchGown),
          (witchDarkLayer, HalloweenArt.dark),
          (threadLayer, HalloweenArt.thread),
-         (spiderLayer, HalloweenArt.spider)]
+         (spiderLayer, HalloweenArt.spider),
+         (pumpkinLayer, HalloweenArt.pumpkin),
+         (ridgeLayer, HalloweenArt.ridge),
+         (glowLayer, HalloweenArt.glow)]
     }
 
     private var strokes: [CAShapeLayer] { [lineLayer, broomLayer, legLayer] }
@@ -802,6 +908,9 @@ final class HalloweenLayers {
         let spiders = CGMutablePath()
         let legs = CGMutablePath()
         let threads = CGMutablePath()
+        let pumpkins = CGMutablePath()
+        let ridges = CGMutablePath()
+        let glows = CGMutablePath()
 
         for stone in night.stones {
             let out = night.stoneOut(stone)
@@ -813,6 +922,17 @@ final class HalloweenLayers {
             stones.addPath(HalloweenArt.tombstone(in: rect, tilt: stone.tilt))
             edges.addPath(HalloweenArt.tombstone(in: rect, tilt: stone.tilt, inset: -1.4))
             carvings.addPath(HalloweenArt.tombstoneLetters(in: rect, tilt: stone.tilt))
+        }
+        for pumpkin in night.pumpkins {
+            let out = night.pumpkinOut(pumpkin)
+            guard out > 0 else { continue }
+            let radius = height * 0.32 * out
+            let rect = CGRect(x: pumpkin.x - radius, y: ground - radius * 2,
+                              width: radius * 2, height: radius * 2)
+            pumpkins.addPath(HalloweenArt.pumpkinBody(in: rect))
+            ridges.addPath(HalloweenArt.pumpkinRidges(in: rect))
+            glows.addPath(HalloweenArt.pumpkinFace(in: rect, seed: pumpkin.seed, inset: 0))
+            dark.addPath(HalloweenArt.pumpkinFace(in: rect, seed: pumpkin.seed, inset: 0.12))
         }
         for grave in night.graves {
             let width = height * 0.72
@@ -897,6 +1017,9 @@ final class HalloweenLayers {
         threadLayer.path = threads
         spiderLayer.path = spiders
         legLayer.path = legs
+        pumpkinLayer.path = pumpkins
+        ridgeLayer.path = ridges
+        glowLayer.path = glows
         // The clouds and the piles thin out as they go.
         let fade = night.bursts.map { Halloween.burstProgress($0) }.max() ?? 0
         bloodLayer.opacity = Float(1 - fade * 0.8)

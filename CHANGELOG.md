@@ -60,7 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only comes from the third step up, and the cat ploughs the bed as it ploughs
   the snow: what it crosses goes, and flies up in the colours of the leaves it
   lifted.
-- **Halloween**: tombstones come up along the bottom edge, each followed by a
+- **Halloween**: carved pumpkins with a lit face come up along the bottom edge,
+  and tombstones come up, each followed by a
   zombie that claws its way out (a hand first, then the body) or a skeleton that
   climbs straight out, and the stone stays where it opened until the cat or the
   pointer smashes it on the way through. A touch bursts a
