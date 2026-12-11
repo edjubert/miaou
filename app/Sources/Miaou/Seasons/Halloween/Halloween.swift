@@ -3,7 +3,7 @@ import QuartzCore
 
 /// The Halloween night: zombies and skeletons climbing out of the ground along
 /// the bottom edge, bats crossing the screen, and what a touch leaves behind. A
-/// pure model like `Beach`: `HalloweenLayers` draws it, `SnowField` carries it.
+/// pure model like `Beach`: `HalloweenLayers` draws it, `WeatherField` carries it.
 struct Halloween {
     /// The cat's height without its decoration: everything here is sized on it.
     let petHeight: CGFloat

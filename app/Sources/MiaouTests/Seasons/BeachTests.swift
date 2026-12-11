@@ -27,7 +27,7 @@ final class BeachTests: XCTestCase {
     @discardableResult
     private func step(_ beach: inout Beach, _ random: inout Seeded, size: CGSize? = nil,
                       intensity: SnowIntensity = .snow, obstacles: [CGRect] = [],
-                      room: Int = Beach.grainCap) -> [Snowflake] {
+                      room: Int = Beach.grainCap) -> [Particle] {
         beach.advance(by: 1 / 30, size: size ?? screen, intensity: intensity,
                       obstacles: obstacles, room: room, using: &random)
     }
@@ -36,9 +36,9 @@ final class BeachTests: XCTestCase {
     @discardableResult
     private func run(_ beach: inout Beach, seconds: TimeInterval, size: CGSize? = nil,
                      intensity: SnowIntensity = .snow, seed: UInt64 = 42,
-                     obstacles: [CGRect] = []) -> [Snowflake] {
+                     obstacles: [CGRect] = []) -> [Particle] {
         var random = Seeded(state: seed)
-        var grains: [Snowflake] = []
+        var grains: [Particle] = []
         for _ in 0..<Int(seconds * 30) {
             grains += step(&beach, &random, size: size, intensity: intensity, obstacles: obstacles)
         }
@@ -375,7 +375,7 @@ final class BeachTests: XCTestCase {
         var beach = fullBeach()
         let standing = beach.items
         let target = try XCTUnwrap(standing.first { !$0.kind.isSentOff })
-        let radius = SnowField.pointerRadius
+        let radius = WeatherField.pointerRadius
         var random = Seeded(state: 9)
         // A pointer high on the screen, or beside the item, leaves it be.
         let high = CGRect(x: target.x - radius, y: 300, width: radius * 2, height: radius * 2)
@@ -409,7 +409,7 @@ final class BeachTests: XCTestCase {
         var beach = fullBeach(petHeight: 150, intensity: .storm)
         let castles = beach.items.filter { !$0.kind.isSentOff }
         let tallest = try XCTUnwrap(castles.max { $0.height < $1.height })
-        XCTAssertGreaterThan(tallest.height, SnowField.trailReach, "no item taller than a hop")
+        XCTAssertGreaterThan(tallest.height, WeatherField.trailReach, "no item taller than a hop")
 
         var random = Seeded(state: 4)
         let above = CGRect(x: tallest.x - 2, y: screen.height - tallest.height - 20, width: 4, height: 8)
@@ -567,7 +567,7 @@ final class BeachTests: XCTestCase {
             }
             XCTAssertGreaterThan(highest, item.height, "the \(kind) never left the sand")
 
-            var grains: [Snowflake] = []
+            var grains: [Particle] = []
             for _ in 0..<(Int(BeachItem.Motion.liftTime * 30 / 2) + 10) {
                 grains += step(&beach, &random, size: wide, intensity: .blizzard)
             }
@@ -703,7 +703,7 @@ final class BeachTests: XCTestCase {
     /// The grains of a fallen item come back down into the sand and are gone:
     /// none goes through the floor, none stays.
     func testTheSandOfAFallenItemLandsInTheBeach() throws {
-        var field = SnowField(weather: .beach, bedHeight: 20)
+        var field = WeatherField(weather: .beach, bedHeight: 20)
         XCTAssertEqual(field.beach.petHeight, cat, accuracy: 0.001, "the bed is a third of the cat")
         var random = Seeded(state: 6)
         for _ in 0..<(30 * 20 * 60) {
@@ -734,7 +734,7 @@ final class BeachTests: XCTestCase {
     /// and it is gone once it has washed the sand.
     func testADesktopSwitchSendsAWaveOverTheBeach() throws {
         let size = CGSize(width: 900, height: 120)
-        let view = SnowView(frame: CGRect(origin: .zero, size: size), intensity: .snow,
+        let view = WeatherView(frame: CGRect(origin: .zero, size: size), intensity: .snow,
                             weather: .beach, bedHeight: 20)
         let water = try XCTUnwrap(layer(of: view, filledWith: BeachArt.seaWater))
         let foam = try XCTUnwrap(layer(of: view, filledWith: BeachArt.foam))
@@ -757,7 +757,7 @@ final class BeachTests: XCTestCase {
         XCTAssertTrue(water.path?.boundingBox.isNull ?? true, "the wave stayed on the sand")
     }
 
-    private func layer(of view: SnowView, filledWith colour: CGColor) -> CAShapeLayer? {
+    private func layer(of view: WeatherView, filledWith colour: CGColor) -> CAShapeLayer? {
         view.layer?.sublayers?.compactMap { $0 as? CAShapeLayer }
             .first { $0.fillColor.map { CFEqual($0, colour) } ?? false }
     }
@@ -767,7 +767,7 @@ final class BeachTests: XCTestCase {
     /// sprites. Another season wipes it all away.
     func testTheViewDrawsTheBeachThenClearsItForAnotherSeason() throws {
         let size = CGSize(width: 900, height: 120)
-        let view = SnowView(frame: CGRect(origin: .zero, size: size), intensity: .snow,
+        let view = WeatherView(frame: CGRect(origin: .zero, size: size), intensity: .snow,
                             weather: .beach, bedHeight: 20)
         let shell = try XCTUnwrap(layer(of: view, filledWith: BeachArt.crabShell))
         var sawCrab = false

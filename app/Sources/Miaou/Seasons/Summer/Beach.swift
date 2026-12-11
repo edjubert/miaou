@@ -1,10 +1,10 @@
 import CoreGraphics
 
-/// The summer beach, as a pure model like `SnowField`: sandcastles, parasols,
+/// The summer beach, as a pure model like `WeatherField`: sandcastles, parasols,
 /// deckchairs, surfboards, beach balls, shells and an ice-cream tricycle, which
 /// appear on their own clock, at random, and stay until the cat or the pointer
 /// walks through them, and crabs that scuttle across the sand. It knows
-/// nothing of windows or layers: `BeachLayers` draws it, and `SnowField`
+/// nothing of windows or layers: `BeachLayers` draws it, and `WeatherField`
 /// carries the grains it throws up.
 struct Beach {
     /// The cat's height without its decoration: the tallest castle reaches
@@ -156,7 +156,7 @@ struct Beach {
     /// `room`.
     mutating func advance(by dt: CGFloat, size: CGSize, intensity: SnowIntensity,
                           obstacles: [CGRect], room: Int,
-                          using random: inout some RandomNumberGenerator) -> [Snowflake] {
+                          using random: inout some RandomNumberGenerator) -> [Particle] {
         build(by: dt, size: size, intensity: intensity, obstacles: obstacles, using: &random)
         advanceWave(by: dt, size: size)
         var impacts = animate(by: dt)
@@ -347,7 +347,7 @@ struct Beach {
     /// taller than that reach is also hit by anything touching its upper part.
     private static func touches(_ obstacle: CGRect, span: ClosedRange<CGFloat>,
                                 height: CGFloat, in size: CGSize) -> Bool {
-        guard obstacle.maxY > size.height - max(SnowField.trailReach, height) else { return false }
+        guard obstacle.maxY > size.height - max(WeatherField.trailReach, height) else { return false }
         return obstacle.minX <= span.upperBound && span.lowerBound <= obstacle.maxX
     }
 
@@ -356,8 +356,8 @@ struct Beach {
     /// a crab runs, and the sand goes up in a spray where anything fell.
     private mutating func trample(obstacles: [CGRect], impacts: [Impact], size: CGSize,
                                   room: Int,
-                                  using random: inout some RandomNumberGenerator) -> [Snowflake] {
-        var grains: [Snowflake] = []
+                                  using random: inout some RandomNumberGenerator) -> [Particle] {
+        var grains: [Particle] = []
         let ground = groundLine(in: size)
 
         // What came down on its own, before anything is touched this frame.
@@ -450,12 +450,12 @@ struct Beach {
     /// `count` grains thrown up from a stretch of the beach, at random
     /// heights up to `up` above `ground`, as long as `room` is not used up.
     private func throwSand(over span: ClosedRange<CGFloat>, from ground: CGFloat, up top: CGFloat,
-                           count: Int, room: Int, into grains: inout [Snowflake],
+                           count: Int, room: Int, into grains: inout [Particle],
                            using random: inout some RandomNumberGenerator) {
         for _ in 0..<count {
             guard grains.count < room else { return }
             let life = CGFloat.random(in: Self.grainLife, using: &random)
-            grains.append(Snowflake(
+            grains.append(Particle(
                 kind: .puff,
                 x: CGFloat.random(in: span, using: &random),
                 y: ground - CGFloat.random(in: 0...max(1, top), using: &random),

@@ -2,7 +2,7 @@ import AppKit
 import XCTest
 @testable import Miaou
 
-/// The snowfall is pure: these tests drive `SnowField` with a seeded
+/// The snowfall is pure: these tests drive `WeatherField` with a seeded
 /// generator, so density, bounds, accumulation and melt are pinned without
 /// a window or a timer.
 final class SnowTests: XCTestCase {
@@ -20,7 +20,7 @@ final class SnowTests: XCTestCase {
         }
     }
 
-    private func run(_ field: inout SnowField, seconds: TimeInterval,
+    private func run(_ field: inout WeatherField, seconds: TimeInterval,
                      size: CGSize, intensity: SnowIntensity, seed: UInt64 = 42,
                      obstacles: [CGRect] = []) {
         var random = Seeded(state: seed)
@@ -44,7 +44,7 @@ final class SnowTests: XCTestCase {
     /// Rain falls harder and thinner than snow, and it never settles: no
     /// bank to fill, no puff thrown up, however long it runs.
     func testRainRunsDownAndNeverPilesUp() {
-        var field = SnowField(weather: .rain)
+        var field = WeatherField(weather: .rain)
         run(&field, seconds: 20, size: screen, intensity: .snow)
         XCTAssertFalse(field.flakes.isEmpty)
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "rain never settles")
@@ -53,23 +53,23 @@ final class SnowTests: XCTestCase {
         let radius = field.flakes.map(\.radius).max() ?? 0
         XCTAssertLessThanOrEqual(radius, 1.5)
         // The two softest steps stay gentle, the three above scale up.
-        XCTAssertLessThan(SnowField.rainDensity(for: .flurry), 2)
-        XCTAssertEqual(SnowField.rainDensity(for: .snow), 3.4)
-        XCTAssertEqual(SnowField.rainDensity(for: .blizzard),
-                       SnowField.rainDensity(for: .snow))
+        XCTAssertLessThan(WeatherField.rainDensity(for: .flurry), 2)
+        XCTAssertEqual(WeatherField.rainDensity(for: .snow), 3.4)
+        XCTAssertEqual(WeatherField.rainDensity(for: .blizzard),
+                       WeatherField.rainDensity(for: .snow))
         // Thinner particles, so the same screen asks for more of them.
-        XCTAssertGreaterThan(SnowField.targetFlakes(size: screen, intensity: .snow,
+        XCTAssertGreaterThan(WeatherField.targetFlakes(size: screen, intensity: .snow,
                                                     weather: .rain),
-                             SnowField.targetFlakes(size: screen, intensity: .snow))
+                             WeatherField.targetFlakes(size: screen, intensity: .snow))
     }
 
     /// Touching the ground throws a few droplets that die out: the rain's
     /// little ploc. Nothing joins the bank.
     func testASplashThrowsShortLivedDroplets() {
-        var field = SnowField(weather: .rain)
+        var field = WeatherField(weather: .rain)
         var random = Seeded(state: 3)
         field.splash(at: CGPoint(x: 400, y: screen.height), using: &random)
-        XCTAssertEqual(field.puffs, SnowField.splashDrops)
+        XCTAssertEqual(field.puffs, WeatherField.splashDrops)
         for _ in 0..<40 {
             field.advance(by: 1 / 60, size: screen, intensity: .snow, using: &random)
         }
@@ -81,19 +81,19 @@ final class SnowTests: XCTestCase {
     /// reaches the ground lays a row of its own colour on the columns it
     /// covers: the heap accumulates leaves instead of being repainted.
     func testTheAutumnLeavesAreManyColoursAndPileInRows() {
-        var field = SnowField(weather: .leaves)
+        var field = WeatherField(weather: .leaves)
         run(&field, seconds: 20, size: screen, intensity: .snow)
         let colours = Set(field.flakes.filter { $0.kind == .falling }
             .map { abs($0.variant) / 2 })
         XCTAssertGreaterThan(colours.count, 1, "the fall is not all one colour")
-        XCTAssertTrue(colours.allSatisfy { (0..<SnowField.leafColours).contains($0) },
+        XCTAssertTrue(colours.allSatisfy { (0..<WeatherField.leafColours).contains($0) },
                       "every leaf takes a colour of the palette")
         XCTAssertTrue(field.drift.contains { $0 > 0 }, "the leaves pile up")
         let laid = field.rows.flatMap { $0 }
         XCTAssertFalse(laid.isEmpty, "the bed is laid in rows")
-        XCTAssertTrue(laid.allSatisfy { (0..<SnowField.leafColours).contains($0.tint) })
+        XCTAssertTrue(laid.allSatisfy { (0..<WeatherField.leafColours).contains($0.tint) })
         XCTAssertGreaterThan(Set(laid.map(\.tint)).count, 1, "the bed is not one tone")
-        XCTAssertTrue(laid.allSatisfy { $0.height > 0 && $0.height <= SnowField.leafCell },
+        XCTAssertTrue(laid.allSatisfy { $0.height > 0 && $0.height <= WeatherField.leafCell },
                       "a leaf adds one leaf, and the oldest are eaten away")
         XCTAssertTrue(laid.allSatisfy { (0..<2).contains($0.shape) },
                       "a leaf keeps one of the two shapes of the fall")
@@ -109,11 +109,11 @@ final class SnowTests: XCTestCase {
 
     /// A leaf is bigger than a petal and falls faster, though it still drifts.
     func testTheLeavesAreBiggerAndFasterThanThePetals() {
-        var leaves = SnowField(weather: .leaves)
+        var leaves = WeatherField(weather: .leaves)
         run(&leaves, seconds: 6, size: screen, intensity: .snow)
-        var petals = SnowField(weather: .petals)
+        var petals = WeatherField(weather: .petals)
         run(&petals, seconds: 6, size: screen, intensity: .snow)
-        let falling = { (field: SnowField) in field.flakes.filter { $0.kind == .falling } }
+        let falling = { (field: WeatherField) in field.flakes.filter { $0.kind == .falling } }
         XCTAssertFalse(falling(leaves).isEmpty)
         XCTAssertFalse(falling(petals).isEmpty)
         let leafRadius = falling(leaves).map(\.radius).reduce(0, +)
@@ -132,7 +132,7 @@ final class SnowTests: XCTestCase {
     /// and above, like the reference snowfall.
     func testTheLeavesRainOnlyFromTheThirdStep() {
         for step in SnowIntensity.allCases {
-            var field = SnowField(weather: .leaves)
+            var field = WeatherField(weather: .leaves)
             run(&field, seconds: 8, size: screen, intensity: step)
             let drops = field.flakes.count { $0.kind == .drop }
             if step.rawValue >= SnowIntensity.snow.rawValue {
@@ -146,11 +146,11 @@ final class SnowTests: XCTestCase {
     /// The leaf bed is its rows, and the cat ploughs it like the snow: what it
     /// crosses goes, rows and drift alike, and the two stay in step.
     func testTheCatPloughsTheLeafBed() {
-        var field = SnowField(weather: .leaves)
+        var field = WeatherField(weather: .leaves)
         run(&field, seconds: 40, size: screen, intensity: .snow)
         let fullest = field.drift.indices.max { field.drift[$0] < field.drift[$1] } ?? 0
         XCTAssertGreaterThan(field.drift[fullest], 0.5, "the leaves pile up")
-        let centre = (CGFloat(fullest) + 0.5) * SnowField.columnWidth
+        let centre = (CGFloat(fullest) + 0.5) * WeatherField.columnWidth
         let trail = CGRect(x: centre - 40, y: screen.height - 20, width: 80, height: 20)
         run(&field, seconds: 0.4, size: screen, intensity: .snow, obstacles: [trail])
         XCTAssertEqual(field.drift[fullest], 0, accuracy: 0.01, "the cat clears the bed")
@@ -165,14 +165,14 @@ final class SnowTests: XCTestCase {
     /// What the cat sweeps off the bed flies up in the colours of the leaves
     /// it lifted, while a splash only throws water.
     func testASweptLeafKeepsItsColourAndASplashStaysWater() {
-        var field = SnowField(weather: .leaves)
+        var field = WeatherField(weather: .leaves)
         var random = Seeded(state: 5)
         field.splash(at: CGPoint(x: 100, y: screen.height), using: &random)
-        XCTAssertEqual(field.flakes.filter { $0.water }.count, SnowField.splashDrops,
+        XCTAssertEqual(field.flakes.filter { $0.water }.count, WeatherField.splashDrops,
                        "a splash throws water")
         // What the cat lifts dies out in a second, so watch the puffs as they
         // are thrown instead of the state left at the end of the run.
-        var swept = SnowField(weather: .leaves)
+        var swept = WeatherField(weather: .leaves)
         var walker = Seeded(state: 9)
         let trail = CGRect(x: 200, y: screen.height - 26, width: 160, height: 26)
         var lifted = Set<Int>()
@@ -185,14 +185,14 @@ final class SnowTests: XCTestCase {
             }
         }
         XCTAssertFalse(lifted.isEmpty, "the sweep lifts leaves out of the bed")
-        XCTAssertTrue(lifted.allSatisfy { $0 < SnowView.leafVariants },
+        XCTAssertTrue(lifted.allSatisfy { $0 < WeatherView.leafVariants },
                       "a lifted leaf keeps a colour of the palette")
     }
 
     /// Autumn rains on its leaves: a drop plops where it meets the bed, throws
     /// a few droplets and is gone, without joining the bank.
     func testAnAutumnDropPloPsOnWhatItHits() {
-        var field = SnowField(weather: .leaves)
+        var field = WeatherField(weather: .leaves)
         var random = Seeded(state: 11)
         var plopped = false
         let step: CGFloat = 1 / 30
@@ -208,7 +208,7 @@ final class SnowTests: XCTestCase {
     /// The spring bed owes nothing to the snow: the grass grows on its own
     /// clock, and each petal that lands plants a flower where it fell.
     func testPetalsGrowGrassAndPlantFlowers() {
-        var field = SnowField(weather: .petals, bedHeight: 59)
+        var field = WeatherField(weather: .petals, bedHeight: 59)
         run(&field, seconds: 20, size: screen, intensity: .snow)
         XCTAssertFalse(field.flakes.isEmpty)
         XCTAssertGreaterThan(field.grass, 1.5, "the grass grows without a petal")
@@ -216,7 +216,7 @@ final class SnowTests: XCTestCase {
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "spring keeps no snow bank")
         XCTAssertEqual(field.puffs, 0, "petals throw nothing up")
         // The cat mows a gap, and the grass grows back behind it.
-        var mowed = SnowField(weather: .petals, bedHeight: 59)
+        var mowed = WeatherField(weather: .petals, bedHeight: 59)
         run(&mowed, seconds: 40, size: screen, intensity: .snow)
         let before = mowed.grassLeft(at: 400)
         var mowRandom = Seeded(state: 7)
@@ -246,17 +246,17 @@ final class SnowTests: XCTestCase {
     /// A head on its own floats: its stem is its own thin line, from the
     /// ground up to where the head sits, and it follows the grass under it.
     func testTheStemReachesTheGroundAndStopsAtItsHead() {
-        let bloom = SnowField.Bloom(x: 120, variant: 0, age: 2)
+        let bloom = WeatherField.Bloom(x: 120, variant: 0, age: 2)
         let tall: CGFloat = 40
         let bottom: CGFloat = 900
-        let path = SnowView.stemPath(blooms: [bloom], tall: tall, bottom: bottom)
+        let path = WeatherView.stemPath(blooms: [bloom], tall: tall, bottom: bottom)
         XCTAssertEqual(path.boundingBox.maxY, bottom, accuracy: 0.01,
                        "the stem reaches the ground")
-        let head = bottom - SnowView.stemHeight(bloom: bloom, tall: tall)
+        let head = bottom - WeatherView.stemHeight(bloom: bloom, tall: tall)
         XCTAssertEqual(path.boundingBox.minY, head, accuracy: 0.01,
                        "and stops on its head")
         // Over a mown patch the stem shrinks with the lawn.
-        let clipped = SnowView.stemPath(blooms: [bloom], tall: tall, bottom: bottom,
+        let clipped = WeatherView.stemPath(blooms: [bloom], tall: tall, bottom: bottom,
                                         left: { _ in 0.5 })
         XCTAssertGreaterThan(clipped.boundingBox.minY, head, "a cut stem is shorter")
     }
@@ -275,31 +275,31 @@ final class SnowTests: XCTestCase {
     }
 
     func testTargetFlakesFollowTheScreenAndTheStep() {
-        let flurry = SnowField.targetFlakes(size: screen, intensity: .flurry)
-        let snow = SnowField.targetFlakes(size: screen, intensity: .snow)
-        let blizzard = SnowField.targetFlakes(size: screen, intensity: .blizzard)
+        let flurry = WeatherField.targetFlakes(size: screen, intensity: .flurry)
+        let snow = WeatherField.targetFlakes(size: screen, intensity: .snow)
+        let blizzard = WeatherField.targetFlakes(size: screen, intensity: .blizzard)
         XCTAssertLessThan(flurry, snow)
         XCTAssertLessThan(snow, blizzard)
         XCTAssertGreaterThanOrEqual(flurry, 8)
-        XCTAssertLessThanOrEqual(blizzard, SnowField.flakeCap)
+        XCTAssertLessThanOrEqual(blizzard, WeatherField.flakeCap)
         // A huge screen still stops at the cap, and a tiny one keeps a few
         // flakes so the effect never disappears.
         // A huge screen saturates at the cap instead of asking for thousands.
         let huge = CGSize(width: 8000, height: 4000)
-        XCTAssertEqual(SnowField.targetFlakes(size: huge, intensity: .blizzard),
-                       SnowField.flakeCap)
-        XCTAssertEqual(SnowField.targetFlakes(size: screen, intensity: .blizzard),
-                       SnowField.flakeCap)
-        XCTAssertGreaterThanOrEqual(SnowField.targetFlakes(size: CGSize(width: 40, height: 30),
+        XCTAssertEqual(WeatherField.targetFlakes(size: huge, intensity: .blizzard),
+                       WeatherField.flakeCap)
+        XCTAssertEqual(WeatherField.targetFlakes(size: screen, intensity: .blizzard),
+                       WeatherField.flakeCap)
+        XCTAssertGreaterThanOrEqual(WeatherField.targetFlakes(size: CGSize(width: 40, height: 30),
                                                            intensity: .flurry), 8)
     }
 
     func testFlakesFillTheScreenAndStayInsideIt() {
-        var field = SnowField()
+        var field = WeatherField()
         run(&field, seconds: 8, size: screen, intensity: .snow)
         XCTAssertGreaterThan(field.flakes.count, 10)
         XCTAssertLessThanOrEqual(field.flakes.count,
-                                 SnowField.targetFlakes(size: screen, intensity: .snow))
+                                 WeatherField.targetFlakes(size: screen, intensity: .snow))
         for flake in field.flakes {
             XCTAssertGreaterThanOrEqual(flake.x, -12)
             XCTAssertLessThanOrEqual(flake.x, screen.width + 12)
@@ -313,37 +313,37 @@ final class SnowTests: XCTestCase {
     /// Flakes reach the floor, build a bank, and the bank never grows past
     /// the depth that would hide the Dock.
     func testFlakesLandAndPileUpWithoutOverflowing() {
-        var field = SnowField()
+        var field = WeatherField()
         run(&field, seconds: 40, size: screen, intensity: .blizzard)
         XCTAssertGreaterThan(field.drift.max() ?? 0, 1)
-        XCTAssertLessThanOrEqual(field.drift.max() ?? 0, SnowField.deepestDrift)
-        XCTAssertEqual(field.drift.count, Int(ceil(screen.width / SnowField.columnWidth)))
-        XCTAssertTrue(field.drift.allSatisfy { $0 >= 0 && $0 <= SnowField.deepestDrift })
+        XCTAssertLessThanOrEqual(field.drift.max() ?? 0, WeatherField.deepestDrift)
+        XCTAssertEqual(field.drift.count, Int(ceil(screen.width / WeatherField.columnWidth)))
+        XCTAssertTrue(field.drift.allSatisfy { $0 >= 0 && $0 <= WeatherField.deepestDrift })
     }
 
     func testTheBankMeltsSlowlyAndStopsAtADusting() {
-        var field = SnowField(drift: [CGFloat](repeating: 10, count: 20))
+        var field = WeatherField(drift: [CGFloat](repeating: 10, count: 20))
         field.melt(by: 10)
-        XCTAssertEqual(field.drift.max() ?? 0, 10 - SnowField.meltRate * 10, accuracy: 0.001)
+        XCTAssertEqual(field.drift.max() ?? 0, 10 - WeatherField.meltRate * 10, accuracy: 0.001)
         // A dusting stays: the melt never digs under the floor.
-        var dusting = SnowField(drift: [CGFloat](repeating: 0.5, count: 20))
+        var dusting = WeatherField(drift: [CGFloat](repeating: 0.5, count: 20))
         dusting.melt(by: 600)
         XCTAssertEqual(dusting.drift.max() ?? 0, 0.5, accuracy: 0.001)
     }
 
     func testTheBankFollowsTheScreenSize() {
-        var field = SnowField()
+        var field = WeatherField()
         run(&field, seconds: 12, size: screen, intensity: .snow)
         let wide = field.drift.count
         run(&field, seconds: 1, size: CGSize(width: 400, height: 300), intensity: .snow)
-        XCTAssertEqual(field.drift.count, Int(ceil(400 / SnowField.columnWidth)))
+        XCTAssertEqual(field.drift.count, Int(ceil(400 / WeatherField.columnWidth)))
         XCTAssertLessThan(field.drift.count, wide, "the bank narrows with the screen")
         run(&field, seconds: 1, size: screen, intensity: .snow)
         XCTAssertEqual(field.drift.count, wide, "and widens back")
     }
 
     func testAnEmptyOrZeroSizedScreenIsHarmless() {
-        var field = SnowField()
+        var field = WeatherField()
         var random = Seeded(state: 3)
         for _ in 0..<10 {
             field.advance(by: 1 / 30, size: .zero, intensity: .blizzard, using: &random)
@@ -359,15 +359,15 @@ final class SnowTests: XCTestCase {
     /// The bank covers the columns that hold snow, not the whole screen: a
     /// full-width path drew a hairline across it as soon as one flake landed.
     func testTheBankPathOnlyCoversTheColumnsThatHoldSnow() throws {
-        let width = SnowField.columnWidth
-        let single = try XCTUnwrap(SnowView.bankPath(heights: [0, 0, 2, 0, 0],
+        let width = WeatherField.columnWidth
+        let single = try XCTUnwrap(WeatherView.bankPath(heights: [0, 0, 2, 0, 0],
                                                      columnWidth: width, bottom: 500))
         XCTAssertEqual(single.boundingBox.width, width, accuracy: 0.001)
         XCTAssertEqual(single.boundingBox.maxY, 500, accuracy: 0.001)
         XCTAssertEqual(single.boundingBox.minY, 498, accuracy: 0.001)
-        XCTAssertNil(SnowView.bankPath(heights: [0, 0, 0, 0], columnWidth: width, bottom: 500))
-        XCTAssertNil(SnowView.bankPath(heights: [], columnWidth: width, bottom: 500))
-        let full = try XCTUnwrap(SnowView.bankPath(heights: [1, 2, 3, 1],
+        XCTAssertNil(WeatherView.bankPath(heights: [0, 0, 0, 0], columnWidth: width, bottom: 500))
+        XCTAssertNil(WeatherView.bankPath(heights: [], columnWidth: width, bottom: 500))
+        let full = try XCTUnwrap(WeatherView.bankPath(heights: [1, 2, 3, 1],
                                                    columnWidth: width, bottom: 500))
         XCTAssertEqual(full.boundingBox.width, 4 * width, accuracy: 0.001)
     }
@@ -377,7 +377,7 @@ final class SnowTests: XCTestCase {
     /// keeps its snow.
     func testTheCatClearsTheTrailItWalksThrough() {
         let size = CGSize(width: 1200, height: 700)
-        var field = SnowField()
+        var field = WeatherField()
         run(&field, seconds: 60, size: size, intensity: .blizzard)
         let before = field.drift
         XCTAssertGreaterThan(before.max() ?? 0, 1)
@@ -385,7 +385,7 @@ final class SnowTests: XCTestCase {
         var random = Seeded(state: 11)
         field.advance(by: 1 / 30, size: size, intensity: .blizzard,
                       obstacles: [body], using: &random)
-        let width = SnowField.columnWidth
+        let width = WeatherField.columnWidth
         for column in before.indices {
             let x = (CGFloat(column) + 0.5) * width
             if x > body.minX, x < body.maxX {
@@ -404,25 +404,25 @@ final class SnowTests: XCTestCase {
     /// A cat that hops high above the bank does not plough it.
     func testAHoppingCatLeavesTheBankAlone() {
         let size = CGSize(width: 600, height: 400)
-        var field = SnowField()
+        var field = WeatherField()
         run(&field, seconds: 40, size: size, intensity: .blizzard)
         let before = field.drift
         var random = Seeded(state: 3)
         let hovering = CGRect(x: 200, y: 100, width: 140, height: 80)
         field.advance(by: 1 / 30, size: size, intensity: .blizzard,
                       obstacles: [hovering], using: &random)
-        let column = Int(250 / SnowField.columnWidth)
+        let column = Int(250 / WeatherField.columnWidth)
         XCTAssertGreaterThan(field.drift[column], before[column] * 0.9)
     }
 
     /// A screen point maps into the display it hits, and nowhere else.
     func testThePointerMapsIntoItsDisplayOnly() {
         let builtIn = CGRect(x: 378, y: -1117, width: 1728, height: 1117)
-        XCTAssertEqual(SnowGeometry.viewPoint(CGPoint(x: 478, y: -10), displayFrame: builtIn),
+        XCTAssertEqual(WeatherGeometry.viewPoint(CGPoint(x: 478, y: -10), displayFrame: builtIn),
                        CGPoint(x: 100, y: 10))
-        XCTAssertEqual(SnowGeometry.viewPoint(CGPoint(x: 378, y: -1117), displayFrame: builtIn),
+        XCTAssertEqual(WeatherGeometry.viewPoint(CGPoint(x: 378, y: -1117), displayFrame: builtIn),
                        CGPoint(x: 0, y: 1117), "the bottom left corner is the bottom of the view")
-        XCTAssertNil(SnowGeometry.viewPoint(CGPoint(x: 100, y: 500), displayFrame: builtIn))
+        XCTAssertNil(WeatherGeometry.viewPoint(CGPoint(x: 100, y: 500), displayFrame: builtIn))
     }
 
     /// The pointer wipes the bank only where it crosses it: a box near the
@@ -430,17 +430,17 @@ final class SnowTests: XCTestCase {
     /// touch the snow.
     func testThePointerWipesTheBankItCrosses() {
         let size = CGSize(width: 800, height: 600)
-        var field = SnowField()
+        var field = WeatherField()
         run(&field, seconds: 40, size: size, intensity: .blizzard)
         let before = field.drift
         XCTAssertGreaterThan(before.max() ?? 0, 1)
-        let radius = SnowField.pointerRadius
+        let radius = WeatherField.pointerRadius
         let onTheBank = CGRect(x: 300 - radius, y: size.height - 20 - radius,
                                width: radius * 2, height: radius * 2)
         var random = Seeded(state: 21)
         field.advance(by: 1 / 30, size: size, intensity: .blizzard,
                       obstacles: [onTheBank], using: &random)
-        let width = SnowField.columnWidth
+        let width = WeatherField.columnWidth
         for column in before.indices {
             let x = (CGFloat(column) + 0.5) * width
             if x > 300 - radius, x < 300 + radius {
@@ -449,7 +449,7 @@ final class SnowTests: XCTestCase {
             }
         }
         // The same box high above the bank leaves it alone.
-        var high = SnowField()
+        var high = WeatherField()
         run(&high, seconds: 40, size: size, intensity: .blizzard)
         let untouched = high.drift
         let inTheAir = CGRect(x: 300 - radius, y: 200, width: radius * 2, height: radius * 2)
@@ -463,7 +463,7 @@ final class SnowTests: XCTestCase {
     /// deleting it, and the bank under the sweep still empties.
     func testASweepThrowsTheSnowInTheAir() throws {
         let size = CGSize(width: 800, height: 600)
-        var field = SnowField()
+        var field = WeatherField()
         run(&field, seconds: 40, size: size, intensity: .blizzard)
         let before = field.drift
         var random = Seeded(state: 5)
@@ -471,11 +471,11 @@ final class SnowTests: XCTestCase {
         field.advance(by: 1 / 30, size: size, intensity: .blizzard,
                       obstacles: [sweep], using: &random)
         XCTAssertGreaterThan(field.puffs, 0, "no snow thrown in the air")
-        XCTAssertLessThanOrEqual(field.puffs, SnowField.puffCap)
+        XCTAssertLessThanOrEqual(field.puffs, WeatherField.puffCap)
         let puff = try XCTUnwrap(field.flakes.first { $0.kind == .puff })
         XCTAssertLessThan(puff.velocityY, 0, "a puff must start upward")
         XCTAssertGreaterThan(puff.life, 0)
-        let width = SnowField.columnWidth
+        let width = WeatherField.columnWidth
         for column in before.indices {
             let x = (CGFloat(column) + 0.5) * width
             guard x > sweep.minX, x < sweep.maxX else { continue }
@@ -487,7 +487,7 @@ final class SnowTests: XCTestCase {
     /// settling into the bank.
     func testPuffsFallBackAndVanish() {
         let size = CGSize(width: 800, height: 600)
-        var field = SnowField()
+        var field = WeatherField()
         run(&field, seconds: 40, size: size, intensity: .blizzard)
         var random = Seeded(state: 6)
         let sweep = CGRect(x: 300, y: 560, width: 60, height: 40)
@@ -504,10 +504,10 @@ final class SnowTests: XCTestCase {
     /// so the top never flattens into a bar.
     func testAFullBankKeepsItsRelief() {
         let size = CGSize(width: 1200, height: 700)
-        var field = SnowField()
+        var field = WeatherField()
         run(&field, seconds: 240, size: size, intensity: .blizzard)
         let heights = field.drift
-        XCTAssertGreaterThan(heights.max() ?? 0, SnowField.deepestDrift * 0.6)
+        XCTAssertGreaterThan(heights.max() ?? 0, WeatherField.deepestDrift * 0.6)
         for column in heights.indices {
             XCTAssertLessThanOrEqual(heights[column],
                                      field.ceiling(forColumn: column) + 0.001,
@@ -525,7 +525,7 @@ final class SnowTests: XCTestCase {
     /// spray, and shakes the snow still in the air.
     func testChangingDesktopSinksTheBankAndShakesTheAir() {
         let size = CGSize(width: 1200, height: 700)
-        var field = SnowField()
+        var field = WeatherField()
         run(&field, seconds: 60, size: size, intensity: .blizzard)
         let before = field.drift.max() ?? 0
         XCTAssertGreaterThan(before, 1)
@@ -544,7 +544,7 @@ final class SnowTests: XCTestCase {
         }
 
         var easing = Seeded(state: 3)
-        field.advance(by: SnowField.collapseDuration / 2, size: size,
+        field.advance(by: WeatherField.collapseDuration / 2, size: size,
                       intensity: .flurry, using: &easing)
         let halfway = field.drift.max() ?? 0
         XCTAssertGreaterThan(halfway, 0.1, "the bank vanished at once")
@@ -559,7 +559,7 @@ final class SnowTests: XCTestCase {
     /// the bank starts filling from scratch.
     func testTheSnowGlobeSettlesBack() {
         let size = CGSize(width: 800, height: 600)
-        var field = SnowField()
+        var field = WeatherField()
         run(&field, seconds: 40, size: size, intensity: .blizzard)
         var random = Seeded(state: 17)
         field.dropBank()
@@ -599,7 +599,7 @@ final class SnowTests: XCTestCase {
     /// which is what keeps a full screen of snow cheap.
     func testTheViewAttachesASpritePerFlakeAndABank() throws {
         let size = CGSize(width: 600, height: 400)
-        let view = SnowView(frame: CGRect(origin: .zero, size: size), intensity: .blizzard)
+        let view = WeatherView(frame: CGRect(origin: .zero, size: size), intensity: .blizzard)
         for _ in 0..<450 {
             view.advance(by: 1 / 30)
         }

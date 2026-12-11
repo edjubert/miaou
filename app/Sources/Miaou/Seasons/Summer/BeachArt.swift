@@ -303,7 +303,7 @@ enum BeachArt {
     /// A stable pick in `0..<count` from an item's seed: the same item keeps
     /// its windows and its stripes from one frame to the next.
     private static func pick(_ seed: Int, _ salt: Int, _ count: Int) -> Int {
-        Int(UInt(bitPattern: SnowView.mix(seed &+ salt &* 7919)) % UInt(count))
+        Int(UInt(bitPattern: WeatherView.mix(seed &+ salt &* 7919)) % UInt(count))
     }
 
     private static func sketch(of item: BeachItem) -> Sketch {

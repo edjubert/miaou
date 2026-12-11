@@ -76,7 +76,7 @@ so the southern hemisphere simply gets the northern calendar for now.
   job is to plant what stands on it. Do not bring the sea back.
 - The beach is `Weather.beach`, a fifth value of the closed set: nothing falls,
   but the effect rides on the same field, panels and clock as the others. Its
-  model is `Beach`, not `SnowField`: the field only holds one, and carries the
+  model is `Beach`, not `WeatherField`: the field only holds one, and carries the
   grains it throws up. Everything on it is sized on the cat (`bedsPerCat` beds
   high, without its decoration).
 - What stands on the beach is a `BeachItem` of one of twelve kinds: five
@@ -121,7 +121,7 @@ so the southern hemisphere simply gets the northern calendar for now.
   bare behind it. The beach fills again on its own clock. It is a `Beach.Wave`,
   drawn by `BeachArt.wave` over the items on two layers of its own, the water
   and then the foam that rides its crest. `SnowController` already listens for
-  `activeSpaceDidChangeNotification`: `SnowView.spaceChanged()` sends the wave
+  `activeSpaceDidChangeNotification`: `WeatherView.spaceChanged()` sends the wave
   in for the beach, as it drops the bank for the snow.
 - The crabs are not items. They move, so the beach walks them: out of the sand,
   sideways at their own pace, stopping now and then, turning back at the

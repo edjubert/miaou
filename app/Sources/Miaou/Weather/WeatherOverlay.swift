@@ -119,7 +119,7 @@ final class SnowController {
         let petSize = DesktopPetSize(rawValue: defaults.string(forKey: "desktopPetSize") ?? "")
             ?? .medium
         let pet = BarPet(rawValue: defaults.string(forKey: "desktopPetPet") ?? "") ?? .chonk
-        let bedHeight = petSize.dimensions(for: pet, decoration: .none).height / SnowField.bedsPerCat
+        let bedHeight = petSize.dimensions(for: pet, decoration: .none).height / WeatherField.bedsPerCat
         let mode = SnowSettings.screens(defaults)
         let displays = mode.displays(from: DesktopPetDisplay.available, primaryID: CGMainDisplayID())
         guard !displays.isEmpty else {
@@ -273,13 +273,13 @@ final class SnowController {
 /// A borderless, non-activating panel covering one whole screen: the snow
 /// must not take focus, join the window cycle or eat a click.
 private final class SnowPanel: NSPanel {
-    private let snowView: SnowView
+    private let snowView: WeatherView
     private(set) var display: DesktopPetDisplay
 
     init(display: DesktopPetDisplay, intensity: SnowIntensity, weather: Weather,
          bedHeight: CGFloat) {
         self.display = display
-        snowView = SnowView(frame: CGRect(origin: .zero, size: display.frame.size),
+        snowView = WeatherView(frame: CGRect(origin: .zero, size: display.frame.size),
                             intensity: intensity, weather: weather, bedHeight: bedHeight)
         super.init(contentRect: display.frame, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
@@ -322,20 +322,20 @@ private final class SnowPanel: NSPanel {
     /// is elsewhere or has not moved: a resting cursor should not dig a hole
     /// in the snow nor splash all night.
     func pointerEvents(to screenPoint: CGPoint) -> (stroke: [CGRect], touch: CGPoint?) {
-        guard let local = SnowGeometry.viewPoint(screenPoint, displayFrame: display.frame) else {
+        guard let local = WeatherGeometry.viewPoint(screenPoint, displayFrame: display.frame) else {
             lastPointer = nil
             return ([], nil)
         }
         let previous = lastPointer ?? local
         lastPointer = local
         guard local != previous else { return ([], nil) }
-        let radius = SnowField.pointerRadius
+        let radius = WeatherField.pointerRadius
         let stroke = CGRect(x: min(previous.x, local.x) - radius,
                             y: min(previous.y, local.y) - radius,
                             width: abs(local.x - previous.x) + radius * 2,
                             height: abs(local.y - previous.y) + radius * 2)
         // A pointer that reaches the bottom edge touches the ground there.
-        let touch = local.y >= display.frame.height - SnowField.splashBand
+        let touch = local.y >= display.frame.height - WeatherField.splashBand
             ? CGPoint(x: local.x, y: display.frame.height) : nil
         return ([stroke], touch)
     }
@@ -369,7 +369,7 @@ private final class SnowPanel: NSPanel {
 /// layer per flake and one shape layer for the bank. A full-screen
 /// `draw(_:)` would re-rasterize thirty megabytes every frame, which costs
 /// a quarter of a core; moving layer positions is left to the GPU instead.
-final class SnowView: NSView {
+final class WeatherView: NSView {
     var intensity: SnowIntensity
     /// What falls. Switching it throws the particles away: a season change
     /// must not leave a half-fallen snowfield drifting as rain.
@@ -387,7 +387,7 @@ final class SnowView: NSView {
 
     /// Tallest the bed may grow, in points: the pet size sets it.
     var bedHeight: CGFloat
-    private var field: SnowField
+    private var field: WeatherField
     private var random = SystemRandomNumberGenerator()
     /// One shared white disc, scaled by each flake layer.
     private static let flakeImage: CGImage? = {
@@ -424,7 +424,7 @@ final class SnowView: NSView {
     private static let leafImages: [CGImage] = {
         let side: CGFloat = 32
         var images: [CGImage] = []
-        for colour in SnowView.leafColours {
+        for colour in WeatherView.leafColours {
             for shape in 0..<2 {
                 guard let context = CGContext(data: nil, width: Int(side), height: Int(side),
                                               bitsPerComponent: 8, bytesPerRow: 0,
@@ -460,7 +460,7 @@ final class SnowView: NSView {
     static let clippingVariants = 3
     private static let petalImages: [CGImage] = {
         let side: CGFloat = 32
-        let colours = SnowView.petalColours
+        let colours = WeatherView.petalColours
         var images: [CGImage] = []
         for colour in colours {
             for shape in 0..<3 {
@@ -543,7 +543,7 @@ final class SnowView: NSView {
     private static let snowBed = CGColor(red: 0.988, green: 0.992, blue: 1, alpha: 0.95)
     /// The colours the leaves come in, gold to red through the oranges: the
     /// falling sprites draw with it, and the bed takes the colour of the leaf
-    /// that landed. `SnowField.leafColours` counts the same palette.
+    /// that landed. `WeatherField.leafColours` counts the same palette.
     static let leafColours: [(CGFloat, CGFloat, CGFloat)] = [
         (0.94, 0.76, 0.18),   // gold
         (0.93, 0.60, 0.12),   // amber
@@ -571,11 +571,11 @@ final class SnowView: NSView {
     private var sinceBankUpdate: CGFloat = 1
 
     init(frame: CGRect, intensity: SnowIntensity, weather: Weather = .snow,
-         bedHeight: CGFloat = SnowField.deepestDrift) {
+         bedHeight: CGFloat = WeatherField.deepestDrift) {
         self.intensity = intensity
         self.weather = weather
         self.bedHeight = bedHeight
-        self.field = SnowField(weather: weather, bedHeight: bedHeight)
+        self.field = WeatherField(weather: weather, bedHeight: bedHeight)
         super.init(frame: frame)
         wantsLayer = true
         layer?.isGeometryFlipped = true
@@ -656,7 +656,7 @@ final class SnowView: NSView {
 
     /// Throws the particles away and starts the new weather on a clean field.
     private func reset() {
-        field = SnowField(weather: weather, bedHeight: bedHeight)
+        field = WeatherField(weather: weather, bedHeight: bedHeight)
         for sprite in flakeLayers { sprite.removeFromSuperlayer() }
         flakeLayers.removeAll()
         spriteVariants.removeAll()
@@ -853,7 +853,7 @@ final class SnowView: NSView {
         // A bed of leaves lies in soft mounds, not in the columns it was built
         // from: its crest takes three rounds of the average, the snow one.
         let heights = smoothedDrift(passes: weather == .leaves ? 3 : 1)
-        let column = SnowField.columnWidth
+        let column = WeatherField.columnWidth
         let bottom = bounds.height
         if weather != .beach { beachLayers.clear() }
         if weather != .halloween { halloweenLayers.clear() }
@@ -1028,7 +1028,7 @@ final class SnowView: NSView {
 
     /// The flowers the petals planted: one head where each petal landed, in
     /// the colour of that petal, on a stem that reaches the ground.
-    static func flowerPath(blooms: [SnowField.Bloom], tall: CGFloat, bottom: CGFloat,
+    static func flowerPath(blooms: [WeatherField.Bloom], tall: CGFloat, bottom: CGFloat,
                            colour: Int, of count: Int,
                            left: (CGFloat) -> CGFloat = { _ in 1 }) -> CGPath {
         let path = CGMutablePath()
@@ -1049,7 +1049,7 @@ final class SnowView: NSView {
 
     /// How tall a flower stands: anywhere in the grass's own range, and no
     /// two of them at the same height.
-    static func stemHeight(bloom: SnowField.Bloom, tall: CGFloat) -> CGFloat {
+    static func stemHeight(bloom: WeatherField.Bloom, tall: CGFloat) -> CGFloat {
         // Above the grass on purpose: a flower grows on a stem, and a head
         // buried in the lawn has none. Every flower keeps its own height.
         // From just inside the grass to half again its height, so the lawn
@@ -1060,7 +1060,7 @@ final class SnowView: NSView {
 
     /// The stems: one thin line per flower, from the ground up to its head,
     /// on the same height the head is drawn at.
-    static func stemPath(blooms: [SnowField.Bloom], tall: CGFloat, bottom: CGFloat,
+    static func stemPath(blooms: [WeatherField.Bloom], tall: CGFloat, bottom: CGFloat,
                          left: (CGFloat) -> CGFloat = { _ in 1 }) -> CGPath {
         let path = CGMutablePath()
         for bloom in blooms {

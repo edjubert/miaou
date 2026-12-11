@@ -5,7 +5,7 @@ import QuartzCore
 /// (castles in three tones, a layer per vivid colour, then pale pink and white
 /// canvas, black for tyres and frames on a pale halo, the dark details on top
 /// of those, and a shade over all of it), the
-/// strip of sand that plants them, and the crabs on the front of it. `SnowView` owns one and keeps it empty under any other weather.
+/// strip of sand that plants them, and the crabs on the front of it. `WeatherView` owns one and keeps it empty under any other weather.
 ///
 /// The still things are redrawn when the beach says it changed; the crabs
 /// walk, so they are redrawn on every frame there is one.

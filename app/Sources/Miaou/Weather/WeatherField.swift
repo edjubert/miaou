@@ -19,13 +19,13 @@ enum SnowIntensity: Int, CaseIterable, Identifiable {
 
     var label: String { L10n.t("season.intensity.\(rawValue)") }
 
-    var profile: SnowProfile {
+    var profile: WeatherProfile {
         switch self {
-        case .flurry: return SnowProfile(density: 0.30, fallSpeed: 0.80, sway: 0.80, wind: 0)
-        case .light: return SnowProfile(density: 0.55, fallSpeed: 0.90, sway: 0.90, wind: 0)
-        case .snow: return SnowProfile(density: 1.00, fallSpeed: 1.00, sway: 1.00, wind: 0)
-        case .storm: return SnowProfile(density: 1.90, fallSpeed: 1.30, sway: 1.40, wind: 45)
-        case .blizzard: return SnowProfile(density: 3.10, fallSpeed: 1.65, sway: 1.90, wind: 110)
+        case .flurry: return WeatherProfile(density: 0.30, fallSpeed: 0.80, sway: 0.80, wind: 0)
+        case .light: return WeatherProfile(density: 0.55, fallSpeed: 0.90, sway: 0.90, wind: 0)
+        case .snow: return WeatherProfile(density: 1.00, fallSpeed: 1.00, sway: 1.00, wind: 0)
+        case .storm: return WeatherProfile(density: 1.90, fallSpeed: 1.30, sway: 1.40, wind: 45)
+        case .blizzard: return WeatherProfile(density: 3.10, fallSpeed: 1.65, sway: 1.90, wind: 110)
         }
     }
 
@@ -40,7 +40,7 @@ enum SnowIntensity: Int, CaseIterable, Identifiable {
 }
 
 /// The four knobs one step drives.
-struct SnowProfile {
+struct WeatherProfile {
     let density: CGFloat
     let fallSpeed: CGFloat
     let sway: CGFloat
@@ -51,7 +51,7 @@ struct SnowProfile {
 
 /// One flake. Most fall from the sky; a puff is snow thrown up by a sweep,
 /// which comes back down under its own gravity and fades away.
-struct Snowflake {
+struct Particle {
     enum Kind {
         case falling
         /// A rain drop, which runs off the edge and never joins a bed. Autumn
@@ -100,7 +100,7 @@ struct Snowflake {
 /// One screen's snowfall, and the drift it piles up along the bottom edge.
 /// Pure: the view only draws what `advance` produced, so the whole motion
 /// is testable without a window.
-struct SnowField {
+struct WeatherField {
     /// Width of one drift column, in points. Small enough to read as a
     /// curve, wide enough to keep the array in the hundreds.
     static let columnWidth: CGFloat = 6
@@ -140,7 +140,7 @@ struct SnowField {
     /// How long the bank takes to sink away after a desktop change.
     static let collapseDuration: CGFloat = 0.35
 
-    /// Colours of the leaves, gold to red: `SnowView.leafColours` holds the
+    /// Colours of the leaves, gold to red: `WeatherView.leafColours` holds the
     /// matching palette.
     static let leafColours = 5
     /// Size of one leaf on the bed, in points: a leaf that lands adds a single
@@ -155,7 +155,7 @@ struct SnowField {
         var shape: Int
     }
 
-    private(set) var flakes: [Snowflake] = []
+    private(set) var flakes: [Particle] = []
     private(set) var drift: [CGFloat] = []
     /// The rows of leaves piled in each column, oldest at the bottom.
     private(set) var rows: [[LeafRow]] = []
@@ -207,7 +207,7 @@ struct SnowField {
     /// The Halloween night, when the season has it.
     private(set) var halloween: Halloween
 
-    init(weather: Weather = .snow, bedHeight: CGFloat = SnowField.deepestDrift) {
+    init(weather: Weather = .snow, bedHeight: CGFloat = WeatherField.deepestDrift) {
         self.weather = weather
         self.bedHeight = bedHeight
         self.beach = Beach(petHeight: bedHeight * Self.bedsPerCat)
@@ -267,9 +267,9 @@ struct SnowField {
     /// waiting for minutes of snowfall.
     init(drift: [CGFloat]) {
         self.weather = .snow
-        self.bedHeight = SnowField.deepestDrift
-        self.beach = Beach(petHeight: SnowField.deepestDrift * Self.bedsPerCat)
-        self.halloween = Halloween(petHeight: SnowField.deepestDrift * Self.bedsPerCat)
+        self.bedHeight = WeatherField.deepestDrift
+        self.beach = Beach(petHeight: WeatherField.deepestDrift * Self.bedsPerCat)
+        self.halloween = Halloween(petHeight: WeatherField.deepestDrift * Self.bedsPerCat)
         self.drift = drift
     }
 
@@ -422,13 +422,13 @@ struct SnowField {
     /// Throws a small clump of snow up from `point`, one particle per point
     /// of bank height removed.
     private mutating func lift(_ removed: CGFloat, at point: CGPoint,
-                               cap: Int = SnowField.puffCap,
+                               cap: Int = WeatherField.puffCap,
                                using random: inout some RandomNumberGenerator) {
         let count = min(3, max(1, Int(removed)))
         for _ in 0..<count {
             guard puffs < cap else { return }
             let life = CGFloat.random(in: Self.puffLife, using: &random)
-            flakes.append(Snowflake(
+            flakes.append(Particle(
                 kind: .puff,
                 x: point.x + CGFloat.random(in: -6...6, using: &random),
                 y: point.y,
@@ -471,8 +471,8 @@ struct SnowField {
     /// field.
     private func variant<R: RandomNumberGenerator>(using random: inout R) -> Int {
         switch weather {
-        case .petals: return Int.random(in: 0..<SnowView.petalVariants, using: &random)
-        case .leaves: return Int.random(in: 0..<SnowView.leafVariants, using: &random)
+        case .petals: return Int.random(in: 0..<WeatherView.petalVariants, using: &random)
+        case .leaves: return Int.random(in: 0..<WeatherView.leafVariants, using: &random)
         case .none, .snow, .rain, .beach, .halloween: return 0
         }
     }
@@ -482,20 +482,20 @@ struct SnowField {
     private func clippingVariant<R: RandomNumberGenerator>(using random: inout R) -> Int {
         guard weather == .petals else { return 0 }
         let green = Int.random(in: 0..<3, using: &random) < 2
-        guard green else { return Int.random(in: 0..<SnowView.petalVariants, using: &random) }
-        return SnowView.petalVariants
-            + Int.random(in: 0..<SnowView.clippingVariants, using: &random)
+        guard green else { return Int.random(in: 0..<WeatherView.petalVariants, using: &random) }
+        return WeatherView.petalVariants
+            + Int.random(in: 0..<WeatherView.clippingVariants, using: &random)
     }
 
     /// A small splash where the pointer touches the ground: a few droplets
     /// thrown up and gone in a third of a second. Nothing joins the bank,
     /// rain or not.
-    mutating func splash(at point: CGPoint, drops: Int = SnowField.splashDrops,
+    mutating func splash(at point: CGPoint, drops: Int = WeatherField.splashDrops,
                          using random: inout some RandomNumberGenerator) {
         for _ in 0..<drops {
             guard puffs < Self.puffCap else { return }
             let life = CGFloat.random(in: Self.splashLife, using: &random)
-            flakes.append(Snowflake(
+            flakes.append(Particle(
                 kind: .puff,
                 x: point.x + CGFloat.random(in: -4...4, using: &random),
                 y: point.y,
@@ -518,8 +518,8 @@ struct SnowField {
 
     /// The drift height under `x`, in points.
     func driftHeight(at x: CGFloat) -> CGFloat {
-        guard !drift.isEmpty, SnowField.columnWidth > 0 else { return 0 }
-        let index = min(drift.count - 1, max(0, Int(x / SnowField.columnWidth)))
+        guard !drift.isEmpty, WeatherField.columnWidth > 0 else { return 0 }
+        let index = min(drift.count - 1, max(0, Int(x / WeatherField.columnWidth)))
         return drift[index]
     }
 
@@ -560,7 +560,7 @@ struct SnowField {
             // steps only have leaves.
             if weather == .leaves, intensity.rawValue >= SnowIntensity.snow.rawValue,
                Bool.random(using: &random) {
-                flakes.append(Snowflake(
+                flakes.append(Particle(
                     kind: .drop,
                     x: CGFloat.random(in: 0...size.width, using: &random),
                     y: -8,
@@ -574,7 +574,7 @@ struct SnowField {
                 ))
                 continue
             }
-            flakes.append(Snowflake(
+            flakes.append(Particle(
                 x: CGFloat.random(in: 0...size.width, using: &random),
                 y: -8,
                 radius: rain ? .random(in: 0.7...1.5, using: &random)
@@ -609,9 +609,9 @@ struct SnowField {
     }
 
     private mutating func dispatch<R: RandomNumberGenerator>(by dt: CGFloat, size: CGSize,
-                                                             profile: SnowProfile,
+                                                             profile: WeatherProfile,
                                                              using random: inout R) {
-        var survivors: [Snowflake] = []
+        var survivors: [Particle] = []
         survivors.reserveCapacity(flakes.count)
         /// Where drops reached the edge: their splashes are thrown once the
         /// survivors have replaced the array.
@@ -697,7 +697,7 @@ struct SnowField {
     /// Deposits one flake into the drift, spread over five columns so the
     /// bank grows in soft piles instead of spikes. A flake weighs more than
     /// its radius: a screen-wide bank would never show otherwise.
-    private mutating func bury(_ flake: Snowflake) {
+    private mutating func bury(_ flake: Particle) {
         let index = min(drift.count - 1, max(0, Int(flake.x / Self.columnWidth)))
         let mass = flake.radius * (weather == .petals ? Self.petalMass : 1.6)
         let weights: [CGFloat] = [0.15, 0.2, 0.3, 0.2, 0.15]
@@ -814,7 +814,7 @@ struct SnowField {
 }
 
 /// Turns screen geometry into the snow's own coordinates.
-enum SnowGeometry {
+enum WeatherGeometry {
     /// A screen point in one display's view coordinates, y growing down, or
     /// nil when it lies on another display.
     static func viewPoint(_ screenPoint: CGPoint, displayFrame: CGRect) -> CGPoint? {
