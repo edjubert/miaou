@@ -297,6 +297,12 @@ struct BeachItem: Equatable {
     var drawnHeight: CGFloat { height * progress * drawnScale }
 
 
+    /// The way it faces when it has a front, which only the ice-cream tricycle
+    /// has: its picture is drawn facing left, and turned round on an odd seed.
+    /// A tricycle never backs out of the beach, so this is also the way it
+    /// leaves.
+    var facing: CGFloat { seed % 2 != 0 ? 1 : -1 }
+
     /// Everything the item holds on the beach, toy included: the stretch
     /// nobody else may build on and the cat may not cross unharmed.
     var span: ClosedRange<CGFloat> {

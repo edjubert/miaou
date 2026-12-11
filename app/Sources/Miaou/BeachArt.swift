@@ -275,9 +275,9 @@ enum BeachArt {
         case .ball: return ball(seed: item.seed)
         case .shells: return shells(seed: item.seed)
         case .iceCream:
-            // The tricycle faces left, or right when the seed is odd: the
-            // picture is then turned round, shade included.
-            let turned = item.seed % 2 != 0
+            // The picture is drawn facing left: it is turned round, shade
+            // included, when the tricycle faces right.
+            let turned = item.facing > 0
             let drawing = iceCream(seed: item.seed, aspect: item.width / item.height, turned: turned)
             return turned ? mirrored(drawing) : drawing
         }

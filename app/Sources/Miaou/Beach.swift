@@ -374,17 +374,19 @@ struct Beach {
     /// castles and the shells included.
     private static func motion(for item: BeachItem, in size: CGSize,
                                awayFrom obstacles: [CGRect]) -> BeachItem.Motion? {
-        let heading = side(of: obstacles, from: item.x)
+        let away = side(of: obstacles, from: item.x)
         switch item.kind {
         case .ball:
-            return .roll(heading: heading, distance: item.width * ballRoll)
+            return .roll(heading: away, distance: item.width * ballRoll)
         case .parasol, .deckchair, .surfboard:
-            return .lift(heading: heading, distance: item.width * parasolDrift)
+            return .lift(heading: away, distance: item.width * parasolDrift)
         case .iceCream:
-            // Whatever is left of the screen, plus its own half width to clear
-            // the edge: it has to leave, not stop on the last pixel.
-            let edge = heading > 0 ? size.width - item.x : item.x
-            return .drive(heading: heading, distance: edge + item.width / 2,
+            // It rolls the way it is built to face, handlebars first: a
+            // tricycle does not back out, whatever came down on it. The
+            // distance is whatever is left of the screen, plus its own half
+            // width to clear the edge.
+            let edge = item.facing > 0 ? size.width - item.x : item.x
+            return .drive(heading: item.facing, distance: edge + item.width / 2,
                           pace: item.height * tricyclePace)
         default:
             return nil

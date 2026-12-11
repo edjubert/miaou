@@ -435,13 +435,16 @@ final class BeachTests: XCTestCase {
 
     /// A beach that holds at least one item of `kind`, and that item: the
     /// seeds are tried in turn rather than betting on a single draw.
-    private func beachHolding(_ kind: BeachItem.Kind,
-                              size: CGSize? = nil) throws -> (Beach, BeachItem) {
+    private func beachHolding(_ kind: BeachItem.Kind, size: CGSize? = nil,
+                              matching matches: (BeachItem) -> Bool = { _ in true })
+        throws -> (Beach, BeachItem) {
         let screen = size ?? wide
         for seed in UInt64(0)...20 {
             var beach = Beach(petHeight: cat)
             run(&beach, seconds: 180, size: screen, intensity: .blizzard, seed: seed)
-            if let item = beach.items.first(where: { $0.kind == kind }) { return (beach, item) }
+            if let item = beach.items.first(where: { $0.kind == kind && matches($0) }) {
+                return (beach, item)
+            }
         }
         throw XCTSkip("no \(kind) on the beach after twenty seeds")
     }
@@ -565,32 +568,46 @@ final class BeachTests: XCTestCase {
         }
     }
 
-    /// The ice-cream tricycle drives off at a steady pace when the cat reaches
-    /// it, and is taken away once it is past the edge of the screen.
+    /// The ice-cream tricycle drives off at a steady pace, handlebars first
+    /// whichever side the cat comes from, and is taken away once it is past
+    /// the edge of the screen.
     func testTheTricycleDrivesOffTheScreen() throws {
-        var (beach, tricycle) = try beachHolding(.iceCream, size: screen)
-        var random = Seeded(state: 19)
-        step(&beach, &random, obstacles: [stripe(in: tricycle)])
-        let leaving = try XCTUnwrap(beach.items.first { $0.kind == .iceCream && $0.x == tricycle.x },
-                                    "the tricycle was swept away instead of driving off")
-        XCTAssertTrue(leaving.isMoving)
-        XCTAssertEqual(leaving.drawnSpin, 0, "the tricycle turned over")
-        XCTAssertEqual(leaving.drawnScale, 1, "the tricycle shrank")
+        // Both ways round: a tricycle rolls on, and never backs away from what
+        // came down on it.
+        for facing in [CGFloat(-1), 1] {
+            var (beach, tricycle) = try beachHolding(.iceCream, size: screen,
+                                                     matching: { $0.facing == facing })
+            var random = Seeded(state: 19)
+            // The paw comes down on its left, where a tricycle facing left
+            // would have had to back away.
+            step(&beach, &random, obstacles: [stripe(in: tricycle)])
+            let leaving = try XCTUnwrap(beach.items.first { $0.kind == .iceCream && $0.x == tricycle.x },
+                                        "the tricycle was swept away instead of driving off")
+            guard case let .drive(heading, _, _)? = leaving.motion else {
+                return XCTFail("the tricycle did not drive off")
+            }
+            XCTAssertEqual(heading, leaving.facing, "it backed out instead of rolling on")
+            XCTAssertEqual(leaving.drawnSpin, 0, "the tricycle turned over")
+            XCTAssertEqual(leaving.drawnScale, 1, "the tricycle shrank")
 
-        // It rolls until its whole width is past the edge, one steady step at
-        // a time.
-        let perFrame = tricycle.height * Beach.tricyclePace / 30
-        var last = leaving.drawnX
-        var frames = 0
-        while let now = beach.items.first(where: { $0.kind == .iceCream && $0.x == tricycle.x }) {
-            XCTAssertGreaterThanOrEqual(now.drawnX, last, "the tricycle went backwards")
-            XCTAssertLessThanOrEqual(now.drawnX - last, perFrame + 0.01, "the tricycle jumped")
-            last = now.drawnX
-            step(&beach, &random)
-            frames += 1
-            XCTAssertLessThan(frames, 30 * 30, "the tricycle never left")
+            // It rolls until its whole width is past the edge, one steady step
+            // at a time.
+            let way = leaving.facing
+            let perFrame = tricycle.height * Beach.tricyclePace / 30
+            var last = leaving.drawnX
+            var frames = 0
+            while let now = beach.items.first(where: { $0.kind == .iceCream && $0.x == tricycle.x }) {
+                let travelled = (now.drawnX - last) * way
+                XCTAssertGreaterThanOrEqual(travelled, 0, "the tricycle went backwards")
+                XCTAssertLessThanOrEqual(travelled, perFrame + 0.01, "the tricycle jumped")
+                last = now.drawnX
+                step(&beach, &random)
+                frames += 1
+                XCTAssertLessThan(frames, 30 * 30, "the tricycle never left")
+            }
+            XCTAssertTrue(way > 0 ? last > screen.width - perFrame : last < perFrame,
+                          "it was taken away before the edge")
         }
-        XCTAssertGreaterThan(last, screen.width - perFrame, "it was taken away before the edge")
     }
 
     /// One ice-cream tricycle a screen at most, however long the beach runs.

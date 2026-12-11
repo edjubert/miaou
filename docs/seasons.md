@@ -79,8 +79,8 @@ so the southern hemisphere simply gets the northern calendar for now.
   as it covers ground, and bursts as it stops, a parasol, a deckchair and a
   surfboard lift off, turn twice round, drift, and the sand swallows them where
   they land, in a spray of their own, and the ice-cream tricycle drives off at a
-  steady pace, upright and whole, until it is past the edge of the screen. The
-  castles and the shells fall at once.
+  steady pace, upright, handlebars first and never backwards, until it is past
+  the edge of the screen. The castles and the shells fall at once.
 - The crabs are not items. They move, so the beach walks them: out of the sand,
   sideways at their own pace, stopping now and then, turning back at the
   edges, and under the sand again when their time is up. A cat or a pointer
