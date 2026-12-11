@@ -891,13 +891,13 @@ final class SnowView: NSView {
                         let top = y - row.height
                         if y <= crest { break }
                         if row.height > 0, row.tint == index {
-                            // The leaf itself, in the colour it fell in, half
-                            // again as big as a leaf in the air, spilling a
-                            // little over its column the way a heap lies.
+                            // The leaf itself, in the colour it fell in, about
+                            // the size of a leaf in the air, so what lies under
+                            // it still shows and the heap reads as a stack.
                             let visible = max(top, crest)
                             let centre = (visible + y) / 2
-                            let size = CGSize(width: (column + 3.2) * 3,
-                                              height: (y - visible + 1.6) * 3)
+                            let size = CGSize(width: (column + 3.2) * 1.5,
+                                              height: (y - visible + 1.6) * 1.5)
                             let spread = CGFloat((slot &* 13 &+ depth &* 7) % 7) * 0.4 - 1.2
                             let frame = CGRect(
                                 x: x + column / 2 - size.width / 2 + spread,
