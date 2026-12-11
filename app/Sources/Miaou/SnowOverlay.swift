@@ -534,8 +534,8 @@ final class SnowView: NSView {
         growthLayers = grass
         bloomLayers = blooms
         stemLayer.fillColor = nil
-        stemLayer.strokeColor = CGColor(red: 0.30, green: 0.56, blue: 0.28, alpha: 0.95)
-        stemLayer.lineWidth = 1
+        stemLayer.strokeColor = CGColor(red: 0.42, green: 0.72, blue: 0.36, alpha: 0.95)
+        stemLayer.lineWidth = 1.4
         stemLayer.lineCap = .round
         stemLayer.frame = bounds
         layer?.addSublayer(stemLayer)
@@ -814,10 +814,10 @@ final class SnowView: NSView {
         return path
     }
 
-    /// How tall a flower stands: a little above the lawn, and no two of them
-    /// at the same height, from three per cent over the grass to half again.
+    /// How tall a flower stands: just above the lawn, and no two of them at
+    /// the same height, from the grass itself to a third over it.
     static func stemHeight(bloom: SnowField.Bloom, tall: CGFloat) -> CGFloat {
-        let lift = 1.03 + CGFloat(abs(Self.mix(bloom.variant &+ Int(bloom.x))) % 48) / 100
+        let lift = 1 + CGFloat(abs(Self.mix(bloom.variant &+ Int(bloom.x))) % 31) / 100
         return tall * lift
     }
 
