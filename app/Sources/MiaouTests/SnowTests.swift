@@ -77,6 +77,74 @@ final class SnowTests: XCTestCase {
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "a splash leaves nothing")
     }
 
+    /// Autumn leaves come in five colours, from gold to red, and each one that
+    /// reaches the ground lays a row of its own colour on the columns it
+    /// covers: the heap accumulates leaves instead of being repainted.
+    func testTheAutumnLeavesAreManyColoursAndPileInRows() {
+        var field = SnowField(weather: .leaves)
+        run(&field, seconds: 20, size: screen, intensity: .snow)
+        let colours = Set(field.flakes.filter { $0.kind == .falling }
+            .map { abs($0.variant) / 2 })
+        XCTAssertGreaterThan(colours.count, 1, "the fall is not all one colour")
+        XCTAssertTrue(colours.allSatisfy { (0..<SnowField.leafColours).contains($0) },
+                      "every leaf takes a colour of the palette")
+        XCTAssertTrue(field.drift.contains { $0 > 0 }, "the leaves pile up")
+        let laid = field.rows.flatMap { $0 }
+        XCTAssertFalse(laid.isEmpty, "the bed is laid in rows")
+        XCTAssertTrue(laid.allSatisfy { (0..<SnowField.leafColours).contains($0.tint) })
+        XCTAssertGreaterThan(Set(laid.map(\.tint)).count, 1, "the bed is not one tone")
+        XCTAssertTrue(field.rows.contains { Set($0.map(\.tint)).count > 1 },
+                      "a column stacks rows of different colours")
+        for (column, columnRows) in field.rows.enumerated() {
+            let total = columnRows.reduce(0) { $0 + $1.height }
+            XCTAssertLessThanOrEqual(total, field.ceiling(forColumn: column) + 0.01,
+                                     "column \(column) stays under its ceiling")
+        }
+    }
+
+    /// What the cat sweeps off the bed flies up in the colours of the leaves
+    /// it lifted, while a splash only throws water.
+    func testASweptLeafKeepsItsColourAndASplashStaysWater() {
+        var field = SnowField(weather: .leaves)
+        var random = Seeded(state: 5)
+        field.splash(at: CGPoint(x: 100, y: screen.height), using: &random)
+        XCTAssertEqual(field.flakes.filter { $0.water }.count, SnowField.splashDrops,
+                       "a splash throws water")
+        // What the cat lifts dies out in a second, so watch the puffs as they
+        // are thrown instead of the state left at the end of the run.
+        var swept = SnowField(weather: .leaves)
+        var walker = Seeded(state: 9)
+        let trail = CGRect(x: 200, y: screen.height - 26, width: 160, height: 26)
+        var lifted = Set<Int>()
+        let step: CGFloat = 1 / 30
+        for _ in 0..<Int(30 / Double(step)) {
+            swept.advance(by: step, size: screen, intensity: .snow,
+                          obstacles: [trail], using: &walker)
+            for puff in swept.flakes where puff.kind == .puff && !puff.water {
+                lifted.insert(abs(puff.variant))
+            }
+        }
+        XCTAssertFalse(lifted.isEmpty, "the sweep lifts leaves out of the bed")
+        XCTAssertTrue(lifted.allSatisfy { $0 < SnowView.leafVariants },
+                      "a lifted leaf keeps a colour of the palette")
+    }
+
+    /// Autumn rains on its leaves: a drop plops where it meets the bed, throws
+    /// a few droplets and is gone, without joining the bank.
+    func testAnAutumnDropPloPsOnWhatItHits() {
+        var field = SnowField(weather: .leaves)
+        var random = Seeded(state: 11)
+        var plopped = false
+        let step: CGFloat = 1 / 30
+        for _ in 0..<Int(20 / Double(step)) {
+            field.advance(by: step, size: screen, intensity: .snow, using: &random)
+            if field.puffs > 0 { plopped = true }
+        }
+        XCTAssertTrue(plopped, "a drop that reaches the ground plops")
+        XCTAssertTrue(field.flakes.allSatisfy { $0.kind != .drop || $0.y < screen.height },
+                      "no drop survives the ground")
+    }
+
     /// The spring bed owes nothing to the snow: the grass grows on its own
     /// clock, and each petal that lands plants a flower where it fell.
     func testPetalsGrowGrassAndPlantFlowers() {

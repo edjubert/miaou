@@ -46,6 +46,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which the season's accessory toggle turns on and off. The intensity step sets how
   many things the beach
   holds and how fast it fills.
+- **Autumn**: leaves in five colours, from gold to red through the oranges,
+  drift down over the windows, each turning on its own axis and tumbling as
+  it falls, and a light rain falls with them. A drop that reaches the bottom
+  plops on the bed and throws a few droplets that die out, like the April
+  showers. The leaves settle into a thin bed along the destination edge, where
+  each one lays a row of its own colour on the columns it covers, so the heap
+  accumulates as mixed leaves and not as a bar of mud. What the cat sweeps off
+  the bed flies up in the colours of the leaves it lifted.
 - A development switch to force a season: `MIAOU_SEASON` in any build, or
   `seasonDevOverride` behind `-DSEASON_DEV` (`make -C app dev`).
 

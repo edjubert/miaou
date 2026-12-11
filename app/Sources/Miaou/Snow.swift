@@ -54,6 +54,9 @@ struct SnowProfile {
 struct Snowflake {
     enum Kind {
         case falling
+        /// A rain drop, which runs off the edge and never joins a bed. Autumn
+        /// mixes them with its leaves.
+        case drop
         /// Lifted by the cat or the pointer: gravity, no landing.
         case puff
     }
@@ -83,6 +86,9 @@ struct Snowflake {
     /// Which sprite the view draws: petals come in several shapes and
     /// colours, flakes and drops ignore it.
     var variant: Int = 0
+    /// A droplet thrown up by a splash. Water is drawn plain, never as a leaf
+    /// of the season it falls in.
+    var water: Bool = false
     /// A petal turns on itself as it falls: its own angle and speed, and a
     /// tumble that squashes it sideways as if it showed its edge.
     var spin: CGFloat = 0
@@ -134,8 +140,20 @@ struct SnowField {
     /// How long the bank takes to sink away after a desktop change.
     static let collapseDuration: CGFloat = 0.35
 
+    /// Colours of the leaves, gold to red: `SnowView.leafColours` holds the
+    /// matching palette.
+    static let leafColours = 5
+    /// One layer of leaves in a column: how thick it lies, and which colour.
+    /// A leaf that lands lays its own row, it does not repaint the column.
+    struct LeafRow {
+        var height: CGFloat
+        var tint: Int
+    }
+
     private(set) var flakes: [Snowflake] = []
     private(set) var drift: [CGFloat] = []
+    /// The rows of leaves piled in each column, oldest at the bottom.
+    private(set) var rows: [[LeafRow]] = []
     private var collapseFrom: [CGFloat] = []
     private var collapseLeft: CGFloat = 0
     /// Refill credit, so flakes appear at a steady rate.
@@ -258,6 +276,7 @@ struct SnowField {
         switch weather {
         case .rain: width = Self.rainDensity(for: intensity)
         case .petals: width = Self.petalDensity
+        case .leaves: width = Self.leafDensity
         case .none, .snow, .beach: width = 1
         }
         let target = base * intensity.profile.density * width
@@ -282,9 +301,13 @@ struct SnowField {
     /// Petals are wider than flakes: fewer of them cover the same screen, and
     /// the bed needs more of them to grow.
     static let petalDensity: CGFloat = 1.6
+    /// Leaves are bigger than a petal: fewer of them fill the screen.
+    static let leafDensity: CGFloat = 0.8
     /// A petal weighs more than a flake of the same size in the bed: the
     /// grass grows visibly in a minute instead of a quarter of an hour.
     static let petalMass: CGFloat = 6.5
+    /// A leaf lies thin on the ground: the bed fills slowly and stays shallow.
+    static let leafMass: CGFloat = 2.2
     /// Height of the band along the bottom edge where the pointer touches the
     /// ground and rain splashes.
     static let splashBand: CGFloat = 48
@@ -398,16 +421,39 @@ struct SnowField {
                 velocityX: CGFloat.random(in: -Self.puffSpread...Self.puffSpread, using: &random),
                 life: life,
                 startLife: life,
-                variant: clippingVariant(using: &random)
+                variant: sweptVariant(at: point.x, using: &random)
             ))
         }
     }
 
-    /// A petal sprite for the weather: a falling petal picks a blossom,
-    /// snow and rain ignore it, so their own random sequence never shifts
-    /// between two runs of the same field.
+    /// The sprite a puff of what was swept up takes: a petal or a grass
+    /// clipping in spring, a leaf bit in the colours of the bed it came from
+    /// in autumn, the plain grain otherwise.
+    private func sweptVariant<R: RandomNumberGenerator>(at x: CGFloat,
+                                                        using random: inout R) -> Int {
+        switch weather {
+        case .petals:
+            return clippingVariant(using: &random)
+        case .leaves:
+            let column = min(rows.count - 1, max(0, Int(x / Self.columnWidth)))
+            let laid = rows.indices.contains(column) ? rows[column].last?.tint : nil
+            let tint = laid ?? Int.random(in: 0..<Self.leafColours, using: &random)
+            return tint * 2 + Int.random(in: 0...1, using: &random)
+        case .none, .snow, .rain, .beach:
+            return 0
+        }
+    }
+
+    /// A sprite for the weather: a falling petal picks a blossom, a leaf picks
+    /// one of the five colours and two shapes, snow and rain ignore it, so
+    /// their own random sequence never shifts between two runs of the same
+    /// field.
     private func variant<R: RandomNumberGenerator>(using random: inout R) -> Int {
-        weather == .petals ? Int.random(in: 0..<SnowView.petalVariants, using: &random) : 0
+        switch weather {
+        case .petals: return Int.random(in: 0..<SnowView.petalVariants, using: &random)
+        case .leaves: return Int.random(in: 0..<SnowView.leafVariants, using: &random)
+        case .none, .snow, .rain, .beach: return 0
+        }
     }
 
     /// What a cut tuft throws: two thirds grass clippings, the rest blossom
@@ -443,7 +489,8 @@ struct SnowField {
                                           using: &random),
                 life: life,
                 startLife: life,
-                variant: clippingVariant(using: &random)
+                variant: clippingVariant(using: &random),
+                water: true
             ))
         }
     }
@@ -464,6 +511,13 @@ struct SnowField {
             }
             drift = resized
         }
+        if rows.count != columns {
+            var resized = Array(repeating: [LeafRow](), count: columns)
+            for index in 0..<min(columns, rows.count) {
+                resized[index] = rows[index]
+            }
+            rows = resized
+        }
     }
 
     private mutating func spawn<R: RandomNumberGenerator>(by dt: CGFloat,
@@ -473,37 +527,56 @@ struct SnowField {
         let target = Self.targetFlakes(size: size, intensity: intensity, weather: weather)
         let rain = weather == .rain
         let petals = weather == .petals
+        let drifting = petals || weather == .leaves
         guard flakes.count - puffs < target else { return }
         // Refill at a steady rate instead of all at once, so the first
         // second of a launch does not drop a wall of snow.
         spawnCredit += (CGFloat(target) / 6) * dt
         while spawnCredit >= 1, flakes.count - puffs < target {
             spawnCredit -= 1
+            // Autumn rains on its leaves: one particle in three is a drop,
+            // which runs down the screen instead of settling.
+            if weather == .leaves, Bool.random(using: &random) {
+                flakes.append(Snowflake(
+                    kind: .drop,
+                    x: CGFloat.random(in: 0...size.width, using: &random),
+                    y: -8,
+                    radius: CGFloat.random(in: 0.9...1.7, using: &random),
+                    fallSpeed: CGFloat.random(in: 195...350, using: &random),
+                    swayPhase: CGFloat.random(in: 0...(2 * .pi), using: &random),
+                    swaySpeed: CGFloat.random(in: 2...5, using: &random),
+                    swayAmplitude: CGFloat.random(in: 1...6, using: &random),
+                    alpha: CGFloat.random(in: 0.45...0.8, using: &random),
+                    velocityY: 0
+                ))
+                continue
+            }
             flakes.append(Snowflake(
                 x: CGFloat.random(in: 0...size.width, using: &random),
                 y: -8,
                 radius: rain ? .random(in: 0.7...1.5, using: &random)
                         : petals ? .random(in: 2.4...4.4, using: &random)
+                        : weather == .leaves ? .random(in: 3.4...5.8, using: &random)
                                  : .random(in: 1.4...3.4, using: &random),
                 fallSpeed: rain ? .random(in: 195...350, using: &random)
-                          : petals ? .random(in: 28...70, using: &random)
+                          : drifting ? .random(in: 28...70, using: &random)
                                    : .random(in: 45...130, using: &random),
                 swayPhase: CGFloat.random(in: 0...(2 * .pi), using: &random),
                 swaySpeed: rain ? .random(in: 2...5, using: &random)
                                 : .random(in: 1.2...3.6, using: &random),
                 swayAmplitude: rain ? .random(in: 1...6, using: &random)
-                              : petals ? .random(in: 16...44, using: &random)
+                              : drifting ? .random(in: 16...44, using: &random)
                                        : .random(in: 8...30, using: &random),
                 alpha: rain ? .random(in: 0.25...0.55, using: &random)
-                       : petals ? .random(in: 0.65...0.95, using: &random)
+                       : drifting ? .random(in: 0.65...0.95, using: &random)
                                 : .random(in: 0.55...1, using: &random),
                 // Only petals carry a variant: drawing one for the snow or
                 // the rain would shift their own sequence for nothing.
                 variant: variant(using: &random),
-                spin: petals ? .random(in: 0...(2 * .pi), using: &random) : 0,
-                spinSpeed: petals ? .random(in: -3.2...3.2, using: &random) : 0,
-                tumble: petals ? .random(in: 0...(2 * .pi), using: &random) : 0,
-                tumbleSpeed: petals ? .random(in: 1.6...5.4, using: &random) : 0
+                spin: drifting ? .random(in: 0...(2 * .pi), using: &random) : 0,
+                spinSpeed: drifting ? .random(in: -3.2...3.2, using: &random) : 0,
+                tumble: drifting ? .random(in: 0...(2 * .pi), using: &random) : 0,
+                tumbleSpeed: drifting ? .random(in: 1.6...5.4, using: &random) : 0
             ))
         }
         if flakes.count - puffs >= target { spawnCredit = min(spawnCredit, 1) }
@@ -570,6 +643,17 @@ struct SnowField {
                 survivors.append(flake)
                 continue
             }
+            if weather == .leaves, flake.kind == .drop {
+                // A drop plops on the bed, or on the edge where no leaf has
+                // piled up, and is gone.
+                if flake.y >= size.height - driftHeight(at: flake.x) {
+                    landings.append(CGPoint(x: flake.x,
+                                            y: size.height - driftHeight(at: flake.x)))
+                } else {
+                    survivors.append(flake)
+                }
+                continue
+            }
             let ground = size.height - driftHeight(at: flake.x)
             if flake.y + flake.radius >= ground {
                 bury(flake)
@@ -589,8 +673,20 @@ struct SnowField {
     /// its radius: a screen-wide bank would never show otherwise.
     private mutating func bury(_ flake: Snowflake) {
         let index = min(drift.count - 1, max(0, Int(flake.x / Self.columnWidth)))
-        let mass = flake.radius * (weather == .petals ? Self.petalMass : 1.6)
+        let mass = flake.radius
+            * (weather == .petals ? Self.petalMass : weather == .leaves ? Self.leafMass : 1.6)
         let weights: [CGFloat] = [0.15, 0.2, 0.3, 0.2, 0.15]
+        // A leaf that lands lays a row of its own colour on every column it
+        // covers: the heap accumulates leaves instead of changing colour.
+        if weather == .leaves {
+            let tint = abs(flake.variant) / 2 % Self.leafColours
+            for (offset, weight) in weights.enumerated() {
+                let column = index + offset - 2
+                guard rows.indices.contains(column) else { continue }
+                rows[column].append(LeafRow(height: mass * weight, tint: tint))
+                trimRows(ofColumn: column)
+            }
+        }
         for (offset, weight) in weights.enumerated() {
             let column = index + offset - 2
             guard drift.indices.contains(column) else { continue }
@@ -613,6 +709,18 @@ struct SnowField {
     mutating func dropBank() {
         collapseFrom = drift
         collapseLeft = Self.collapseDuration
+        rows = Array(repeating: [LeafRow](), count: rows.count)
+    }
+
+    /// Keeps the rows of a column under its ceiling: the oldest leaves are
+    /// eaten away rather than dropped, so the heap keeps its shape and the
+    /// stack stays short.
+    private mutating func trimRows(ofColumn column: Int) {
+        let total = rows[column].reduce(0) { $0 + $1.height }
+        let excess = total - ceiling(forColumn: column)
+        guard excess > 0 else { return }
+        rows[column][0].height -= excess
+        if rows[column][0].height <= 0 { rows[column].removeFirst() }
     }
 
     /// A desktop switch washes the beach: the wave sends in from one edge

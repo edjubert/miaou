@@ -418,6 +418,40 @@ final class SnowView: NSView {
         return context.makeImage()
     }()
 
+    /// Leaves come in five colours, from gold to red through the oranges, and
+    /// two shapes: one shared sprite per pair like the petals.
+    static let leafVariants = 10
+    private static let leafImages: [CGImage] = {
+        let side: CGFloat = 32
+        var images: [CGImage] = []
+        for colour in SnowView.leafColours {
+            for shape in 0..<2 {
+                guard let context = CGContext(data: nil, width: Int(side), height: Int(side),
+                                              bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                else { continue }
+                context.setFillColor(CGColor(red: colour.0, green: colour.1,
+                                             blue: colour.2, alpha: 1))
+                let box = CGRect(x: 0, y: 0, width: side, height: side)
+                switch shape {
+                case 0:   // a broad leaf, pointed at one end
+                    context.fillEllipse(in: box.insetBy(dx: 4, dy: 9))
+                    context.move(to: CGPoint(x: 14, y: 22))
+                    context.addLine(to: CGPoint(x: 30, y: 8))
+                    context.addLine(to: CGPoint(x: 16, y: 9))
+                    context.closePath()
+                    context.fillPath()
+                default:  // a slim leaf, on its stalk
+                    context.fillEllipse(in: box.insetBy(dx: 11, dy: 4))
+                    context.fill(CGRect(x: 14, y: 22, width: 3, height: 8))
+                }
+                if let image = context.makeImage() { images.append(image) }
+            }
+        }
+        return images
+    }()
+
     /// Petals come in four colours and three shapes: one shared sprite per
     /// pair, so a layer only ever points at an existing bitmap.
     static let petalVariants = 12
@@ -504,6 +538,26 @@ final class SnowView: NSView {
     /// happens when the variant really changes.
     private var spriteVariants: [Int] = []
     private let bankLayer = CAShapeLayer()
+    /// The bed is snow white, or the leaves that fell: a russet base, mottled
+    /// by one band per colour of leaf, so the heap reads as leaves and not as
+    /// a bar of mud.
+    private static let snowBed = CGColor(red: 0.988, green: 0.992, blue: 1, alpha: 0.95)
+    private static let leafBed = CGColor(red: 0.55, green: 0.28, blue: 0.12, alpha: 0.95)
+    /// The colours the leaves come in, gold to red through the oranges: the
+    /// falling sprites draw with it, and the bed takes the colour of the leaf
+    /// that landed. `SnowField.leafColours` counts the same palette.
+    static let leafColours: [(CGFloat, CGFloat, CGFloat)] = [
+        (0.94, 0.76, 0.18),   // gold
+        (0.93, 0.60, 0.12),   // amber
+        (0.88, 0.42, 0.10),   // orange
+        (0.76, 0.26, 0.10),   // burnt orange
+        (0.66, 0.13, 0.11),   // red
+    ]
+    private static let leafBands: [CGColor] = leafColours.map {
+        CGColor(red: $0.0, green: $0.1, blue: $0.2, alpha: 0.95)
+    }
+    /// One layer per colour of leaf, painted over the base.
+    private var leafBandLayers: [CAShapeLayer] = []
     /// The bed the petals grow: grass blades in three greens, and a flower on
     /// some of them in four colours.
     private var growthLayers: [CAShapeLayer] = []
@@ -532,6 +586,15 @@ final class SnowView: NSView {
         bankLayer.strokeColor = nil
         bankLayer.frame = bounds
         layer?.addSublayer(bankLayer)
+        // The bands of the leaf bed, over the base.
+        for colour in Self.leafBands {
+            let band = CAShapeLayer()
+            band.fillColor = colour
+            band.strokeColor = nil
+            band.frame = bounds
+            layer?.addSublayer(band)
+            leafBandLayers.append(band)
+        }
         stemLayer.fillColor = nil
         stemLayer.strokeColor = CGColor(red: 0.45, green: 0.72, blue: 0.34, alpha: 0.95)
         stemLayer.lineWidth = 1
@@ -578,6 +641,7 @@ final class SnowView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         bankLayer.frame = bounds
+        leafBandLayers.forEach { $0.frame = bounds }
         stemLayer.frame = bounds
         growthLayers.forEach { $0.frame = bounds }
         bloomLayers.forEach { $0.frame = bounds }
@@ -638,6 +702,9 @@ final class SnowView: NSView {
             sinceBankUpdate = 1
         case .beach:
             field.wash(in: bounds.size, using: &random)
+        case .leaves:
+            field.dropBank()
+            sinceBankUpdate = 1
         case .none, .rain, .petals:
             break
         }
@@ -647,6 +714,7 @@ final class SnowView: NSView {
     private var variantImages: [CGImage] {
         switch weather {
         case .petals: return Self.petalImages
+        case .leaves: return Self.leafImages
         case .beach: return BeachLayers.grainImages
         case .none, .snow, .rain: return []
         }
@@ -658,7 +726,7 @@ final class SnowView: NSView {
             let sprite = CALayer()
             switch weather {
             case .rain: sprite.contents = Self.streakImage
-            case .none, .snow, .petals, .beach: sprite.contents = Self.flakeImage
+            case .none, .snow, .petals, .leaves, .beach: sprite.contents = Self.flakeImage
             }
             sprite.magnificationFilter = .linear
             sprite.minificationFilter = .linear
@@ -678,11 +746,35 @@ final class SnowView: NSView {
             }
             let flake = flakes[index]
             if sprite.isHidden { sprite.isHidden = false }
+            // A drop among the autumn leaves: a streak, no turning.
+            if flake.kind == .drop {
+                if spriteVariants[index] != -2 {
+                    spriteVariants[index] = -2
+                    sprite.contents = Self.streakImage
+                }
+                let streak = CGSize(width: max(1, flake.radius * 0.9),
+                                    height: max(6, flake.radius * 7))
+                if sprite.bounds.size != streak {
+                    sprite.bounds = CGRect(origin: .zero, size: streak)
+                }
+                sprite.position = CGPoint(x: flake.x, y: flake.y)
+                sprite.transform = CATransform3DIdentity
+                let dropAlpha = Float(flake.alpha)
+                if sprite.opacity != dropAlpha { sprite.opacity = dropAlpha }
+                continue
+            }
             // A petal picks its own shape and colour, a grain its tone of
             // sand; the sprite under the layer only changes when its variant
             // does.
             let images = variantImages
-            if !images.isEmpty {
+            // A droplet thrown up by a splash is water, not a leaf: it keeps
+            // the plain grain, whichever season throws it.
+            if flake.water, weather == .leaves {
+                if spriteVariants[index] != -3 {
+                    spriteVariants[index] = -3
+                    sprite.contents = Self.flakeImage
+                }
+            } else if !images.isEmpty {
                 let variant = abs(flake.variant) % images.count
                 if spriteVariants[index] != variant {
                     spriteVariants[index] = variant
@@ -698,8 +790,9 @@ final class SnowView: NSView {
                 sprite.bounds = CGRect(origin: .zero, size: size)
             }
             sprite.position = CGPoint(x: flake.x, y: flake.y)
-            // A petal turns and tumbles on its own; snow and rain do not.
-            if weather == .petals {
+            // A petal and a leaf turn and tumble on their own; snow and rain
+            // do not.
+            if weather == .petals || weather == .leaves {
                 let edge = max(0.25, abs(cos(flake.tumble)))
                 sprite.transform = CATransform3DConcat(
                     CATransform3DMakeRotation(flake.spin, 0, 0, 1),
@@ -724,10 +817,46 @@ final class SnowView: NSView {
             stemLayer.path = nil
             growthLayers.forEach { $0.path = nil }
             bloomLayers.forEach { $0.path = nil }
+            leafBandLayers.forEach { $0.path = nil }
+            bankLayer.fillColor = Self.snowBed
             bankLayer.path = Self.bankPath(heights: heights, columnWidth: column,
                                            bottom: bottom)
+        case .leaves:
+            stemLayer.path = nil
+            growthLayers.forEach { $0.path = nil }
+            bloomLayers.forEach { $0.path = nil }
+            bankLayer.fillColor = Self.leafBed
+            bankLayer.path = Self.bankPath(heights: heights, columnWidth: column,
+                                           bottom: bottom)
+            // The bed is the rows of leaves themselves: one path per colour,
+            // each made of the rows that colour laid, so the heap accumulates
+            // strata instead of being repainted.
+            bankLayer.path = nil
+            let rows = field.rows
+            for (index, shape) in leafBandLayers.enumerated() {
+                let path = CGMutablePath()
+                for (slot, columnRows) in rows.enumerated() {
+                    let x = CGFloat(slot) * column
+                    var y = bottom
+                    for row in columnRows {
+                        let top = y - row.height
+                        if row.tint == index, row.height > 0 {
+                            // A clump with soft corners, overlapped by a hair
+                            // so two rows and two columns meet without a seam
+                            // and the heap does not read as bricks.
+                            let clump = CGRect(x: x - 0.5, y: top - 0.2,
+                                               width: column + 1, height: row.height + 0.6)
+                            path.addRoundedRect(in: clump, cornerWidth: 2,
+                                                cornerHeight: min(1.6, clump.height / 2))
+                        }
+                        y = top
+                    }
+                }
+                shape.path = path
+            }
         case .petals:
             bankLayer.path = nil
+            leafBandLayers.forEach { $0.path = nil }
             let tall = field.grass
             for (index, shape) in growthLayers.enumerated() {
                 shape.path = Self.grassPath(height: tall, width: bounds.width,
@@ -748,6 +877,7 @@ final class SnowView: NSView {
             }
         case .beach:
             bankLayer.path = nil
+            leafBandLayers.forEach { $0.path = nil }
             stemLayer.path = nil
             growthLayers.forEach { $0.path = nil }
             bloomLayers.forEach { $0.path = nil }

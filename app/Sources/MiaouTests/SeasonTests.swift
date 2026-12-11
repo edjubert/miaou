@@ -84,11 +84,20 @@ final class SeasonTests: XCTestCase {
         XCTAssertFalse(Season.halloween.hasVisibleEffect, "nothing is drawn for it yet")
     }
 
+    /// The autumn announces its leaves, in both languages.
+    func testTheAutumnTextSpeaksOfItsLeaves() {
+        let english = L10n.t("season.description.autumn", language: "en")
+        let french = L10n.t("season.description.autumn", language: "fr")
+        XCTAssertTrue(english.lowercased().contains("leaves"), "no leaves in: \(english)")
+        XCTAssertTrue(french.lowercased().contains("feuilles"), "pas de feuilles dans : \(french)")
+        XCTAssertNotEqual(english, french)
+    }
+
     /// The summer announces what it shows, in both languages, instead of the
     /// placeholder the undrawn seasons keep.
     func testTheSummerTextSpeaksOfItsBeach() {
-        let placeholder = [L10n.t("season.description.autumn", language: "en"),
-                           L10n.t("season.description.autumn", language: "fr")]
+        let placeholder = [L10n.t("season.description.halloween", language: "en"),
+                           L10n.t("season.description.halloween", language: "fr")]
         let english = L10n.t("season.description.summer", language: "en")
         let french = L10n.t("season.description.summer", language: "fr")
         XCTAssertFalse(placeholder.contains(english))
@@ -113,7 +122,8 @@ final class SeasonTests: XCTestCase {
                 || (accessory != .none && accessory.isDrawn)
             XCTAssertEqual(season.hasVisibleEffect, shows, "\(season)")
         }
-        XCTAssertFalse(Season.autumn.hasVisibleEffect, "autumn has no art yet")
+        XCTAssertTrue(Season.autumn.hasVisibleEffect, "autumn has its leaves")
+        XCTAssertFalse(Season.halloween.hasVisibleEffect, "halloween has no art yet")
     }
 
     /// An accessory that is not drawn yet falls back to nothing, so a season

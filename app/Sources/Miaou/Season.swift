@@ -69,7 +69,7 @@ enum Season: String, CaseIterable, Identifiable {
         case .aprilShowers: return SeasonEffects(weather: .rain, accessory: .umbrella)
         case .spring: return SeasonEffects(weather: .petals, accessory: .flowers)
         case .summer: return SeasonEffects(weather: .beach, accessory: .sunglasses)
-        case .autumn: return SeasonEffects(weather: .none, accessory: .none)
+        case .autumn: return SeasonEffects(weather: .leaves, accessory: .none)
         case .halloween: return SeasonEffects(weather: .none, accessory: .zombieCat)
         case .christmas: return SeasonEffects(weather: .snow, accessory: .santaHat)
         }
@@ -119,6 +119,9 @@ enum Weather: String {
     /// Petals drifting down. They settle into a bed of grass and flowers
     /// along the bottom edge instead of a snow bank.
     case petals
+    /// Russet leaves drifting down. They settle into a thin bed of leaves
+    /// along the bottom edge, no deeper than a hand's width.
+    case leaves
     /// Nothing falls: a thin strip of beach along the bottom edge, where
     /// sandcastles, parasols, deckchairs and the like appear one now and then
     /// and stay until the cat or the pointer walks through, and where crabs
@@ -129,7 +132,7 @@ enum Weather: String {
     var settles: Bool {
         switch self {
         case .none, .rain, .beach: return false
-        case .snow, .petals: return true
+        case .snow, .petals, .leaves: return true
         }
     }
 }
