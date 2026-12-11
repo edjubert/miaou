@@ -900,14 +900,14 @@ final class SnowView: NSView {
                             let centre = (visible + y) / 2
                             let size = CGSize(width: (column + 3.2) * 3,
                                               height: (y - visible + 1.6) * 3)
-                            for blade in 0..<5 {
+                            for blade in 0..<3 {
                                 let colour = (row.tint + blade) % Self.leafColours.count
                                 guard colour == index else { continue }
                                 let spread = CGFloat((slot &* 13 &+ depth &* 7
                                                       &+ blade &* 5) % 7) * 0.4 - 1.2
                                 let frame = CGRect(
                                     x: x + column / 2 - size.width / 2
-                                        + CGFloat(blade - 2) * 3.6 + spread,
+                                        + CGFloat(blade - 1) * 3.6 + spread,
                                     y: centre - size.height / 2
                                         + CGFloat(blade % 3 - 1) * 1.2 + spread * 0.5,
                                     width: size.width, height: size.height)

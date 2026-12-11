@@ -680,8 +680,8 @@ enum HalloweenArt {
     /// The thread a spider hangs from, from the top of the screen down to it.
     static func thread(in rect: CGRect, top: CGFloat) -> CGPath {
         let path = CGMutablePath()
-        path.addRect(CGRect(x: rect.midX - 0.6, y: top,
-                            width: 1.2, height: max(0, rect.midY - top)))
+        path.addRect(CGRect(x: rect.midX - 0.25, y: top,
+                            width: 0.5, height: max(0, rect.midY - top)))
         return path
     }
 
