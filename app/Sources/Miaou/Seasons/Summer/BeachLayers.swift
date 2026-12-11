@@ -4,11 +4,13 @@ import QuartzCore
 /// The Core Animation layers of the summer beach, back to front: the items
 /// (castles in three tones, a layer per vivid colour, then pale pink and white
 /// canvas, black for tyres and frames on a pale halo, the dark details on top
-/// of those, and a shade over all of it), the
-/// strip of sand that plants them, and the crabs on the front of it. `WeatherView` owns one and keeps it empty under any other weather.
+/// of those, and a shade over all of it), the strip of sand that plants them,
+/// the crabs on the front of it, and over everything the five layers of the
+/// wave that washes the beach. `WeatherView` owns one and keeps it empty under
+/// any other weather.
 ///
 /// The still things are redrawn when the beach says it changed; the crabs
-/// walk, so they are redrawn on every frame there is one.
+/// walk and the wave crosses, so they are redrawn on every frame there is one.
 final class BeachLayers {
     private let light = BeachLayers.layer(fill: BeachArt.lightSand, edge: BeachArt.outline)
     private let shade = BeachLayers.layer(fill: BeachArt.shadeSand)
@@ -23,8 +25,13 @@ final class BeachLayers {
     private let crabLimbs = BeachLayers.layer(fill: nil, edge: BeachArt.crabLimb, width: 1.1)
     private let crabShell = BeachLayers.layer(fill: BeachArt.crabShell)
     private let crabEyes = BeachLayers.layer(fill: BeachArt.crabEye)
-    private let waveWater = BeachLayers.layer(fill: BeachArt.seaWater)
-    private let waveFoam = BeachLayers.layer(fill: BeachArt.foam)
+    private let waveDeep = BeachLayers.layer(fill: BeachArt.seaDeep)
+    private let waveWater = BeachLayers.layer(fill: BeachArt.seaWater, edge: BeachArt.seaEdge, width: 0.9)
+    private let waveCrest = BeachLayers.layer(fill: BeachArt.seaCrest)
+    private let waveFoam = BeachLayers.layer(fill: BeachArt.foam, edge: BeachArt.foamEdge, width: 0.6)
+    private let waveSpray = BeachLayers.layer(fill: BeachArt.spray, edge: BeachArt.foamEdge, width: 0.5)
+    /// The five layers of the wave, back to front.
+    private var waveLayers: [CAShapeLayer] { [waveDeep, waveWater, waveCrest, waveFoam, waveSpray] }
 
     /// The beach version on screen, or -1 when there is none to compare with.
     private var shown = -1
@@ -35,8 +42,8 @@ final class BeachLayers {
     /// Every layer, back to front.
     private var all: [CAShapeLayer] {
         [light, shade] + plastic
-            + [peach, canvas, inkHalo, ink, marks, tint, floor, crabLimbs, crabShell, crabEyes,
-               waveWater, waveFoam]
+            + [peach, canvas, inkHalo, ink, marks, tint, floor, crabLimbs, crabShell, crabEyes]
+            + waveLayers
     }
 
     /// The grains a fallen item throws up: one small disc per tone of sand.
@@ -92,11 +99,16 @@ final class BeachLayers {
         }
         if beach.wave != nil || hasWave {
             let paths = beach.wave.map {
-                BeachArt.wave($0, ground: beach.groundLine(in: size), bottom: size.height,
-                              height: beach.petHeight * Beach.waveHeight)
+                BeachWave.paths(for: $0, in: size, ground: beach.groundLine(in: size),
+                                height: beach.petHeight * Beach.waveHeight)
             }
+            waveDeep.path = paths?.deep
             waveWater.path = paths?.water
+            waveCrest.path = paths?.crest
             waveFoam.path = paths?.foam
+            waveSpray.path = paths?.spray
+            // It fades in as it comes onto the screen and out as it leaves.
+            waveLayers.forEach { $0.opacity = Float(paths?.opacity ?? 0) }
             hasWave = beach.wave != nil
             hasPaths = true
         }

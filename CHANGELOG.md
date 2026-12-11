@@ -41,8 +41,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reach does not always fall: a ball rolls off and bursts, a parasol, a
   deckchair and a surfboard take off spinning and the sand swallows them where
   they land, the ice-cream tricycle drives off the screen, a crab runs a few
-  body widths before it dives. Switching desktops washes a wave over the beach
-  from one edge, which carries off what it passes. The cat wears sunglasses,
+  body widths before it dives. Switching desktops washes a breaking wave over the
+  beach from one edge, its lip curled over a hollow, which carries off what it
+  passes, fades in and out, and falls into foam towards the far edge. The cat wears sunglasses,
   which the season's accessory toggle turns on and off. The intensity step sets how
   many things the beach
   holds and how fast it fills.

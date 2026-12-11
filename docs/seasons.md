@@ -118,9 +118,19 @@ so the southern hemisphere simply gets the northern calendar for now.
 - A desktop switch washes the beach: a wave comes in from one edge or the
   other, at random, and crosses the screen in a second and a half, taking what
   the cat would have taken as it passes, in the same spray, and leaving the sand
-  bare behind it. The beach fills again on its own clock. It is a `Beach.Wave`,
-  drawn by `BeachArt.wave` over the items on two layers of its own, the water
-  and then the foam that rides its crest. `SnowController` already listens for
+  bare behind it. The beach fills again on its own clock. It is a `Beach.Wave`
+  (a front, a heading, a pace) and nothing more: how it looks is drawn from how
+  far across the screen it has got, by `BeachWave`. It is a breaking wave seen
+  from the side, nine tenths of a cat high, which comes in small and barely
+  curled, rises and curls its lip over a hollow, and falls into foam towards the
+  far edge. It fades in and out, so it never pops. Its front is the foot of the
+  wave, the most advanced point of the picture: what the model sweeps there is
+  what the water is about to cover. It is drawn over the items on five layers,
+  deep water, the body with its edge, the pale crest, the foam (on the lip,
+  along the crest, at the foot and in a lace on the sand ahead) and the spray.
+  The foam churns a few times a second with the distance run, not with every
+  frame, so that a wave crossing in a second and a half shimmers instead of
+  strobing. `SnowController` already listens for
   `activeSpaceDidChangeNotification`: `WeatherView.spaceChanged()` sends the wave
   in for the beach, as it drops the bank for the snow.
 - The crabs are not items. They move, so the beach walks them: out of the sand,

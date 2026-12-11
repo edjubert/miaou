@@ -294,25 +294,6 @@ final class BeachArtTests: XCTestCase {
 
     /// The floor is only a floor: a thin strip along the bottom edge, as deep
     /// as the cat asks, and no deeper than a hand's breadth on any screen.
-    /// The wave carries its foam at its crest, above the sand, and the water
-    /// behind it: the foam leads, the sheet follows.
-    func testTheWaveLeadsWithItsFoam() {
-        let ground: CGFloat = 164
-        for front in [CGFloat(120), 300] {
-            let wave = Beach.Wave(front: front, heading: 1, pace: 300)
-            let paths = BeachArt.wave(wave, ground: ground, bottom: 170, height: 33)
-            let water = paths.water.boundingBox, foam = paths.foam.boundingBox
-            XCTAssertEqual(water.maxX, front, accuracy: 0.01, "the water stops at the front")
-            XCTAssertLessThan(water.minX, front - 50, "the sheet drags behind the crest")
-            XCTAssertEqual(water.maxY, 170, accuracy: 0.01, "the water reaches the bottom edge")
-            XCTAssertLessThan(water.minY, ground - 20, "the swell stands over the sand")
-            XCTAssertFalse(foam.isNull, "no foam")
-            XCTAssertGreaterThan(foam.minX, water.minX + 20, "the foam is not ahead of the sheet")
-            XCTAssertLessThanOrEqual(foam.maxX, front + 20, "the foam spills too far ahead")
-            XCTAssertLessThan(foam.minY, ground - 25, "the foam does not ride the crest")
-        }
-    }
-
     func testTheFloorIsAThinStrip() {
         let strip = BeachArt.floor(width: 800, bottom: 600, depth: 8).boundingBox
         XCTAssertEqual(strip.maxY, 600, accuracy: 0.001)

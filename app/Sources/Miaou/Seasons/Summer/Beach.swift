@@ -71,7 +71,7 @@ struct Beach {
     /// Seconds a wave takes to cross the screen, and how high it stands, in
     /// cat heights. Only a desktop switch brings one.
     static let waveTime: CGFloat = 1.6
-    static let waveHeight: CGFloat = 0.55
+    static let waveHeight: CGFloat = 0.9
 
     /// A wave on its way across the beach: the line of its foam, the way it
     /// goes, and the pace it goes at.
