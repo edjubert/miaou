@@ -142,6 +142,20 @@ struct SnowField {
     private var spawnCredit: CGFloat = 0
     /// What falls: snow piles up along the bottom edge, rain only runs down.
     let weather: Weather
+    /// A flower planted by a petal that landed: where, which sprite, and how
+    /// long it has been growing.
+    struct Bloom {
+        let x: CGFloat
+        let variant: Int
+        var age: CGFloat
+    }
+
+    /// The spring bed: grass that grows on its own clock, and the flowers the
+    /// petals plant where they land. It owes nothing to the snow's bank.
+    private(set) var blooms: [Bloom] = []
+    private(set) var grass: CGFloat = 0
+    /// Flowers the bed holds before the oldest starts making room.
+    static let bloomCap = 260
 
     /// How tall the bed may grow, in points. A tall cat ploughs a deeper bed,
     /// so the same weather reads the same against it whatever the pet size.
@@ -150,6 +164,13 @@ struct SnowField {
     init(weather: Weather = .snow, bedHeight: CGFloat = SnowField.deepestDrift) {
         self.weather = weather
         self.bedHeight = bedHeight
+    }
+
+    /// A petal that reached the ground plants a flower there, in its own
+    /// colour. The bed keeps the last few hundred and forgets the rest.
+    private mutating func plant(at x: CGFloat, variant: Int) {
+        if blooms.count >= Self.bloomCap { blooms.removeFirst(blooms.count - Self.bloomCap + 1) }
+        blooms.append(Bloom(x: x, variant: variant, age: 0))
     }
 
     /// A field with an existing bank, so the melt can be exercised without
@@ -221,6 +242,15 @@ struct SnowField {
         let dt = min(max(elapsed, 0), 0.05)
         guard size.width > 0, size.height > 0 else { return }
         let profile = intensity.profile
+        if weather == .petals {
+            // The grass grows on its own: it never waits for a petal. The
+            // petals only plant flowers where they land.
+            grass = min(bedHeight, grass + bedHeight * dt / 90)
+            for index in blooms.indices { blooms[index].age += dt }
+            spawn(by: dt, size: size, intensity: intensity, using: &random)
+            dispatch(by: dt, size: size, profile: intensity.profile, using: &random)
+            return
+        }
         // Rain never settles: there is no bank to fill, clear or melt.
         guard weather.settles else {
             spawn(by: dt, size: size, intensity: intensity, using: &random)
@@ -437,6 +467,15 @@ struct SnowField {
                 flake.x = size.width + 10
             } else if flake.x > size.width + 12 {
                 flake.x = -10
+            }
+            // A petal that reaches the ground plants a flower there.
+            if weather == .petals, flake.kind == .falling, flake.y >= size.height {
+                plant(at: flake.x, variant: flake.variant)
+                continue
+            }
+            if weather == .petals {
+                survivors.append(flake)
+                continue
             }
             // A flake that reaches the snow bank joins it. A drop has no bank
             // to join: it splashes on the edge and is gone.

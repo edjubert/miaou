@@ -676,14 +676,15 @@ final class SnowView: NSView {
                                            bottom: bottom)
         case .petals:
             bankLayer.path = nil
-            let tufts = Self.tufts(heights: heights, columnWidth: column)
+            let tall = field.grass
             for (index, shape) in growthLayers.enumerated() {
-                shape.path = Self.grassPath(heights: heights, columnWidth: column,
+                shape.path = Self.grassPath(height: tall, width: bounds.width,
                                             bottom: bottom, step: growthLayers.count,
                                             offset: index)
             }
             for (index, shape) in bloomLayers.enumerated() {
-                shape.path = Self.flowerPath(tufts: tufts, bottom: bottom, colour: index,
+                shape.path = Self.flowerPath(blooms: field.blooms, tall: tall,
+                                             bottom: bottom, colour: index,
                                              of: bloomLayers.count)
             }
         case .none, .rain:
@@ -742,57 +743,38 @@ final class SnowView: NSView {
         return tufts
     }
 
-    /// The grass runs the whole width: one thin blade per column, leaning a
-    /// little so the fringe does not look combed. Only the flowers keep to
-    /// groves.
-    static func grassPath(heights: [CGFloat], columnWidth: CGFloat, bottom: CGFloat,
+    /// The grass runs the whole width at the height it has grown to on its
+    /// own: one thin blade every two points, each with its own lean and reach.
+    static func grassPath(height: CGFloat, width: CGFloat, bottom: CGFloat,
                           step: Int = 1, offset: Int = 0) -> CGPath {
         let path = CGMutablePath()
-        for (index, height) in heights.enumerated()
-        where height > 0.6 && index % max(1, step) == offset {
-            let base = CGFloat(index) * columnWidth
-            let tall = min(height * 1.4, 15)
-            // Three blades per column, each with its own lean and reach: a
-            // lawn that overlaps itself, not a comb. The numbers come from the
-            // index, so the same tuft looks the same from one frame to the
-            // next instead of flickering.
-            for blade in 0..<3 {
-                let seed = abs(Self.mix(index &* 3 &+ blade)) & 0xFFFF
-                let lean = CGFloat(seed % 23) / 4 - 2.8
-                var reach = tall * (0.35 + CGFloat((seed / 23) % 9) / 10)
-                // One blade in six shoots up, so the fringe has spikes.
-                if seed % 6 == 0 { reach *= 1.45 }
-                let jitter = CGFloat((seed / 7) % 7) / 10 - 0.3
-                let x = base + columnWidth * (blade == 0 ? 0.16 : blade == 1 ? 0.5 : 0.84) + jitter
-                path.move(to: CGPoint(x: x, y: bottom))
-                path.addLine(to: CGPoint(x: x + lean, y: bottom - reach))
-            }
+        guard height > 0.5, width > 0 else { return path }
+        let spacing: CGFloat = 2
+        for (index, _) in stride(from: 0, to: width, by: spacing).enumerated()
+        where index % max(1, step) == offset {
+            let seed = abs(Self.mix(index)) & 0xFFFF
+            let x = CGFloat(index) * spacing
+            let reach = height * (0.55 + CGFloat(seed % 9) / 12)
+            let lean = CGFloat((seed / 9) % 19) / 3 - 3
+            path.move(to: CGPoint(x: x, y: bottom))
+            path.addLine(to: CGPoint(x: x + lean, y: bottom - reach))
         }
         return path
     }
 
-    /// The flowers of the groves: one slot out of `groveEvery` carries them,
-    /// two heads of different shapes and colours, once the tuft is tall
-    /// enough to hide a stem.
-    static func flowerPath(tufts: [Tuft], bottom: CGFloat, colour: Int, of count: Int) -> CGPath {
-        let spread: [CGFloat] = [-7.5, 0.4, 7.6, -3.4, 4.6]
-        let lift: [CGFloat] = [0, 2.8, 0.9, -2.4, 4.2]
-        let sizes: [CGFloat] = [8.5, 7.5, 6.5, 6, 5.5]
+    /// The flowers the petals planted: one head where each petal landed, in
+    /// the colour of that petal, on a stem as tall as the grass.
+    static func flowerPath(blooms: [SnowField.Bloom], tall: CGFloat, bottom: CGFloat,
+                           colour: Int, of count: Int) -> CGPath {
         let path = CGMutablePath()
-        for tuft in tufts
-        where Self.isGrove(tuft.slot) && tuft.height > 2.5 {
-            let tall = min(tuft.height * 1.4, 14)
-            // Two to five heads, so no two groves look alike.
-            let heads = 2 + abs(Self.mix(tuft.slot)) % 4
-            for head in 0..<heads {
-                let pick = (tuft.slot * 5 + head) % max(1, count)
-                guard pick == colour else { continue }
-                let shape = (tuft.slot + head) % 4
-                let x = tuft.x + spread[head]
-                let y = bottom - tall - 2 - lift[head]
-                path.addPath(Self.flower(shape: shape, at: CGPoint(x: x, y: y),
-                                         size: sizes[head]))
-            }
+        let palette = max(1, count)
+        for bloom in blooms where (bloom.variant / 3) % palette == colour {
+            let shape = bloom.variant % 4
+            let grown = min(1, bloom.age / 1.2)
+            let size = 4 + 4 * grown
+            let height = tall * (0.7 + CGFloat(bloom.variant % 5) / 10)
+            let y = bottom - height - size / 2
+            path.addPath(Self.flower(shape: shape, at: CGPoint(x: bloom.x, y: y), size: size))
         }
         return path
     }

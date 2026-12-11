@@ -77,19 +77,20 @@ final class SnowTests: XCTestCase {
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "a splash leaves nothing")
     }
 
-    /// Petals drift down slowly and settle into a bed along the bottom edge.
-    func testPetalsSettleIntoABed() {
-        var field = SnowField(weather: .petals)
-        run(&field, seconds: 30, size: screen, intensity: .snow)
+    /// The spring bed owes nothing to the snow: the grass grows on its own
+    /// clock, and each petal that lands plants a flower where it fell.
+    func testPetalsGrowGrassAndPlantFlowers() {
+        var field = SnowField(weather: .petals, bedHeight: 59)
+        run(&field, seconds: 20, size: screen, intensity: .snow)
         XCTAssertFalse(field.flakes.isEmpty)
-        XCTAssertGreaterThan(field.drift.max() ?? 0, 0.5, "the bed grows")
+        XCTAssertGreaterThan(field.grass, 5, "the grass grows without a petal")
+        XCTAssertFalse(field.blooms.isEmpty, "the petals plant flowers")
+        XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "spring keeps no snow bank")
         XCTAssertEqual(field.puffs, 0, "petals throw nothing up")
-        XCTAssertTrue(Weather.petals.settles)
-        // Grass never melts: the bed holds whatever the petals gave it.
-        let bed = field.drift.max() ?? 0
-        run(&field, seconds: 30, size: screen, intensity: .snow)
-        XCTAssertGreaterThanOrEqual(field.drift.max() ?? 0, bed)
-        XCTAssertFalse(Weather.rain.settles)
+        // The grass stops at the bed height the season asks for.
+        run(&field, seconds: 200, size: screen, intensity: .snow)
+        XCTAssertLessThanOrEqual(field.grass, 59)
+        XCTAssertGreaterThan(field.grass, 50)
     }
 
     func testEachStepIsASupersetOfTheOneBelow() {
