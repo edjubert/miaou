@@ -41,14 +41,15 @@ so the southern hemisphere simply gets the northern calendar for now.
   under.
 - The autumn bed accumulates, it is not painted. The first attempt stacked
   gold, orange and red bands from the crest down, and it read as a bar of mud
-  with a coloured rim. A leaf that lands now adds one block of its own colour,
+  with a coloured rim. A leaf that lands now adds one leaf of its own colour,
   five points tall and as wide as its column, oldest at the bottom, and one
-  layer per colour paints the blocks that colour laid. A column stops at its
+  layer per colour paints the leaves that colour laid. A column stops at its
   ceiling: the oldest leaves are eaten away rather than dropped, so the stack
-  stays short and the heap keeps its shape. The blocks are cut by the snow's
-  heaped profile taken through three rounds of the average, so the bed lies as
-  one lit of leaves with a soft crest instead of a row of spikes, and the
-  corners are rounded so no seam shows between neighbours.
+  stays short and the heap keeps its shape. Each row is drawn as a blade, an
+  almond turned a little off the vertical so a heap of them never lines up, and
+  the blades are cut by the snow's heaped profile taken through three rounds of
+  the average, so the bed lies as one lit of leaves with a soft crest instead
+  of a row of spikes.
 - The autumn rain does not join the bed, it plops on it: a drop that reaches
   the ground throws the same short-lived droplets as the April showers and is
   gone. Rain comes with the third step and above: the two softest keep only the

@@ -803,6 +803,26 @@ final class SnowView: NSView {
         }
     }
 
+    /// One blade of the leaf bed: an almond pointed at both ends, turned a
+    /// little off the vertical so a heap of them never lines up.
+    static func leafBlade(in rect: CGRect, tilt: CGFloat) -> CGPath {
+        let blade = CGMutablePath()
+        let waist = rect.width / 2
+        blade.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        blade.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.maxY),
+                           control: CGPoint(x: rect.midX + waist, y: rect.midY))
+        blade.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.minY),
+                           control: CGPoint(x: rect.midX - waist, y: rect.midY))
+        blade.closeSubpath()
+        guard tilt != 0 else { return blade }
+        let turn = CGAffineTransform(translationX: rect.midX, y: rect.midY)
+            .rotated(by: tilt)
+            .translatedBy(x: -rect.midX, y: -rect.midY)
+        let turned = CGMutablePath()
+        turned.addPath(blade, transform: turn)
+        return turned
+    }
+
     /// The bank along the bottom edge: a filled silhouette of the height
     /// field, restricted to the columns that hold snow. A path across the
     /// whole width would draw a hairline over the entire screen as soon as
@@ -840,19 +860,20 @@ final class SnowView: NSView {
                     let x = CGFloat(slot) * column
                     let crest = bottom - (slot < heights.count ? heights[slot] : 0)
                     var y = bottom
-                    for row in columnRows {
+                    for (depth, row) in columnRows.enumerated() {
                         let top = y - row.height
                         if y <= crest { break }
                         if row.tint == index, row.height > 0 {
-                            // One block of the bed, as wide as its column and
-                            // cut by the crest, with corners soft enough to
-                            // meet its neighbours without a seam.
+                            // A leaf of the bed, as wide as its column and cut
+                            // by the crest. A heap of blades, tilted a little
+                            // each time, reads as leaves rather than as courses
+                            // of bricks.
                             let visible = max(top, crest)
-                            let clump = CGRect(x: x - 0.4, y: visible - 0.2,
-                                               width: column + 0.8,
-                                               height: y - visible + 0.4)
-                            path.addRoundedRect(in: clump, cornerWidth: 1.4,
-                                                cornerHeight: min(1.4, clump.height / 2))
+                            let blade = CGRect(x: x - 0.7, y: visible - 0.6,
+                                               width: column + 1.4,
+                                               height: y - visible + 1.2)
+                            let tilt = CGFloat((slot &* 7 &+ depth &* 5) % 9 - 4) * 0.06
+                            path.addPath(Self.leafBlade(in: blade, tilt: tilt))
                         }
                         y = top
                     }

@@ -189,7 +189,7 @@ the screen and a crab that runs before it dives, a wave washing the beach when
 the desktop changes, and the cat itself in sunglasses) and autumn (leaves in
 five colours, from gold to red, turning on their own axis, mixed with a light
 rain whose drops plop where they land, settling into a thin bed where each
-leaf adds a block of its own colour, the rain only from the third step up); the other
+leaf comes to rest in its own colour, the rain only from the third step up); the other
 windows are
 declared and shown as "not drawn yet".
 The full calendar and the plan are in
