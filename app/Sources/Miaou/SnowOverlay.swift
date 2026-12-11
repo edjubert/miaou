@@ -774,8 +774,9 @@ final class SnowView: NSView {
             let shape = bloom.variant % 4
             let grown = min(1, bloom.age / 1.2)
             let size = 4 + 4 * grown
-            let height = tall * (0.7 + CGFloat(bloom.variant % 5) / 10)
-            let y = bottom - height - size / 2
+            // The whole flower stays under the bed height, head included.
+            let height = min(tall - size / 2, tall * (0.7 + CGFloat(bloom.variant % 5) / 10))
+            let y = bottom - max(0, height) - size / 2
             path.addPath(Self.flower(shape: shape, at: CGPoint(x: bloom.x, y: y), size: size))
         }
         return path

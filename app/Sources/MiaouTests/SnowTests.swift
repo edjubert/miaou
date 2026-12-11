@@ -83,7 +83,7 @@ final class SnowTests: XCTestCase {
         var field = SnowField(weather: .petals, bedHeight: 59)
         run(&field, seconds: 20, size: screen, intensity: .snow)
         XCTAssertFalse(field.flakes.isEmpty)
-        XCTAssertGreaterThan(field.grass, 5, "the grass grows without a petal")
+        XCTAssertGreaterThan(field.grass, 1.5, "the grass grows without a petal")
         XCTAssertFalse(field.blooms.isEmpty, "the petals plant flowers")
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "spring keeps no snow bank")
         XCTAssertEqual(field.puffs, 0, "petals throw nothing up")
@@ -104,7 +104,7 @@ final class SnowTests: XCTestCase {
         // The grass stops at the bed height the season asks for.
         run(&field, seconds: 200, size: screen, intensity: .snow)
         XCTAssertLessThanOrEqual(field.grass, 59)
-        XCTAssertGreaterThan(field.grass, 50)
+        XCTAssertGreaterThan(field.grass, 25)
     }
 
     func testEachStepIsASupersetOfTheOneBelow() {

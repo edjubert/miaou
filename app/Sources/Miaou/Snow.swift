@@ -289,7 +289,8 @@ struct SnowField {
         if weather == .petals {
             // The grass grows on its own: it never waits for a petal. The
             // petals only plant flowers where they land.
-            grass = min(bedHeight, grass + bedHeight * dt / 90)
+            // Slow on purpose: the bed takes minutes to fill, not seconds.
+            grass = min(bedHeight, grass + bedHeight * dt / 450)
             for index in blooms.indices { blooms[index].age += dt }
             fitCut(to: size)
             for index in cut.indices { cut[index] = min(1, cut[index] + dt * Self.regrowRate) }
