@@ -87,6 +87,20 @@ final class SnowTests: XCTestCase {
         XCTAssertFalse(field.blooms.isEmpty, "the petals plant flowers")
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "spring keeps no snow bank")
         XCTAssertEqual(field.puffs, 0, "petals throw nothing up")
+        // The cat mows a gap, and the grass grows back behind it.
+        var mowed = SnowField(weather: .petals, bedHeight: 59)
+        run(&mowed, seconds: 40, size: screen, intensity: .snow)
+        let before = mowed.grassLeft(at: 400)
+        var mowRandom = Seeded(state: 7)
+        mowed.advance(by: 1 / 30, size: screen, intensity: .snow,
+                      obstacles: [CGRect(x: 380, y: screen.height - 20, width: 40, height: 20)],
+                      using: &mowRandom)
+        XCTAssertLessThan(mowed.grassLeft(at: 400), before, "the cat cuts the grass")
+        var regrowRandom = Seeded(state: 9)
+        for _ in 0..<60 {
+            mowed.advance(by: 1 / 30, size: screen, intensity: .snow, using: &regrowRandom)
+        }
+        XCTAssertGreaterThan(mowed.grassLeft(at: 400), 0.3, "the grass grows back")
         // The grass stops at the bed height the season asks for.
         run(&field, seconds: 200, size: screen, intensity: .snow)
         XCTAssertLessThanOrEqual(field.grass, 59)

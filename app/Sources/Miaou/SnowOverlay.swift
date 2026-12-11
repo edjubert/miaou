@@ -680,7 +680,8 @@ final class SnowView: NSView {
             for (index, shape) in growthLayers.enumerated() {
                 shape.path = Self.grassPath(height: tall, width: bounds.width,
                                             bottom: bottom, step: growthLayers.count,
-                                            offset: index)
+                                            offset: index,
+                                            left: { field.grassLeft(at: $0) })
             }
             for (index, shape) in bloomLayers.enumerated() {
                 shape.path = Self.flowerPath(blooms: field.blooms, tall: tall,
@@ -746,7 +747,8 @@ final class SnowView: NSView {
     /// The grass runs the whole width at the height it has grown to on its
     /// own: one thin blade every two points, each with its own lean and reach.
     static func grassPath(height: CGFloat, width: CGFloat, bottom: CGFloat,
-                          step: Int = 1, offset: Int = 0) -> CGPath {
+                          step: Int = 1, offset: Int = 0,
+                          left: (CGFloat) -> CGFloat = { _ in 1 }) -> CGPath {
         let path = CGMutablePath()
         guard height > 0.5, width > 0 else { return path }
         let spacing: CGFloat = 2
@@ -754,7 +756,7 @@ final class SnowView: NSView {
         where index % max(1, step) == offset {
             let seed = abs(Self.mix(index)) & 0xFFFF
             let x = CGFloat(index) * spacing
-            let reach = height * (0.55 + CGFloat(seed % 9) / 12)
+            let reach = height * (0.55 + CGFloat(seed % 9) / 12) * left(x)
             let lean = CGFloat((seed / 9) % 19) / 3 - 3
             path.move(to: CGPoint(x: x, y: bottom))
             path.addLine(to: CGPoint(x: x + lean, y: bottom - reach))

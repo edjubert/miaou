@@ -156,6 +156,10 @@ struct SnowField {
     private(set) var grass: CGFloat = 0
     /// Flowers the bed holds before the oldest starts making room.
     static let bloomCap = 260
+    /// How much grass is left, column by column: the cat and the pointer cut
+    /// it to nothing, and it grows back at this rate.
+    private(set) var cut: [CGFloat] = []
+    static let regrowRate: CGFloat = 0.22
 
     /// How tall the bed may grow, in points. A tall cat ploughs a deeper bed,
     /// so the same weather reads the same against it whatever the pet size.
@@ -171,18 +175,43 @@ struct SnowField {
     /// its own clock.
     private mutating func mow(obstacles: [CGRect], size: CGSize,
                               using random: inout some RandomNumberGenerator) {
-        guard !obstacles.isEmpty, !blooms.isEmpty else { return }
+        guard !obstacles.isEmpty, !blooms.isEmpty || !cut.isEmpty else { return }
         for obstacle in obstacles {
             guard obstacle.maxY > size.height - Self.trailReach else { continue }
             for bloom in blooms where obstacle.minX <= bloom.x && bloom.x <= obstacle.maxX {
                 lift(1, at: CGPoint(x: bloom.x, y: size.height), using: &random)
             }
             blooms.removeAll { obstacle.minX <= $0.x && $0.x <= obstacle.maxX }
+            // The grass is cut too, and grows back on its own.
+            for index in cut.indices {
+                let x = (CGFloat(index) + 0.5) * Self.columnWidth
+                guard obstacle.minX - Self.columnWidth <= x,
+                      x <= obstacle.maxX + Self.columnWidth, cut[index] > 0.2 else { continue }
+                cut[index] = 0
+                lift(0.6, at: CGPoint(x: x, y: size.height), using: &random)
+            }
         }
     }
 
     /// A petal that reached the ground plants a flower there, in its own
     /// colour. The bed keeps the last few hundred and forgets the rest.
+    /// The grass left at `x`, from 0 where it was just cut to 1 where it
+    /// stands.
+    func grassLeft(at x: CGFloat) -> CGFloat {
+        guard !cut.isEmpty else { return 1 }
+        let index = min(cut.count - 1, max(0, Int(x / Self.columnWidth)))
+        return cut[index]
+    }
+
+    private mutating func fitCut(to size: CGSize) {
+        let columns = max(1, Int(ceil(size.width / Self.columnWidth)))
+        if cut.count != columns {
+            var resized = Array(repeating: CGFloat(1), count: columns)
+            for index in 0..<min(columns, cut.count) { resized[index] = cut[index] }
+            cut = resized
+        }
+    }
+
     private mutating func plant(at x: CGFloat, variant: Int) {
         if blooms.count >= Self.bloomCap { blooms.removeFirst(blooms.count - Self.bloomCap + 1) }
         blooms.append(Bloom(x: x, variant: variant, age: 0))
@@ -262,6 +291,8 @@ struct SnowField {
             // petals only plant flowers where they land.
             grass = min(bedHeight, grass + bedHeight * dt / 90)
             for index in blooms.indices { blooms[index].age += dt }
+            fitCut(to: size)
+            for index in cut.indices { cut[index] = min(1, cut[index] + dt * Self.regrowRate) }
             spawn(by: dt, size: size, intensity: intensity, using: &random)
             dispatch(by: dt, size: size, profile: intensity.profile, using: &random)
             mow(obstacles: obstacles, size: size, using: &random)
