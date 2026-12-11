@@ -19,7 +19,7 @@ so the southern hemisphere simply gets the northern calendar for now.
 | Mar 20 → Apr 30 | April showers | Rain falling in streaks, no accumulation, a small splash where each drop lands and where the pointer touches the bottom edge | Umbrella | yes |
 | May 1 → Jun 20 | Spring | Petals falling, settling into a bed of grass and flowers | Flower crown | yes |
 | Jun 21 → Sep 21 | Summer | A thin strip of sand along the bottom, where sandcastles (up to the height of the cat, a plastic bucket or shovel beside some), parasols, deckchairs, surfboards, beach balls, seashells and ice-cream tricycles appear at random, and beach huts painted like the ones on the Île d'Oléron, and crabs scuttle across; the cat and the pointer sweep away what they cross, in a spray of sand, though a ball rolls off and bursts, a parasol, a deckchair and a surfboard fly away, the tricycle drives off the screen and a crab runs before it dives. Switching desktops washes a wave over it | Sunglasses | yes |
-| Sep 22 → Oct 23 | Autumn | Leaves in five colours, from gold to red, falling and turning on their own axis, mixed with a light rain whose drops plop where they land and settle into a thin bed mottled with the colour of the leaf that fell | None | yes |
+| Sep 22 → Oct 23 | Autumn | Leaves in five colours, from gold to red, bigger and faster than the spring petals, turning on their own axis, mixed with a light rain whose drops plop where they land, and settling into a thin bed of leaf pixels, each cell the colour of the leaf that fell there | None | yes |
 | Oct 24 → Oct 31 | Halloween | Zombies crawling out of the bottom edge, bats flying, spider webs | Green cat | no |
 
 ## Decisions taken
@@ -41,18 +41,21 @@ so the southern hemisphere simply gets the northern calendar for now.
   under.
 - The autumn bed accumulates, it is not painted. The first attempt stacked
   gold, orange and red bands from the crest down, and it read as a bar of mud
-  with a coloured rim. A leaf that lands now lays a row of its own colour, a
-  point or two thick, on the five columns it covers, oldest at the bottom, and
-  one layer per colour paints the rectangles that colour laid. A column stops
-  at its ceiling: the oldest leaves are eaten away rather than dropped, so the
-  stack stays short and the heap keeps its shape. A row is drawn as a clump
-  with soft corners, a hair wider than its column, so neither the rows nor the
-  columns show a seam and the heap does not read as bricks.
+  with a coloured rim. A leaf that lands now adds one block of its own colour,
+  five points tall and as wide as its column, oldest at the bottom, and one
+  layer per colour paints the blocks that colour laid. A column stops at its
+  ceiling: the oldest leaves are eaten away rather than dropped, so the stack
+  stays short and the heap keeps its shape. The blocks are cut by the snow's
+  heaped profile taken through three rounds of the average, so the bed lies as
+  one lit of leaves with a soft crest instead of a row of spikes, and the
+  corners are rounded so no seam shows between neighbours.
 - The autumn rain does not join the bed, it plops on it: a drop that reaches
   the ground throws the same short-lived droplets as the April showers and is
-  gone. A droplet is water, so it keeps the plain grain instead of being drawn
-  as a leaf. What the cat or the pointer sweeps off the bed goes up as bits of
-  leaves, in the colours they had in the heap.
+  gone. Rain comes with the third step and above: the two softest keep only the
+  leaves. A droplet is water, so it keeps the plain grain instead of being drawn
+  as a leaf. The cat ploughs the leaf bed as it ploughs the snow: it takes the
+  cells it crosses, top first, and what it takes goes up as bits of leaves in
+  the colours they had in the heap.
 - The spring bed is not a snow bank. The petals grow tufts of grass, one
   every four columns, and only one tuft in three carries flowers, in groves of
   two heads: four shapes and four colours, picked from the tuft's index so the

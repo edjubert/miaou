@@ -143,8 +143,12 @@ struct SnowField {
     /// Colours of the leaves, gold to red: `SnowView.leafColours` holds the
     /// matching palette.
     static let leafColours = 5
-    /// One layer of leaves in a column: how thick it lies, and which colour.
-    /// A leaf that lands lays its own row, it does not repaint the column.
+    /// Size of one leaf block on the bed, in points: a leaf that lands adds a
+    /// single block of its own colour, it does not repaint a column. The block
+    /// spans its whole column and is as tall as a leaf is big, which is coarse
+    /// enough to keep the heap smooth instead of spiky.
+    static let leafCell: CGFloat = 5
+    /// One block of the bed: how thick it lies, and which colour.
     struct LeafRow {
         var height: CGFloat
         var tint: Int
@@ -306,8 +310,6 @@ struct SnowField {
     /// A petal weighs more than a flake of the same size in the bed: the
     /// grass grows visibly in a minute instead of a quarter of an hour.
     static let petalMass: CGFloat = 6.5
-    /// A leaf lies thin on the ground: the bed fills slowly and stays shallow.
-    static let leafMass: CGFloat = 2.2
     /// Height of the band along the bottom edge where the pointer touches the
     /// ground and rain splashes.
     static let splashBand: CGFloat = 48
@@ -364,9 +366,10 @@ struct SnowField {
         dispatch(by: dt, size: size, profile: profile, using: &random)
         clear(obstacles: obstacles, size: size, using: &random)
         collapse(by: dt)
-        // Grass does not melt: the bed only grows while the season lasts, and
-        // a desktop change still clears it. Snow keeps its slow melt.
-        if weather != .petals { melt(by: dt) }
+        // Grass and leaves do not melt: those beds only grow while the season
+        // lasts, and a desktop change still clears them. Snow keeps its slow
+        // melt.
+        if weather != .petals, weather != .leaves { melt(by: dt) }
     }
 
     /// The cat walks through the bank: it clears the snow under itself and
@@ -385,6 +388,12 @@ struct SnowField {
                 let factor = min(1, outside / Self.trailRamp)
                 let removed = drift[column] * (1 - factor)
                 drift[column] *= factor
+                // The leaf bed is its rows: a paw takes the top ones, the way
+                // it takes the top of the heap.
+                if weather == .leaves {
+                    wipeRows(ofColumn: column, to: drift[column])
+                    drift[column] = rows[column].reduce(0) { $0 + $1.height }
+                }
                 // The snow that leaves the bank is thrown in the air, not
                 // deleted: it comes back down and fades.
                 guard removed > 0.25, liftLeft > 0, puffs < Self.puffCap else { continue }
@@ -534,9 +543,11 @@ struct SnowField {
         spawnCredit += (CGFloat(target) / 6) * dt
         while spawnCredit >= 1, flakes.count - puffs < target {
             spawnCredit -= 1
-            // Autumn rains on its leaves: one particle in three is a drop,
-            // which runs down the screen instead of settling.
-            if weather == .leaves, Bool.random(using: &random) {
+            // Autumn rains on its leaves: one particle in two is a drop,
+            // which runs down the screen instead of settling. The two softest
+            // steps only have leaves.
+            if weather == .leaves, intensity.rawValue >= SnowIntensity.snow.rawValue,
+               Bool.random(using: &random) {
                 flakes.append(Snowflake(
                     kind: .drop,
                     x: CGFloat.random(in: 0...size.width, using: &random),
@@ -556,9 +567,12 @@ struct SnowField {
                 y: -8,
                 radius: rain ? .random(in: 0.7...1.5, using: &random)
                         : petals ? .random(in: 2.4...4.4, using: &random)
-                        : weather == .leaves ? .random(in: 3.4...5.8, using: &random)
+                        : weather == .leaves ? .random(in: 4.6...7.8, using: &random)
                                  : .random(in: 1.4...3.4, using: &random),
+                // A leaf is heavier than a petal: it falls faster, though it
+                // still drifts.
                 fallSpeed: rain ? .random(in: 195...350, using: &random)
+                          : weather == .leaves ? .random(in: 70...125, using: &random)
                           : drifting ? .random(in: 28...70, using: &random)
                                    : .random(in: 45...130, using: &random),
                 swayPhase: CGFloat.random(in: 0...(2 * .pi), using: &random),
@@ -673,19 +687,17 @@ struct SnowField {
     /// its radius: a screen-wide bank would never show otherwise.
     private mutating func bury(_ flake: Snowflake) {
         let index = min(drift.count - 1, max(0, Int(flake.x / Self.columnWidth)))
-        let mass = flake.radius
-            * (weather == .petals ? Self.petalMass : weather == .leaves ? Self.leafMass : 1.6)
+        let mass = flake.radius * (weather == .petals ? Self.petalMass : 1.6)
         let weights: [CGFloat] = [0.15, 0.2, 0.3, 0.2, 0.15]
-        // A leaf that lands lays a row of its own colour on every column it
-        // covers: the heap accumulates leaves instead of changing colour.
-        if weather == .leaves {
+        // A leaf that lands adds one pixel of its own colour to the bed: the
+        // heap grows cell by cell instead of being repainted. The rows are the
+        // bed, so the drift follows what they add up to.
+        if weather == .leaves, rows.indices.contains(index) {
             let tint = abs(flake.variant) / 2 % Self.leafColours
-            for (offset, weight) in weights.enumerated() {
-                let column = index + offset - 2
-                guard rows.indices.contains(column) else { continue }
-                rows[column].append(LeafRow(height: mass * weight, tint: tint))
-                trimRows(ofColumn: column)
-            }
+            rows[index].append(LeafRow(height: Self.leafCell, tint: tint))
+            trimRows(ofColumn: index)
+            drift[index] = rows[index].reduce(0) { $0 + $1.height }
+            return
         }
         for (offset, weight) in weights.enumerated() {
             let column = index + offset - 2
@@ -721,6 +733,21 @@ struct SnowField {
         guard excess > 0 else { return }
         rows[column][0].height -= excess
         if rows[column][0].height <= 0 { rows[column].removeFirst() }
+    }
+
+    /// Takes the bed down to `height`: the newest rows go first, the way a paw
+    /// crossing the heap takes what lies on top.
+    private mutating func wipeRows(ofColumn column: Int, to height: CGFloat) {
+        var total = rows[column].reduce(0) { $0 + $1.height }
+        while total > height, let top = rows[column].last {
+            if total - top.height >= height {
+                rows[column].removeLast()
+                total -= top.height
+            } else {
+                rows[column][rows[column].count - 1].height -= (total - height)
+                total = height
+            }
+        }
     }
 
     /// A desktop switch washes the beach: the wave sends in from one edge

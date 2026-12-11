@@ -51,9 +51,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it falls, and a light rain falls with them. A drop that reaches the bottom
   plops on the bed and throws a few droplets that die out, like the April
   showers. The leaves settle into a thin bed along the destination edge, where
-  each one lays a row of its own colour on the columns it covers, so the heap
-  accumulates as mixed leaves and not as a bar of mud. What the cat sweeps off
-  the bed flies up in the colours of the leaves it lifted.
+  each one adds a block of its own colour where it falls, so the heap
+  accumulates as mixed leaves and not as a bar of mud. The blocks are cut by the
+  heaped profile the snow uses, so the bed lies as one lit of leaves with a soft
+  crest. The leaves are bigger and fall faster than the spring petals, the rain
+  only comes from the third step up, and the cat ploughs the bed as it ploughs
+  the snow: what it crosses goes, and flies up in the colours of the leaves it
+  lifted.
 - A development switch to force a season: `MIAOU_SEASON` in any build, or
   `seasonDevOverride` behind `-DSEASON_DEV` (`make -C app dev`).
 

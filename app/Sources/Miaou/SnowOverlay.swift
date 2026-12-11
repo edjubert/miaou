@@ -808,7 +808,9 @@ final class SnowView: NSView {
     /// whole width would draw a hairline over the entire screen as soon as
     /// one flake lands.
     private func updateBank() {
-        let heights = smoothedDrift()
+        // A bed of leaves lies in soft mounds, not in the columns it was built
+        // from: its crest takes three rounds of the average, the snow one.
+        let heights = smoothedDrift(passes: weather == .leaves ? 3 : 1)
         let column = SnowField.columnWidth
         let bottom = bounds.height
         if weather != .beach { beachLayers.clear() }
@@ -828,26 +830,29 @@ final class SnowView: NSView {
             bankLayer.fillColor = Self.leafBed
             bankLayer.path = Self.bankPath(heights: heights, columnWidth: column,
                                            bottom: bottom)
-            // The bed is the rows of leaves themselves: one path per colour,
-            // each made of the rows that colour laid, so the heap accumulates
-            // strata instead of being repainted.
-            bankLayer.path = nil
+            // A bed, not a row of spikes: the silhouette is the smooth heaped
+            // profile the snow uses, and the blocks of leaves that fell fill it
+            // up to that surface, so the heap keeps one crest.
             let rows = field.rows
             for (index, shape) in leafBandLayers.enumerated() {
                 let path = CGMutablePath()
                 for (slot, columnRows) in rows.enumerated() {
                     let x = CGFloat(slot) * column
+                    let crest = bottom - (slot < heights.count ? heights[slot] : 0)
                     var y = bottom
                     for row in columnRows {
                         let top = y - row.height
+                        if y <= crest { break }
                         if row.tint == index, row.height > 0 {
-                            // A clump with soft corners, overlapped by a hair
-                            // so two rows and two columns meet without a seam
-                            // and the heap does not read as bricks.
-                            let clump = CGRect(x: x - 0.5, y: top - 0.2,
-                                               width: column + 1, height: row.height + 0.6)
-                            path.addRoundedRect(in: clump, cornerWidth: 2,
-                                                cornerHeight: min(1.6, clump.height / 2))
+                            // One block of the bed, as wide as its column and
+                            // cut by the crest, with corners soft enough to
+                            // meet its neighbours without a seam.
+                            let visible = max(top, crest)
+                            let clump = CGRect(x: x - 0.4, y: visible - 0.2,
+                                               width: column + 0.8,
+                                               height: y - visible + 0.4)
+                            path.addRoundedRect(in: clump, cornerWidth: 1.4,
+                                                cornerHeight: min(1.4, clump.height / 2))
                         }
                         y = top
                     }
@@ -1065,12 +1070,14 @@ final class SnowView: NSView {
 
     /// Neighbouring columns averaged, so the crest curves instead of
     /// stepping one column at a time.
-    private func smoothedDrift() -> [CGFloat] {
-        let raw = field.drift
-        guard raw.count > 2 else { return raw }
-        var smoothed = raw
-        for index in 1..<(raw.count - 1) {
-            smoothed[index] = (raw[index - 1] + 2 * raw[index] + raw[index + 1]) / 4
+    private func smoothedDrift(passes: Int = 1) -> [CGFloat] {
+        var smoothed = field.drift
+        guard smoothed.count > 2 else { return smoothed }
+        for _ in 0..<passes {
+            let raw = smoothed
+            for index in 1..<(raw.count - 1) {
+                smoothed[index] = (raw[index - 1] + 2 * raw[index] + raw[index + 1]) / 4
+            }
         }
         return smoothed
     }

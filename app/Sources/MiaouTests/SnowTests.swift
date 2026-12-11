@@ -93,12 +93,69 @@ final class SnowTests: XCTestCase {
         XCTAssertFalse(laid.isEmpty, "the bed is laid in rows")
         XCTAssertTrue(laid.allSatisfy { (0..<SnowField.leafColours).contains($0.tint) })
         XCTAssertGreaterThan(Set(laid.map(\.tint)).count, 1, "the bed is not one tone")
+        XCTAssertTrue(laid.allSatisfy { abs($0.height - SnowField.leafCell) < 0.001 },
+                      "a leaf adds one pixel, not a row")
         XCTAssertTrue(field.rows.contains { Set($0.map(\.tint)).count > 1 },
                       "a column stacks rows of different colours")
         for (column, columnRows) in field.rows.enumerated() {
             let total = columnRows.reduce(0) { $0 + $1.height }
             XCTAssertLessThanOrEqual(total, field.ceiling(forColumn: column) + 0.01,
                                      "column \(column) stays under its ceiling")
+        }
+    }
+
+    /// A leaf is bigger than a petal and falls faster, though it still drifts.
+    func testTheLeavesAreBiggerAndFasterThanThePetals() {
+        var leaves = SnowField(weather: .leaves)
+        run(&leaves, seconds: 6, size: screen, intensity: .snow)
+        var petals = SnowField(weather: .petals)
+        run(&petals, seconds: 6, size: screen, intensity: .snow)
+        let falling = { (field: SnowField) in field.flakes.filter { $0.kind == .falling } }
+        XCTAssertFalse(falling(leaves).isEmpty)
+        XCTAssertFalse(falling(petals).isEmpty)
+        let leafRadius = falling(leaves).map(\.radius).reduce(0, +)
+            / CGFloat(falling(leaves).count)
+        let petalRadius = falling(petals).map(\.radius).reduce(0, +)
+            / CGFloat(falling(petals).count)
+        XCTAssertGreaterThan(leafRadius, petalRadius, "a leaf is bigger than a petal")
+        let leafSpeed = falling(leaves).map(\.fallSpeed).reduce(0, +)
+            / CGFloat(falling(leaves).count)
+        let petalSpeed = falling(petals).map(\.fallSpeed).reduce(0, +)
+            / CGFloat(falling(petals).count)
+        XCTAssertGreaterThan(leafSpeed, petalSpeed, "a leaf falls faster than a petal")
+    }
+
+    /// The two softest steps only have leaves: rain comes with the third step
+    /// and above, like the reference snowfall.
+    func testTheLeavesRainOnlyFromTheThirdStep() {
+        for step in SnowIntensity.allCases {
+            var field = SnowField(weather: .leaves)
+            run(&field, seconds: 8, size: screen, intensity: step)
+            let drops = field.flakes.count { $0.kind == .drop }
+            if step.rawValue >= SnowIntensity.snow.rawValue {
+                XCTAssertGreaterThan(drops, 0, "step \(step.rawValue) rains")
+            } else {
+                XCTAssertEqual(drops, 0, "step \(step.rawValue) keeps only leaves")
+            }
+        }
+    }
+
+    /// The leaf bed is its rows, and the cat ploughs it like the snow: what it
+    /// crosses goes, rows and drift alike, and the two stay in step.
+    func testTheCatPloughsTheLeafBed() {
+        var field = SnowField(weather: .leaves)
+        run(&field, seconds: 40, size: screen, intensity: .snow)
+        let fullest = field.drift.indices.max { field.drift[$0] < field.drift[$1] } ?? 0
+        XCTAssertGreaterThan(field.drift[fullest], 0.5, "the leaves pile up")
+        let centre = (CGFloat(fullest) + 0.5) * SnowField.columnWidth
+        let trail = CGRect(x: centre - 40, y: screen.height - 20, width: 80, height: 20)
+        run(&field, seconds: 0.4, size: screen, intensity: .snow, obstacles: [trail])
+        XCTAssertEqual(field.drift[fullest], 0, accuracy: 0.01, "the cat clears the bed")
+        XCTAssertTrue(field.rows[fullest].isEmpty, "and its rows with it")
+        for column in field.drift.indices {
+            let stacked = field.rows[column].reduce(0) { $0 + $1.height }
+            XCTAssertEqual(field.drift[column], stacked, accuracy: 0.01,
+                           "rows and drift stay in step")
         }
     }
 
