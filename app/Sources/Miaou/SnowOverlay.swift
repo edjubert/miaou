@@ -538,11 +538,9 @@ final class SnowView: NSView {
     /// happens when the variant really changes.
     private var spriteVariants: [Int] = []
     private let bankLayer = CAShapeLayer()
-    /// The bed is snow white, or the leaves that fell: a russet base, mottled
-    /// by one band per colour of leaf, so the heap reads as leaves and not as
-    /// a bar of mud.
+    /// The snow bank is snow white. The leaf bed has no base of its own: the
+    /// leaves drawn over it are the bed.
     private static let snowBed = CGColor(red: 0.988, green: 0.992, blue: 1, alpha: 0.95)
-    private static let leafBed = CGColor(red: 0.55, green: 0.28, blue: 0.12, alpha: 0.95)
     /// The colours the leaves come in, gold to red through the oranges: the
     /// falling sprites draw with it, and the bed takes the colour of the leaf
     /// that landed. `SnowField.leafColours` counts the same palette.
@@ -861,12 +859,10 @@ final class SnowView: NSView {
             stemLayer.path = nil
             growthLayers.forEach { $0.path = nil }
             bloomLayers.forEach { $0.path = nil }
-            bankLayer.fillColor = Self.leafBed
-            bankLayer.path = Self.bankPath(heights: heights, columnWidth: column,
-                                           bottom: bottom)
-            // A bed, not a row of spikes: the silhouette is the smooth heaped
-            // profile the snow uses, and the blocks of leaves that fell fill it
-            // up to that surface, so the heap keeps one crest.
+            // No bed underneath: the leaves are the bed, and they are cut by
+            // the smooth heaped profile the snow uses so the heap keeps one
+            // crest instead of a row of spikes.
+            bankLayer.path = nil
             let rows = field.rows
             for (index, shape) in leafBandLayers.enumerated() {
                 let path = CGMutablePath()
@@ -877,25 +873,29 @@ final class SnowView: NSView {
                     for (depth, row) in columnRows.enumerated() {
                         let top = y - row.height
                         if y <= crest { break }
-                        if row.tint == index, row.height > 0 {
-                            // Seven leaves for the one that fell, half again
-                            // as big as a leaf in the air: they spill over the
-                            // column and over each other, the way a heap lies.
+                        if row.height > 0 {
+                            // Five leaves for the one that fell, half again as
+                            // big as a leaf in the air, and each of them in the
+                            // colour next to the one that landed: they spill
+                            // over the column and over each other, the way a
+                            // heap lies.
                             let visible = max(top, crest)
                             let centre = (visible + y) / 2
                             let size = CGSize(width: (column + 3.2) * 1.5,
                                               height: (y - visible + 1.6) * 1.5)
-                            for blade in 0..<7 {
+                            for blade in 0..<5 {
+                                let colour = (row.tint + blade) % Self.leafColours.count
+                                guard colour == index else { continue }
                                 let spread = CGFloat((slot &* 13 &+ depth &* 7
                                                       &+ blade &* 5) % 7) * 0.4 - 1.2
                                 let frame = CGRect(
                                     x: x + column / 2 - size.width / 2
-                                        + CGFloat(blade - 3) * 2.8 + spread,
+                                        + CGFloat(blade - 2) * 3.6 + spread,
                                     y: centre - size.height / 2
-                                        + CGFloat(blade % 3 - 1) * 1.1 + spread * 0.5,
+                                        + CGFloat(blade % 3 - 1) * 1.2 + spread * 0.5,
                                     width: size.width, height: size.height)
                                 let tilt = CGFloat((slot &* 7 &+ depth &* 5
-                                                    &+ blade &* 3) % 9 - 4) * 0.09
+                                                    &+ blade &* 3) % 9 - 4) * 0.1
                                 path.addPath(Self.leafBlade(in: frame,
                                                             shape: (row.shape + blade) % 2,
                                                             tilt: tilt))
