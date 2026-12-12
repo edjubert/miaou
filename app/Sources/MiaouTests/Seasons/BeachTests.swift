@@ -767,13 +767,21 @@ final class BeachTests: XCTestCase {
     /// sprites. Another season wipes it all away.
     func testTheViewDrawsTheBeachThenClearsItForAnotherSeason() throws {
         let size = CGSize(width: 900, height: 120)
-        let view = WeatherView(frame: CGRect(origin: .zero, size: size), intensity: .snow,
-                            weather: .beach, bedHeight: 20)
-        let shell = try XCTUnwrap(layer(of: view, filledWith: BeachArt.crabShell))
+        // The kinds come at random, and a beach holds a handful of them: one may have no
+        // castle in a minute and a half, so a few beaches are tried.
+        var view: WeatherView!
+        var shell: CAShapeLayer!
         var sawCrab = false
-        for _ in 0..<(30 * 100) {
-            view.advance(by: 1 / 30)
-            if let path = shell.path, !path.boundingBox.isNull { sawCrab = true }
+        for _ in 0..<12 {
+            view = WeatherView(frame: CGRect(origin: .zero, size: size), intensity: .snow,
+                               weather: .beach, bedHeight: 20)
+            shell = try XCTUnwrap(layer(of: view, filledWith: BeachArt.crabShell))
+            let sand = try XCTUnwrap(layer(of: view, filledWith: BeachArt.lightSand))
+            for _ in 0..<(30 * 100) {
+                view.advance(by: 1 / 30)
+                if let path = shell.path, !path.boundingBox.isNull { sawCrab = true }
+            }
+            if !(sand.path?.boundingBox.isNull ?? true) { break }
         }
         XCTAssertTrue(sawCrab, "no crab was ever drawn")
 

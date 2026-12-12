@@ -180,8 +180,10 @@ final class SleighTests: XCTestCase {
         var thrown = 0
         var sampled = false
         var seconds: CGFloat = 0
+        // Little snow falls while it crosses, or what it has cleared would not stay clear
+        // long enough to be measured.
         while field.isSleighOut, seconds < 10 {
-            field.advance(by: 1 / 60, size: size, intensity: .blizzard, using: &random)
+            field.advance(by: 1 / 60, size: size, intensity: .flurry, using: &random)
             seconds += 1 / 60
             thrown = max(thrown, field.motes)
             guard let sleigh = field.sleigh, !sampled,
@@ -347,6 +349,13 @@ final class SleighTests: XCTestCase {
         return view
     }
 
+    /// How tall the bank on screen is: nothing at all once it is gone, since the view
+    /// draws no bank where no snow lies.
+    private func height(of bank: CAShapeLayer) -> CGFloat {
+        guard let box = bank.path?.boundingBox, !box.isNull else { return 0 }
+        return box.height
+    }
+
     private func layer(_ ink: SleighArt.Ink, in view: WeatherView) throws -> CAShapeLayer {
         try XCTUnwrap(view.layer?.sublayers?.compactMap { $0 as? CAShapeLayer }
             .first { $0.fillColor.map { CFEqual($0, ink.colour) } ?? false }, "no layer for \(ink)")
@@ -364,6 +373,9 @@ final class SleighTests: XCTestCase {
         XCTAssertGreaterThan(full, 3, "no bank to clear")
         XCTAssertNil(hull.path, "a sleigh with no desktop change")
 
+        // Little snow falls while it crosses, or what it has cleared would not stay clear
+        // long enough to be measured.
+        view.intensity = .flurry
         view.spaceChanged()
         // It is on its way, and well off the screen: the bank stays.
         for _ in 0..<4 { view.advance(by: 1 / 30) }
@@ -397,8 +409,7 @@ final class SleighTests: XCTestCase {
         // Once it has gone nothing of it is left, and the bank is cleared.
         XCTAssertTrue([hull, deer].allSatisfy { $0.path == nil || $0.path?.boundingBox.isNull == true },
                       "the sleigh stayed on the screen")
-        XCTAssertLessThan(try XCTUnwrap(bank.path).boundingBox.height, full * 0.5,
-                          "the bank was not cleared")
+        XCTAssertLessThan(height(of: bank), full * 0.5, "the bank was not cleared")
     }
 
     /// The rest of the winter the bank still sinks away at a desktop switch,
@@ -411,13 +422,13 @@ final class SleighTests: XCTestCase {
         let hull = try layer(.sleigh, in: view)
         let full = try XCTUnwrap(bank.path).boundingBox.height
         XCTAssertGreaterThan(full, 3)
+        view.intensity = .flurry
         view.spaceChanged()
         for _ in 0..<30 {
             view.advance(by: 1 / 30)
             XCTAssertNil(hull.path, "a sleigh outside Christmas")
         }
-        XCTAssertLessThan(try XCTUnwrap(bank.path).boundingBox.height, full * 0.5,
-                          "the bank did not sink")
+        XCTAssertLessThan(height(of: bank), full * 0.5, "the bank did not sink")
     }
 
     /// Where it is not snowing the sleigh has nothing to do, and a season
