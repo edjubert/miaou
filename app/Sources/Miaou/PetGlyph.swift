@@ -41,6 +41,10 @@ protocol PetGlyph {
 
     /// Columns the head spans, used to centre that hat.
     static var crownColumns: ClosedRange<Int> { get }
+
+    /// Columns of the torso, between the tail and the head: the winter jumper
+    /// covers them and leaves both ends of the cat bare.
+    static var bodyColumns: ClosedRange<Int> { get }
 }
 
 /// A protocol extension cannot store properties; the shared CIContext
@@ -122,6 +126,9 @@ extension PetGlyph {
     private static var minRow: Int { cells.map(\.row).min()! }
     private static var maxRow: Int { cells.map(\.row).max()! }
 
+    /// Row the pet stands on, before any rows added by a decoration.
+    static var pawsRow: Int { maxRow }
+
     /// Margins that center the pose in the square grid.
     private static var marginX: CGFloat { (square - CGFloat(maxCol - minCol + 1)) / 2 }
     private static var marginY: CGFloat { (square - CGFloat(maxRow - minRow + 1)) / 2 }
@@ -131,14 +138,20 @@ extension PetGlyph {
         marginY + CGFloat(row - minRow)
     }
 
-    /// The bar crop grown upward to fit the Santa hat: it starts half a
-    /// cell above the hat's highest row and keeps the bottom of the bar
-    /// crop, so the pet still stands on the same line.
-    static var hatWindow: CGRect {
-        let top = cellTop(row: crownTop - SantaHat.rise) - 0.5
-        return CGRect(x: barWindow.minX, y: top, width: barWindow.width,
-                      height: barWindow.maxY - top)
+    /// The bar crop grown to fit a decoration: half a cell above its highest
+    /// row, as many rows as the gear asks for past the row the pet stands on,
+    /// and the columns its ski tips reach past the paws.
+    static func window(for decoration: PetDecoration) -> CGRect {
+        let top = cellTop(row: crownTop - decoration.rise) - 0.5
+        let bottom = max(barWindow.maxY,
+                         cellTop(row: pawsRow + 1 + decoration.drop))
+        let side = CGFloat(decoration.reach)
+        return CGRect(x: barWindow.minX - side, y: top,
+                      width: barWindow.width + side * 2, height: bottom - top)
     }
+
+    /// The bar crop grown upward to fit the Santa hat.
+    static var hatWindow: CGRect { window(for: .santaHat) }
 
     static func draw(in context: CGContext, size: CGFloat, palette: [NSColor]) {
         draw(cells: cells, in: context,
@@ -458,12 +471,69 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The Santa hat hanging from the head of one pose: it follows a
-    /// nodding head down instead of floating above it.
-    func hatDots(for cells: [(col: Int, row: Int)]) -> [SantaHat.Dot] {
+    /// Columns of the torso, between the tail and the head.
+    var bodyColumns: ClosedRange<Int> {
+        switch self {
+        case .chaton: return Chaton.bodyColumns
+        case .chonk: return Chonk.bodyColumns
+        }
+    }
+
+    /// True when the torso's last column runs along the face.
+    var wrapsFace: Bool {
+        switch self {
+        case .chaton: return Chaton.wrapsFace
+        case .chonk: return Chonk.wrapsFace
+        }
+    }
+
+    /// Cells of the reference pose, the one the pet rests on.
+    private var restCells: [(col: Int, row: Int)] {
+        switch self {
+        case .chaton: return Chaton.cells
+        case .chonk: return Chonk.cells
+        }
+    }
+
+    /// Where the decoration hangs for one pose: it follows a nodding head
+    /// down instead of floating above it. The widest run on the reference
+    /// pose's bottom row gives a stable stance and excludes the chonk's tail.
+    func decorationAnchor(for cells: [(col: Int, row: Int)]) -> DecorationAnchor {
         let crown = cells.filter { crownColumns.contains($0.col) }.map(\.row).min() ?? crownTop
         let middle = (crownColumns.lowerBound + crownColumns.upperBound) / 2
-        return SantaHat.dots(crownRow: crown, crownCol: middle)
+        let feet = cells.map(\.row).max() ?? crownTop
+        let rest = restCells
+        let restFeet = rest.map(\.row).max() ?? feet
+        let standing = Set(rest.filter { $0.row == restFeet }.map(\.col))
+        let stance = widestRun(in: standing)
+        return DecorationAnchor(headRow: crown, headCol: middle, feetRow: feet,
+                                feetLeft: stance?.first ?? middle,
+                                feetRight: stance?.last ?? middle,
+                                bodyLeft: bodyColumns.lowerBound,
+                                bodyRight: bodyColumns.upperBound,
+                                wrapsFace: wrapsFace)
+    }
+
+    /// Cells of a decoration for one pose: the anchor places it, the
+    /// silhouette lets a knit cover the body itself, and the pose's own cells
+    /// stay visible where the knit runs along the face.
+    func decorationDots(for cells: [(col: Int, row: Int)],
+                        decoration: PetDecoration) -> [DecorationDot] {
+        let body: [(col: Int, row: Int)]
+        switch self {
+        case .chaton: body = Chaton.silhouette(cells)
+        case .chonk: body = Chonk.silhouette(cells)
+        }
+        let solid = Set(cells.map { $0.col * 32 + $0.row })
+        return decoration.dots(anchor: decorationAnchor(for: cells), body: body, solid: solid)
+    }
+
+    /// The bar crop grown to fit a decoration.
+    func window(for decoration: PetDecoration) -> CGRect {
+        switch self {
+        case .chaton: return Chaton.window(for: decoration)
+        case .chonk: return Chonk.window(for: decoration)
+        }
     }
 
     /// The bar crop grown upward to fit the hat.

@@ -111,6 +111,19 @@ line. The hat follows the head when the cat lies down and mirrors with the walk.
 It keeps its red and white tones in color mode and turns gray with the dots
 otherwise.
 
+The winter gear draws three things on the same grid: blue goggles closed all the
+way round a pale lens, a white ski jumper with a red snowflake, and a ski under
+the paws. The jumper covers the whole torso, from the back down to two dot rows
+above the ground, which keeps the paws bare, and it stops before the head and
+past the tail, so neither ever wears any of it. On the chonk its last column
+runs along the face and keeps the cat's own dots from the top of the goggles
+down, so the pull wraps the face instead of eating its outline. The ski is one
+row of blue, spanning the paws of the reference pose and sticking out two columns
+past them on each side. A pale tip rises one row at each end, one column outside
+the blade, and the whole ski keeps the same cells through the animation. It is
+the ground contact, so the crop ends on its bottom row, and it widens to hold
+both ends.
+
 The dot outline surrounds a transparent glass body: Liquid Glass on macOS 26,
 with a native blur fallback on earlier versions. **Glass intensity** adjusts
 the glass effect live, from no glass at 0% on the left to its full native
@@ -158,9 +171,36 @@ answers from other sessions never block a new completion.
 Text stays in memory; no model call, archive or widget export is involved.
 Turn **Show the cat along the bottom of the screen** off to hide the companion.
 
-## Snow
+## Seasonal effects
 
-Enable **Settings → Snow → Let it snow across the screen**. One transparent,
+The desktop decorations follow the calendar: **Season** in the settings names
+today's season, its screen effect and the accessory the cat wears. Seven windows
+are drawn: Christmas (Santa hat, snow, Santa's sleigh clearing the bank when the
+desktop changes), winter (snow, goggles, ski jumper and
+skis), the April showers (rain falling in streaks, a small splash where each drop
+lands and where the pointer touches the bottom edge, an umbrella) and spring
+(petals drifting down into tufts of grass, some of them flowering) and summer
+(sandcastles up to the height of the cat, striped beach huts like the ones on
+the Île d'Oléron, parasols, deckchairs, surfboards, beach balls, seashells and
+ice-cream tricycles appearing at random on a thin
+strip of sand, crabs scuttling across it, what the cat and the pointer cross
+swept away in a spray of sand, except a ball that rolls off and bursts, a
+parasol, a deckchair or a surfboard that flies away, a tricycle that drives off
+the screen and a crab that runs before it dives, a wave washing the beach when
+the desktop changes, and the cat itself in sunglasses) and autumn (leaves in
+five colours, from gold to red, turning on their own axis, mixed with a light
+rain whose drops plop where they land, settling into a thin bed where each
+leaf comes to rest in its own colour, the rain only from the third step up) and
+Halloween (carved pumpkins with a lit face along the bottom edge, tombstones coming up, zombies clawing out of
+them hand first, skeletons climbing out, a touch bursting one in red and leaving
+the other in a heap of bones, bats and witches crossing the sky, spiders coming
+down their white thread, and the cat itself in green); the other
+windows are
+declared and shown as "not drawn yet".
+The full calendar and the plan are in
+[`docs/seasons.md`](../docs/seasons.md).
+
+Enable **Settings → Season → Show the season's effect across the screen**. One transparent,
 click-through window per selected screen draws the snowfall above the other
 apps: nothing takes focus, no click is intercepted, and the menu bar, the Dock
 and the system UI keep working. **Screen** offers the same Primary, Built-in and
@@ -196,6 +236,12 @@ about a second. Only the screen whose desktop changed does it, the
 one under the pointer, since a separate-spaces switch follows it. macOS posts
 the notification when the space has changed, not when the slide starts, so the
 sink is as early as the system allows.
+
+At Christmas the bank does not sink: Santa's sleigh crosses the screen instead,
+in from the left or the right at random, with two reindeer in harness ahead of
+it, and clears the bank under its runner as it passes, in the same spray of snow
+as the cat. The sleigh is out of the screen at both ends, and a second switch
+while it is crossing is ignored.
 
 A full bank keeps its relief: each column has its own ceiling, a fraction
 deeper or shallower than the deepest drift, so the snow tops out in soft

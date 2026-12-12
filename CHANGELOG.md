@@ -7,6 +7,82 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Seasonal themes**: the desktop decorations follow the calendar. Both winter
+  seasons are drawn. Christmas dresses the cat in a Santa hat. Winter gives it
+  blue goggles closed all the way round, a white ski jumper over the whole body
+  and a ski under the paws, which lifts it out of the screen edge so the gear
+  stays whole. The settings only ever speak about today's season: one
+  section, its own wording, nothing about the others. `docs/seasons.md` holds
+  the calendar and what each window will bring.
+- **April showers**: a new window from the spring equinox to the end of April,
+  with rain instead of snow. The streaks run off the bottom edge and never pile
+  up, and the cat holds an umbrella. Spring now starts on May 1st.
+- **Spring**: petals drift down over the windows and grow tufts of grass along
+  the bottom edge, one tuft in three carrying a grove of flowers in four shapes
+  and four colours.
+- **Summer**: a thin strip of beach runs along the bottom of each screen.
+  Sandcastles appear on it at random, in five shapes and every size up to the
+  height of the cat (a tower on a hill with a flag, a bucket tower, a keep,
+  terraces, drip spires), and now and then a plastic bucket or shovel in a vivid
+  colour lies beside one, painted beach huts stand among them as on the Île
+  d'Oléron: white boards, four stripes of paint, a white door and a gable roof,
+  white or painted in another colour, all of it narrow enough to be the cabin
+  one changes in.
+  Striped parasols, deckchairs, surfboards planted in
+  the sand, beach balls and seashells appear among them, now and then an
+  ice-cream tricycle (a striped canopy with a scalloped edge over a freezer box
+  on wheels, a waffle cone with two scoops and a cherry on top, one a screen at
+  most), and crabs
+  scuttle across the sand,
+  stopping and turning back, before they go under it again. The cat and the
+  pointer sweep away whatever they cross, in a spray of sand, and what they
+  reach does not always fall: a ball rolls off and bursts, a parasol, a
+  deckchair and a surfboard take off spinning and the sand swallows them where
+  they land, the ice-cream tricycle drives off the screen, a crab runs a few
+  body widths before it dives. Switching desktops washes a breaking wave over the
+  beach from one edge, its lip curled over a hollow, which carries off what it
+  passes, fades in and out, and falls into foam towards the far edge. The cat wears sunglasses,
+  which the season's accessory toggle turns on and off. The intensity step sets how
+  many things the beach
+  holds and how fast it fills.
+- **Autumn**: leaves in five colours, from gold to red through the oranges,
+  drift down over the windows, each turning on its own axis and tumbling as
+  it falls, and a light rain falls with them. A drop that reaches the bottom
+  plops on the bed and throws a few droplets that die out, like the April
+  showers. The leaves settle into a thin bed along the destination edge, where
+  each one adds a leaf of its own colour where it falls, so the heap
+  accumulates as mixed leaves and not as a bar of mud. A landed leaf is drawn as
+  three leaves in the colour it fell in, about the size of a leaf in the air,
+  fell in and in one of the two shapes the fall uses, all of it cut by the heaped
+  profile the snow uses, so the bed lies as one lit of leaves with a soft crest. Nothing is drawn under the blades. The leaves are bigger and fall faster than the spring petals, the rain
+  only comes from the third step up, and the cat ploughs the bed as it ploughs
+  the snow: what it crosses goes, and flies up in the colours of the leaves it
+  lifted.
+- **Halloween**: jack-o'-lanterns with a lit face (three faces) come up along
+  the bottom edge, and grey tombstones with RIP cut into them come up, leaning,
+  each followed by a zombie that claws its way out (a hand first, then the body,
+  arms up, then out in front as it shuffles) or a skeleton that climbs straight
+  out, its jaw chattering and a hand waving. The stone stays where it opened
+  until the cat or the pointer smashes it on the way through, and it falls into
+  a heap of grey gravel; a pumpkin they cross bursts in an orange splash, seeds
+  and all. A touch bursts a zombie in a red cloud and makes a skeleton fall
+  apart, bone by bone, into a heap that sinks away. Bats beat their wings across the sky, witches ride their
+  brooms with their cloaks streaming and sparks falling off, spiders come down
+  their white thread, hang, and climb back up, and the cat is painted in a green
+  ramp of its own. Every sprite is drawn to be read small and to show over a
+  white window as well as a black one.
+- **Christmas sleigh**: at Christmas, switching desktops no longer sinks the
+  snow bank. Santa's sleigh crosses the screen instead, in from the left or the
+  right at random, two reindeer in harness ahead of it (the lead one with a red
+  nose), Santa in the sleigh with a sack and a stack of gifts, gold dust in its
+  wake, and clears the bank under its runner as it passes, throwing the snow up
+  as the cat does. The rest of the winter keeps the sinking bank and the snow
+  globe.
+- A development switch to force a season: `MIAOU_SEASON` in any build, or
+  `seasonDevOverride` behind `-DSEASON_DEV` (`make -C app dev`).
+
 ## [0.7.1] - 2026-12-09
 
 ### Fixed

@@ -115,7 +115,7 @@ struct MainWindow: View {
     @AppStorage("desktopPetSleepMode") private var desktopPetSleepModeRaw = DesktopPetSleepMode.edge.rawValue
     // Snow over the whole screen, off by default.
     @AppStorage("snowEnabled") private var snowEnabled = false
-    @AppStorage("snowIntensity") private var snowIntensity = SnowIntensity.default.rawValue
+    @AppStorage("snowIntensity") private var effectStep = EffectStep.default.rawValue
     @AppStorage("snowScreens") private var snowScreensRaw = DesktopPetScreenMode.primary.rawValue
     @AppStorage("analyticsTab") private var analyticsTab: String = "daily"
     @AppStorage("language") private var languageRaw: String = "system"
@@ -131,6 +131,11 @@ struct MainWindow: View {
 
     private var barIcon: BarIconStyle {
         BarIconStyle(rawValue: barIconRaw) ?? .logo
+    }
+
+    /// What the calendar asks for today.
+    private var season: Season {
+        Season.effective()
     }
 
     /// App version from the bundle plist, stamped by `make app` from the
@@ -529,8 +534,10 @@ struct MainWindow: View {
                 .pickerStyle(.segmented)
                 .id("desktopPetPet-\(languageRaw)")
                 .disabled(!desktopPetEnabled)
-                Toggle(L10n.t("desktopPet.santaHat"), isOn: $desktopPetSantaHat)
-                    .disabled(!desktopPetEnabled)
+                if let accessory = season.accessoryToggle {
+                    Toggle(accessory, isOn: $desktopPetSantaHat)
+                        .disabled(!desktopPetEnabled)
+                }
                 Picker(L10n.t("widget.chaton.mode"), selection: $desktopPetAnimationRaw) {
                     ForEach(ChatonAnimationMode.allCases, id: \.rawValue) { mode in
                         Text(mode.label).tag(mode.rawValue)
@@ -685,29 +692,31 @@ struct MainWindow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Section(L10n.t("snow.headline")) {
-                Toggle(L10n.t("snow.toggle"), isOn: $snowEnabled)
-                Picker(L10n.t("snow.intensity"), selection: $snowIntensity) {
-                    ForEach(SnowIntensity.allCases) { step in
-                        Text("\(step.rawValue)")
-                            .tag(step.rawValue)
-                            .accessibilityLabel(step.label)
+            if season.hasVisibleEffect {
+                Section(season.title) {
+                    Toggle(season.toggle, isOn: $snowEnabled)
+                    Picker(L10n.t("season.intensity"), selection: $effectStep) {
+                        ForEach(EffectStep.allCases) { step in
+                            Text("\(step.rawValue)")
+                                .tag(step.rawValue)
+                                .accessibilityLabel(step.label)
+                        }
                     }
-                }
-                .pickerStyle(.segmented)
-                .id("snowIntensity-\(languageRaw)")
-                .disabled(!snowEnabled)
-                Picker(L10n.t("desktopPet.screen"), selection: $snowScreensRaw) {
-                    ForEach(DesktopPetScreenMode.allCases, id: \.rawValue) { mode in
-                        Text(mode.label).tag(mode.rawValue)
+                    .pickerStyle(.segmented)
+                    .id("snowIntensity-\(languageRaw)")
+                    .disabled(!snowEnabled)
+                    Picker(L10n.t("desktopPet.screen"), selection: $snowScreensRaw) {
+                        ForEach(DesktopPetScreenMode.allCases, id: \.rawValue) { mode in
+                            Text(mode.label).tag(mode.rawValue)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .id("snowScreens-\(languageRaw)")
+                    .disabled(!snowEnabled)
+                    Text(season.description)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                .pickerStyle(.segmented)
-                .id("snowScreens-\(languageRaw)")
-                .disabled(!snowEnabled)
-                Text(L10n.t("snow.description"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
             Section(L10n.t("update.headline")) {
                 Toggle(L10n.t("update.automatic"), isOn: $checkForUpdates)
@@ -750,7 +759,7 @@ struct MainWindow: View {
         desktopPetPetRaw = BarPet.chaton.rawValue
         desktopPetSantaHat = false
         snowEnabled = false
-        snowIntensity = SnowIntensity.default.rawValue
+        effectStep = EffectStep.default.rawValue
         snowScreensRaw = DesktopPetScreenMode.primary.rawValue
         desktopPetSpeechEnabled = false
         desktopPetAnimationRaw = ChatonAnimationMode.session.rawValue

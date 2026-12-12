@@ -6,10 +6,15 @@ APP_DIR = $(HOME)/Applications
 CLI_BIN ?=
 
 # Package.swift enumerates sources; cached manifests can omit newly added files.
-.PHONY: build app install-app install-only icon clean test
+.PHONY: build dev app install-app install-only icon clean test
 
 build:
 	swift build --manifest-cache none -c release
+
+# Debug build whose season can be pinned through the preferences:
+# make dev && defaults write com.edjubert.Miaou seasonDevOverride halloween
+dev:
+	swift build --manifest-cache none -Xswiftc -DSEASON_DEV
 
 icon:
 	mkdir -p .build

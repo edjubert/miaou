@@ -1,0 +1,869 @@
+import CoreGraphics
+import Foundation
+
+/// How hard it snows: the five steps of the settings reglette, from a few
+/// particles to a wind-driven blizzard. Step 3 is the reference snowfall, the
+/// one an untouched install gets. Ported from CadencR's season mode, where
+/// each step is a superset of the one below: more particles, falling faster,
+/// swinging wider and drifting further, wind only once it reads as a storm.
+enum EffectStep: Int, CaseIterable, Identifiable {
+    case flurry = 1
+    case light = 2
+    case snow = 3
+    case storm = 4
+    case blizzard = 5
+
+    static let `default` = EffectStep.snow
+
+    var id: Int { rawValue }
+
+    var label: String { L10n.t("season.intensity.\(rawValue)") }
+
+    var profile: WeatherProfile {
+        switch self {
+        case .flurry: return WeatherProfile(density: 0.30, fallSpeed: 0.80, sway: 0.80, wind: 0)
+        case .light: return WeatherProfile(density: 0.55, fallSpeed: 0.90, sway: 0.90, wind: 0)
+        case .snow: return WeatherProfile(density: 1.00, fallSpeed: 1.00, sway: 1.00, wind: 0)
+        case .storm: return WeatherProfile(density: 1.90, fallSpeed: 1.30, sway: 1.40, wind: 45)
+        case .blizzard: return WeatherProfile(density: 3.10, fallSpeed: 1.65, sway: 1.90, wind: 110)
+        }
+    }
+
+    /// Reads the stored step. Anything the reglette could not have written
+    /// falls back to the reference snowfall instead of an extreme.
+    static func stored(_ value: Any?) -> EffectStep {
+        guard let number = value as? Int, let step = EffectStep(rawValue: number) else {
+            return .default
+        }
+        return step
+    }
+}
+
+/// The four knobs one step drives.
+struct WeatherProfile {
+    let density: CGFloat
+    let fallSpeed: CGFloat
+    let sway: CGFloat
+    /// Horizontal push in points per second, on top of each particle's own
+    /// drift; only the storm and blizzard steps use it.
+    let wind: CGFloat
+}
+
+/// One particle. Most fall from the sky; a mote is snow thrown up by a sweep,
+/// which comes back down under its own gravity and fades away.
+struct Particle {
+    enum Kind {
+        case falling
+        /// A rain drop, which runs off the edge and never joins a bed. Autumn
+        /// mixes them with its leaves.
+        case drop
+        /// Lifted by the cat or the pointer: gravity, no landing.
+        case mote
+    }
+
+    var kind: Kind = .falling
+    var x: CGFloat
+    var y: CGFloat
+    var radius: CGFloat
+    /// Terminal speed before the step multiplier.
+    var fallSpeed: CGFloat
+    var swayPhase: CGFloat
+    var swaySpeed: CGFloat
+    var swayAmplitude: CGFloat
+    var alpha: CGFloat
+    /// Vertical drift, eased toward `fallSpeed` so a particle accelerates
+    /// instead of starting at full speed. A mote keeps its own velocity.
+    var velocityY: CGFloat = 1.5
+    var velocityX: CGFloat = 0
+    /// Seconds a mote stays in the air, and the value it started at, used
+    /// for the fade.
+    var life: CGFloat = .infinity
+    var startLife: CGFloat = .infinity
+    /// Swirl left over from a shaken snow globe, in points per second: it
+    /// dies out in about a second and leaves the fall untouched.
+    var shakeX: CGFloat = 0
+    var shakeY: CGFloat = 0
+    /// Which sprite the view draws: petals come in several shapes and
+    /// colours, particles and drops ignore it.
+    var variant: Int = 0
+    /// A droplet thrown up by a splash. Water is drawn plain, never as a leaf
+    /// of the season it falls in.
+    var water: Bool = false
+    /// A petal turns on itself as it falls: its own angle and speed, and a
+    /// tumble that squashes it sideways as if it showed its edge.
+    var spin: CGFloat = 0
+    var spinSpeed: CGFloat = 0
+    var tumble: CGFloat = 0
+    var tumbleSpeed: CGFloat = 0
+}
+
+/// One screen's snowfall, and the drift it piles up along the bottom edge.
+/// Pure: the view only draws what `advance` produced, so the whole motion
+/// is testable without a window.
+struct WeatherField {
+    /// Width of one drift column, in points. Small enough to read as a
+    /// curve, wide enough to keep the array in the hundreds.
+    static let columnWidth: CGFloat = 6
+    /// Deepest drift, in points. A screen-wide snow bank thicker than this
+    /// hides the Dock.
+    static let deepestDrift: CGFloat = 26
+    /// Flakes a calm screen holds, before the step multiplies them. A full
+    /// screen needs far more than an app window to read as snow, hence the
+    /// floor: below it the fall looks like dust.
+    static let calmParticles = 60
+    static let particleCap = 320
+    /// Slow melt, in points per second, once the drift is deeper than a
+    /// dusting: snow on a screen does not stay forever.
+    static let meltRate: CGFloat = 0.08
+    static let meltFloor: CGFloat = 1.5
+    /// Half-width of the slope the cat leaves at the edge of its trail.
+    static let trailRamp: CGFloat = 10
+    /// Half-width of the hole the pointer wipes as it crosses the bank.
+    static let pointerRadius: CGFloat = 12
+    /// How close to the bottom edge a footprint must reach for the cat to
+    /// plough the bank. A hop lifts the cat by up to half its height.
+    static let trailReach: CGFloat = 60
+    /// Puffs a single sweep may throw, and how many may live at once: a fast
+    /// stroke clears hundreds of columns and must not become a snowstorm.
+    static let motesPerSweep = 7
+    static let moteCap = 90
+    /// Snow globe impulse, and how fast the swirl dies out.
+    static let shakeSpread: ClosedRange<CGFloat> = -300...300
+    static let shakeLift: ClosedRange<CGFloat> = 60...260
+    static let shakeDecay: CGFloat = 2.2
+    /// Puffs fly up, come back under gravity and fade over their short life.
+    static let moteGravity: CGFloat = 700
+    static let moteLife: ClosedRange<CGFloat> = 0.7...1.3
+    static let moteLift: ClosedRange<CGFloat> = 70...190
+    static let moteSpread: CGFloat = 55
+
+    /// How long the bank takes to sink away after a desktop change.
+    static let collapseDuration: CGFloat = 0.35
+
+    /// Colours of the leaves, gold to red: `WeatherView.leafColours` holds the
+    /// matching palette.
+    static let leafColours = 5
+    /// Size of one leaf on the bed, in points: a leaf that lands adds a single
+    /// blade of its own colour, the size of the leaves still in the air, so the
+    /// bed is a heap of recognisable leaves and not of grains.
+    static let leafCell: CGFloat = 9
+    /// One leaf of the bed: how thick it lies, which colour, and which of the
+    /// two shapes the fall draws.
+    struct LeafRow {
+        var height: CGFloat
+        var tint: Int
+        var shape: Int
+    }
+
+    private(set) var particles: [Particle] = []
+    private(set) var drift: [CGFloat] = []
+    /// The rows of leaves piled in each column, oldest at the bottom.
+    private(set) var rows: [[LeafRow]] = []
+    private var collapseFrom: [CGFloat] = []
+    private var collapseLeft: CGFloat = 0
+    /// Refill credit, so particles appear at a steady rate.
+    private var spawnCredit: CGFloat = 0
+    /// What falls: snow piles up along the bottom edge, rain only runs down.
+    let weather: Weather
+    /// A flower planted by a petal that landed: where, which sprite, and how
+    /// long it has been growing.
+    struct Bloom {
+        let x: CGFloat
+        let variant: Int
+        var age: CGFloat
+    }
+
+    /// The spring bed: grass that grows on its own clock, and the flowers the
+    /// petals plant where they land. It owes nothing to the snow's bank.
+    private(set) var blooms: [Bloom] = []
+    private(set) var grass: CGFloat = 0
+    /// Flowers the bed holds before nothing more takes root. It only guards
+    /// against runaway growth, so it is set well above what a screen reads
+    /// as full: at 260 a mown gap had no room left to come back.
+    static let bloomCap = 520
+    /// How much grass is left, column by column: the cat and the pointer cut
+    /// it to nothing, and it grows back at this rate.
+    private(set) var cut: [CGFloat] = []
+    /// Seconds the grass takes to reach the bed height. Slow on purpose: the
+    /// bed fills over several minutes.
+    static let grassRamp: CGFloat = 450
+    /// Seconds a mown patch takes to close. Faster than the first growth, as
+    /// cut grass does: a gap in a lawn fills in a handful of seconds, not in
+    /// the seven minutes the whole bed needs.
+    static let regrowRamp: CGFloat = 30
+
+    /// How tall the bed may grow, in points. A tall cat ploughs a deeper bed,
+    /// so the same weather reads the same against it whatever the pet size.
+    let bedHeight: CGFloat
+
+    /// The bed is a third of the cat. The settings size it from the cat's
+    /// height without its decoration, and the summer beach reads the cat's
+    /// height back from the bed, so the two share this figure.
+    static let bedsPerCat: CGFloat = 3
+
+    /// The summer beach, run by the beach weather alone. Its grains are motes
+    /// of this field: the beach throws them, `dispatch` lands them.
+    private(set) var beach: Beach
+    /// The Halloween night, when the season has it.
+    private(set) var halloween: Halloween
+    /// Santa's sleigh, while it crosses the snow after a desktop switch at
+    /// Christmas.
+    private(set) var sleigh: Sleigh?
+
+    init(weather: Weather = .snow, bedHeight: CGFloat = WeatherField.deepestDrift) {
+        self.weather = weather
+        self.bedHeight = bedHeight
+        self.beach = Beach(petHeight: bedHeight * Self.bedsPerCat)
+        self.halloween = Halloween(petHeight: bedHeight * Self.bedsPerCat)
+    }
+
+    /// The cat or the pointer crosses the bed: the flowers it passes are cut,
+    /// and the clippings go up in the air. The grass stays, it grows back on
+    /// its own clock.
+    private mutating func mow(obstacles: [CGRect], size: CGSize,
+                              using random: inout some RandomNumberGenerator) {
+        guard !obstacles.isEmpty, !blooms.isEmpty || !cut.isEmpty else { return }
+        for obstacle in obstacles {
+            guard obstacle.maxY > size.height - Self.trailReach else { continue }
+            for bloom in blooms where obstacle.minX <= bloom.x && bloom.x <= obstacle.maxX {
+                lift(1, at: CGPoint(x: bloom.x, y: size.height), using: &random)
+            }
+            blooms.removeAll { obstacle.minX <= $0.x && $0.x <= obstacle.maxX }
+            // The grass is cut too, and grows back on its own.
+            for index in cut.indices {
+                let x = (CGFloat(index) + 0.5) * Self.columnWidth
+                guard obstacle.minX - Self.columnWidth <= x,
+                      x <= obstacle.maxX + Self.columnWidth, cut[index] > 0.2 else { continue }
+                cut[index] = 0
+                lift(0.6, at: CGPoint(x: x, y: size.height), using: &random)
+            }
+        }
+    }
+
+    /// A petal that reached the ground plants a flower there, in its own
+    /// colour. The bed keeps the last few hundred and forgets the rest.
+    /// The grass left at `x`, from 0 where it was just cut to 1 where it
+    /// stands.
+    func grassLeft(at x: CGFloat) -> CGFloat {
+        guard !cut.isEmpty else { return 1 }
+        let index = min(cut.count - 1, max(0, Int(x / Self.columnWidth)))
+        return cut[index]
+    }
+
+    private mutating func fitCut(to size: CGSize) {
+        let columns = max(1, Int(ceil(size.width / Self.columnWidth)))
+        if cut.count != columns {
+            var resized = Array(repeating: CGFloat(1), count: columns)
+            for index in 0..<min(columns, cut.count) { resized[index] = cut[index] }
+            cut = resized
+        }
+    }
+
+    private mutating func plant(at x: CGFloat, variant: Int) {
+        // A flower never leaves on its own: only the cat or the pointer can
+        // cut one. Once the bed is full, nothing more takes root.
+        guard blooms.count < Self.bloomCap else { return }
+        blooms.append(Bloom(x: x, variant: variant, age: 0))
+    }
+
+    /// A field with an existing bank, so the melt can be exercised without
+    /// waiting for minutes of snowfall.
+    init(drift: [CGFloat]) {
+        self.weather = .snow
+        self.bedHeight = WeatherField.deepestDrift
+        self.beach = Beach(petHeight: WeatherField.deepestDrift * Self.bedsPerCat)
+        self.halloween = Halloween(petHeight: WeatherField.deepestDrift * Self.bedsPerCat)
+        self.drift = drift
+    }
+
+    var isEmpty: Bool { particles.isEmpty && drift.allSatisfy { $0 < 0.1 } }
+
+    /// Particles the step asks for on a screen of `size`. A drop is much
+    /// thinner than a particle, so rain needs more of them to read as rain.
+    static func targetParticles(size: CGSize, intensity: EffectStep,
+                             weather: Weather = .snow) -> Int {
+        let calm = (size.width * size.height / 9_000).rounded()
+        let base = min(max(calm, CGFloat(calmParticles)), 160)
+        let width: CGFloat
+        switch weather {
+        case .rain: width = Self.rainDensity(for: intensity)
+        case .petals: width = Self.petalDensity
+        case .leaves: width = Self.leafDensity
+        case .none, .snow, .beach, .halloween: width = 1
+        }
+        let target = base * intensity.profile.density * width
+        let cap = weather == .rain ? Self.rainCap : particleCap
+        return min(cap, max(8, Int(target.rounded())))
+    }
+
+    /// Rain drops cover far less of the screen than snow particles: a thin streak
+    /// reads as almost nothing, so the count is scaled up. The two softest
+    /// steps scale less: a drizzle with the same multiplier fills the screen
+    /// and reads as a storm.
+    static func rainDensity(for intensity: EffectStep) -> CGFloat {
+        switch intensity {
+        case .flurry: return 1.2
+        case .light: return 2.0
+        case .snow, .storm, .blizzard: return 3.4
+        }
+    }
+    /// A drop is cheaper to draw and far less noticeable than a particle, so the
+    /// rain may hold more of them without becoming a storm over the windows.
+    static let rainCap = 480
+    /// Petals are wider than particles: fewer of them cover the same screen, and
+    /// the bed needs more of them to grow.
+    static let petalDensity: CGFloat = 1.6
+    /// Leaves are bigger than a petal: fewer of them fill the screen.
+    static let leafDensity: CGFloat = 0.8
+    /// A petal weighs more than a particle of the same size in the bed: the
+    /// grass grows visibly in a minute instead of a quarter of an hour.
+    static let petalMass: CGFloat = 6.5
+    /// Height of the band along the bottom edge where the pointer touches the
+    /// ground and rain splashes.
+    static let splashBand: CGFloat = 48
+    /// Droplets one splash throws, how long they live and how high they go.
+    static let splashDrops = 4
+    /// A drop landing on the edge throws fewer droplets than a touch does:
+    /// dozens of them land every second.
+    static let groundSplashDrops = 2
+    static let splashLife: ClosedRange<CGFloat> = 0.22...0.42
+    static let splashLift: ClosedRange<CGFloat> = 26...70
+    static let splashSpread: CGFloat = 26
+
+    /// Flakes still in the air, and those already on the ground: the view
+    /// draws the drift, the particles fall in front of it.
+    mutating func advance<R: RandomNumberGenerator>(by elapsed: CGFloat,
+                                                    size: CGSize,
+                                                    intensity: EffectStep,
+                                                    obstacles: [CGRect] = [],
+                                                    using random: inout R) {
+        let dt = min(max(elapsed, 0), 0.05)
+        guard size.width > 0, size.height > 0 else { return }
+        let profile = intensity.profile
+        if weather == .halloween {
+            // Nothing falls on Halloween: the graves and the bats run on their
+            // own clocks, and a touch leaves a cloud or a heap of bones.
+            halloween.advance(by: dt, size: size, intensity: intensity,
+                              obstacles: obstacles, using: &random)
+            return
+        }
+        if weather == .beach {
+            // Nothing falls on the beach: it runs on its own clock, and only
+            // the grains a fallen item threw up are in the air.
+            let grains = beach.advance(by: dt, size: size, intensity: intensity,
+                                       obstacles: obstacles, room: Beach.grainCap - motes,
+                                       using: &random)
+            dispatch(by: dt, size: size, profile: profile, using: &random)
+            particles.append(contentsOf: grains)
+            return
+        }
+        if weather == .petals {
+            // The grass grows on its own: it never waits for a petal. The
+            // petals only plant flowers where they land.
+            // Slow on purpose: the bed takes minutes to fill, not seconds.
+            grass = min(bedHeight, grass + bedHeight * dt / Self.grassRamp)
+            for index in blooms.indices { blooms[index].age += dt }
+            fitCut(to: size)
+            for index in cut.indices { cut[index] = min(1, cut[index] + dt / Self.regrowRamp) }
+            spawn(by: dt, size: size, intensity: intensity, using: &random)
+            dispatch(by: dt, size: size, profile: intensity.profile, using: &random)
+            mow(obstacles: obstacles, size: size, using: &random)
+            return
+        }
+        // Rain never settles: there is no bank to fill, clear or melt.
+        guard weather.settles else {
+            spawn(by: dt, size: size, intensity: intensity, using: &random)
+            dispatch(by: dt, size: size, profile: profile, using: &random)
+            return
+        }
+        fitDrift(to: size)
+        spawn(by: dt, size: size, intensity: intensity, using: &random)
+        dispatch(by: dt, size: size, profile: profile, using: &random)
+        // The runner of Santa's sleigh clears the bank it crosses, as the cat
+        // does, the same way and in the same spray.
+        var crossing = obstacles
+        if let swept = advanceSleigh(by: dt, size: size) { crossing.append(swept) }
+        clear(obstacles: crossing, size: size, using: &random)
+        collapse(by: dt)
+        // Grass and leaves do not melt: those beds only grow while the season
+        // lasts, and a desktop change still clears them. Snow keeps its slow
+        // melt.
+        if weather != .petals, weather != .leaves { melt(by: dt) }
+    }
+
+    /// The cat walks through the bank: it clears the snow under itself and
+    /// leaves a slope on each side, so the trail reads as shoved aside.
+    private mutating func clear(obstacles: [CGRect], size: CGSize,
+                                using random: inout some RandomNumberGenerator) {
+        guard !obstacles.isEmpty, !drift.isEmpty else { return }
+        var liftLeft = Self.motesPerSweep
+        for obstacle in obstacles {
+            // Only a footprint that reaches the bottom edge ploughs the bank.
+            guard obstacle.maxY > size.height - Self.trailReach else { continue }
+            for column in drift.indices {
+                let x = (CGFloat(column) + 0.5) * Self.columnWidth
+                let outside = max(obstacle.minX - x, x - obstacle.maxX, 0)
+                guard outside < Self.trailRamp else { continue }
+                let factor = min(1, outside / Self.trailRamp)
+                let removed = drift[column] * (1 - factor)
+                drift[column] *= factor
+                // The leaf bed is its rows: a paw takes the top ones, the way
+                // it takes the top of the heap.
+                if weather == .leaves {
+                    wipeRows(ofColumn: column, to: drift[column])
+                    drift[column] = rows[column].reduce(0) { $0 + $1.height }
+                }
+                // The snow that leaves the bank is thrown in the air, not
+                // deleted: it comes back down and fades.
+                guard removed > 0.25, liftLeft > 0, motes < Self.moteCap else { continue }
+                liftLeft -= 1
+                lift(removed, at: CGPoint(x: x, y: size.height - drift[column]),
+                     using: &random)
+            }
+        }
+    }
+
+    /// Number of motes currently in the air.
+    var motes: Int { particles.count { $0.kind == .mote } }
+
+    /// Throws a small clump of snow up from `point`, one particle per point
+    /// of bank height removed.
+    private mutating func lift(_ removed: CGFloat, at point: CGPoint,
+                               cap: Int = WeatherField.moteCap,
+                               using random: inout some RandomNumberGenerator) {
+        let count = min(3, max(1, Int(removed)))
+        for _ in 0..<count {
+            guard motes < cap else { return }
+            let life = CGFloat.random(in: Self.moteLife, using: &random)
+            particles.append(Particle(
+                kind: .mote,
+                x: point.x + CGFloat.random(in: -6...6, using: &random),
+                y: point.y,
+                radius: CGFloat.random(in: 0.8...2, using: &random),
+                fallSpeed: 0,
+                swayPhase: 0,
+                swaySpeed: 0,
+                swayAmplitude: 0,
+                alpha: 0.9,
+                velocityY: -CGFloat.random(in: Self.moteLift, using: &random),
+                velocityX: CGFloat.random(in: -Self.moteSpread...Self.moteSpread, using: &random),
+                life: life,
+                startLife: life,
+                variant: sweptVariant(at: point.x, using: &random)
+            ))
+        }
+    }
+
+    /// The sprite a mote of what was swept up takes: a petal or a grass
+    /// clipping in spring, a leaf bit in the colours of the bed it came from
+    /// in autumn, the plain grain otherwise.
+    private func sweptVariant<R: RandomNumberGenerator>(at x: CGFloat,
+                                                        using random: inout R) -> Int {
+        switch weather {
+        case .petals:
+            return clippingVariant(using: &random)
+        case .leaves:
+            let column = min(rows.count - 1, max(0, Int(x / Self.columnWidth)))
+            let laid = rows.indices.contains(column) ? rows[column].last?.tint : nil
+            let tint = laid ?? Int.random(in: 0..<Self.leafColours, using: &random)
+            return tint * 2 + Int.random(in: 0...1, using: &random)
+        case .none, .snow, .rain, .beach, .halloween:
+            return 0
+        }
+    }
+
+    /// A sprite for the weather: a falling petal picks a blossom, a leaf picks
+    /// one of the five colours and two shapes, snow and rain ignore it, so
+    /// their own random sequence never shifts between two runs of the same
+    /// field.
+    private func variant<R: RandomNumberGenerator>(using random: inout R) -> Int {
+        switch weather {
+        case .petals: return Int.random(in: 0..<WeatherView.petalVariants, using: &random)
+        case .leaves: return Int.random(in: 0..<WeatherView.leafVariants, using: &random)
+        case .none, .snow, .rain, .beach, .halloween: return 0
+        }
+    }
+
+    /// What a cut tuft throws: two thirds grass clippings, the rest blossom
+    /// knocked off with them.
+    private func clippingVariant<R: RandomNumberGenerator>(using random: inout R) -> Int {
+        guard weather == .petals else { return 0 }
+        let green = Int.random(in: 0..<3, using: &random) < 2
+        guard green else { return Int.random(in: 0..<WeatherView.petalVariants, using: &random) }
+        return WeatherView.petalVariants
+            + Int.random(in: 0..<WeatherView.clippingVariants, using: &random)
+    }
+
+    /// A small splash where the pointer touches the ground: a few droplets
+    /// thrown up and gone in a third of a second. Nothing joins the bank,
+    /// rain or not.
+    mutating func splash(at point: CGPoint, drops: Int = WeatherField.splashDrops,
+                         using random: inout some RandomNumberGenerator) {
+        for _ in 0..<drops {
+            guard motes < Self.moteCap else { return }
+            let life = CGFloat.random(in: Self.splashLife, using: &random)
+            particles.append(Particle(
+                kind: .mote,
+                x: point.x + CGFloat.random(in: -4...4, using: &random),
+                y: point.y,
+                radius: CGFloat.random(in: 0.7...1.4, using: &random),
+                fallSpeed: 0,
+                swayPhase: 0,
+                swaySpeed: 0,
+                swayAmplitude: 0,
+                alpha: 0.85,
+                velocityY: -CGFloat.random(in: Self.splashLift, using: &random),
+                velocityX: CGFloat.random(in: -Self.splashSpread...Self.splashSpread,
+                                          using: &random),
+                life: life,
+                startLife: life,
+                variant: clippingVariant(using: &random),
+                water: true
+            ))
+        }
+    }
+
+    /// The drift height under `x`, in points.
+    func driftHeight(at x: CGFloat) -> CGFloat {
+        guard !drift.isEmpty, WeatherField.columnWidth > 0 else { return 0 }
+        let index = min(drift.count - 1, max(0, Int(x / WeatherField.columnWidth)))
+        return drift[index]
+    }
+
+    private mutating func fitDrift(to size: CGSize) {
+        let columns = max(1, Int(ceil(size.width / Self.columnWidth)))
+        if drift.count != columns {
+            var resized = Array(repeating: CGFloat(0), count: columns)
+            for index in 0..<min(columns, drift.count) {
+                resized[index] = drift[index]
+            }
+            drift = resized
+        }
+        if rows.count != columns {
+            var resized = Array(repeating: [LeafRow](), count: columns)
+            for index in 0..<min(columns, rows.count) {
+                resized[index] = rows[index]
+            }
+            rows = resized
+        }
+    }
+
+    private mutating func spawn<R: RandomNumberGenerator>(by dt: CGFloat,
+                                                          size: CGSize,
+                                                          intensity: EffectStep,
+                                                          using random: inout R) {
+        let target = Self.targetParticles(size: size, intensity: intensity, weather: weather)
+        let rain = weather == .rain
+        let petals = weather == .petals
+        let drifting = petals || weather == .leaves
+        guard particles.count - motes < target else { return }
+        // Refill at a steady rate instead of all at once, so the first
+        // second of a launch does not drop a wall of snow.
+        spawnCredit += (CGFloat(target) / 6) * dt
+        while spawnCredit >= 1, particles.count - motes < target {
+            spawnCredit -= 1
+            // Autumn rains on its leaves: one particle in two is a drop,
+            // which runs down the screen instead of settling. The two softest
+            // steps only have leaves.
+            if weather == .leaves, intensity.rawValue >= EffectStep.snow.rawValue,
+               Bool.random(using: &random) {
+                particles.append(Particle(
+                    kind: .drop,
+                    x: CGFloat.random(in: 0...size.width, using: &random),
+                    y: -8,
+                    radius: CGFloat.random(in: 0.9...1.7, using: &random),
+                    fallSpeed: CGFloat.random(in: 195...350, using: &random),
+                    swayPhase: CGFloat.random(in: 0...(2 * .pi), using: &random),
+                    swaySpeed: CGFloat.random(in: 2...5, using: &random),
+                    swayAmplitude: CGFloat.random(in: 1...6, using: &random),
+                    alpha: CGFloat.random(in: 0.45...0.8, using: &random),
+                    velocityY: 0
+                ))
+                continue
+            }
+            particles.append(Particle(
+                x: CGFloat.random(in: 0...size.width, using: &random),
+                y: -8,
+                radius: rain ? .random(in: 0.7...1.5, using: &random)
+                        : petals ? .random(in: 2.4...4.4, using: &random)
+                        : weather == .leaves ? .random(in: 4.6...7.8, using: &random)
+                                 : .random(in: 1.4...3.4, using: &random),
+                // A leaf is heavier than a petal: it falls faster, though it
+                // still drifts.
+                fallSpeed: rain ? .random(in: 195...350, using: &random)
+                          : weather == .leaves ? .random(in: 70...125, using: &random)
+                          : drifting ? .random(in: 28...70, using: &random)
+                                   : .random(in: 45...130, using: &random),
+                swayPhase: CGFloat.random(in: 0...(2 * .pi), using: &random),
+                swaySpeed: rain ? .random(in: 2...5, using: &random)
+                                : .random(in: 1.2...3.6, using: &random),
+                swayAmplitude: rain ? .random(in: 1...6, using: &random)
+                              : drifting ? .random(in: 16...44, using: &random)
+                                       : .random(in: 8...30, using: &random),
+                alpha: rain ? .random(in: 0.25...0.55, using: &random)
+                       : drifting ? .random(in: 0.65...0.95, using: &random)
+                                : .random(in: 0.55...1, using: &random),
+                // Only petals carry a variant: drawing one for the snow or
+                // the rain would shift their own sequence for nothing.
+                variant: variant(using: &random),
+                spin: drifting ? .random(in: 0...(2 * .pi), using: &random) : 0,
+                spinSpeed: drifting ? .random(in: -3.2...3.2, using: &random) : 0,
+                tumble: drifting ? .random(in: 0...(2 * .pi), using: &random) : 0,
+                tumbleSpeed: drifting ? .random(in: 1.6...5.4, using: &random) : 0
+            ))
+        }
+        if particles.count - motes >= target { spawnCredit = min(spawnCredit, 1) }
+    }
+
+    private mutating func dispatch<R: RandomNumberGenerator>(by dt: CGFloat, size: CGSize,
+                                                             profile: WeatherProfile,
+                                                             using random: inout R) {
+        var survivors: [Particle] = []
+        survivors.reserveCapacity(particles.count)
+        /// Where drops reached the edge: their splashes are thrown once the
+        /// survivors have replaced the array.
+        var landings: [CGPoint] = []
+        for var particle in particles {
+            if particle.kind == .mote {
+                particle.life -= dt
+                guard particle.life > 0 else { continue }
+                particle.velocityY += Self.moteGravity * dt
+                particle.x += particle.velocityX * dt
+                particle.y += particle.velocityY * dt
+                particle.alpha = 0.9 * (particle.life / particle.startLife)
+                if particle.y > size.height + 12 { continue }
+                // Sand lands in the sand: a grain coming back down to the
+                // beach is gone.
+                if weather == .beach, particle.velocityY > 0,
+                   particle.y >= beach.groundLine(in: size) { continue }
+                survivors.append(particle)
+                continue
+            }
+            particle.swayPhase += particle.swaySpeed * dt
+            particle.spin += particle.spinSpeed * dt
+            particle.tumble += particle.tumbleSpeed * dt
+            let terminal = particle.fallSpeed * profile.fallSpeed
+            // Ease toward the terminal speed, as CadencR does: a particle
+            // leaving the top of the screen should not appear at full tilt.
+            particle.velocityY += (terminal - particle.velocityY) * min(1, 4 * dt)
+            particle.x += (profile.wind + sin(particle.swayPhase) * particle.swayAmplitude * profile.sway
+                        + particle.shakeX) * dt
+            particle.y += particle.velocityY * dt - particle.shakeY * dt
+            let swirl = min(1, Self.shakeDecay * dt)
+            particle.shakeX *= 1 - swirl
+            particle.shakeY *= 1 - swirl
+            if particle.x < -12 {
+                particle.x = size.width + 10
+            } else if particle.x > size.width + 12 {
+                particle.x = -10
+            }
+            // A petal that reaches the ground plants a flower there.
+            if weather == .petals, particle.kind == .falling, particle.y >= size.height {
+                plant(at: particle.x, variant: particle.variant)
+                continue
+            }
+            if weather == .petals {
+                survivors.append(particle)
+                continue
+            }
+            // A particle that reaches the snow bank joins it. A drop has no bank
+            // to join: it splashes on the edge and is gone.
+            if weather == .rain {
+                if particle.y >= size.height {
+                    landings.append(CGPoint(x: particle.x, y: size.height))
+                    continue
+                }
+                survivors.append(particle)
+                continue
+            }
+            if weather == .leaves, particle.kind == .drop {
+                // A drop plops on the bed, or on the edge where no leaf has
+                // piled up, and is gone.
+                if particle.y >= size.height - driftHeight(at: particle.x) {
+                    landings.append(CGPoint(x: particle.x,
+                                            y: size.height - driftHeight(at: particle.x)))
+                } else {
+                    survivors.append(particle)
+                }
+                continue
+            }
+            let ground = size.height - driftHeight(at: particle.x)
+            if particle.y + particle.radius >= ground {
+                bury(particle)
+                continue
+            }
+            if particle.y > size.height + 24 { continue }
+            survivors.append(particle)
+        }
+        particles = survivors
+        for landing in landings {
+            splash(at: landing, drops: Self.groundSplashDrops, using: &random)
+        }
+    }
+
+    /// Deposits one particle into the drift, spread over five columns so the
+    /// bank grows in soft piles instead of spikes. A particle weighs more than
+    /// its radius: a screen-wide bank would never show otherwise.
+    private mutating func bury(_ particle: Particle) {
+        let index = min(drift.count - 1, max(0, Int(particle.x / Self.columnWidth)))
+        let mass = particle.radius * (weather == .petals ? Self.petalMass : 1.6)
+        let weights: [CGFloat] = [0.15, 0.2, 0.3, 0.2, 0.15]
+        // A leaf that lands adds one pixel of its own colour to the bed: the
+        // heap grows cell by cell instead of being repainted. The rows are the
+        // bed, so the drift follows what they add up to.
+        if weather == .leaves, rows.indices.contains(index) {
+            let tint = abs(particle.variant) / 2 % Self.leafColours
+            let shape = abs(particle.variant) % 2
+            rows[index].append(LeafRow(height: Self.leafCell, tint: tint, shape: shape))
+            trimRows(ofColumn: index)
+            drift[index] = rows[index].reduce(0) { $0 + $1.height }
+            return
+        }
+        for (offset, weight) in weights.enumerated() {
+            let column = index + offset - 2
+            guard drift.indices.contains(column) else { continue }
+            drift[column] = min(ceiling(forColumn: column),
+                                drift[column] + mass * weight)
+        }
+    }
+
+    /// Depth one column fills to. Slightly different from its neighbours, so
+    /// a bank at its maximum keeps a relief instead of flattening into a bar
+    /// the moment it saturates.
+    func ceiling(forColumn column: Int) -> CGFloat {
+        let relief = sin(CGFloat(column) * 0.7) * 0.6 + sin(CGFloat(column) * 0.23 + 1.7) * 0.4
+        return bedHeight * (0.85 + 0.15 * relief)
+    }
+
+    /// The desktop changed: nothing of the Halloween night follows the cat
+    /// onto the new one.
+    mutating func clearHalloween() {
+        halloween.clear()
+    }
+
+    /// The desktop changed: the bank sinks away in a fraction of a second,
+    /// with no spray, so nothing of the old space lingers and the change
+    /// reads as an effect rather than a glitch.
+    mutating func dropBank() {
+        collapseFrom = drift
+        collapseLeft = Self.collapseDuration
+        rows = Array(repeating: [LeafRow](), count: rows.count)
+    }
+
+    /// Keeps the rows of a column under its ceiling: the oldest leaves are
+    /// eaten away rather than dropped, so the heap keeps its shape and the
+    /// stack stays short.
+    private mutating func trimRows(ofColumn column: Int) {
+        var total = rows[column].reduce(0) { $0 + $1.height }
+        // A whole leaf may be more than the excess: eat through as many of the
+        // oldest as it takes, and never leave the column over its ceiling.
+        while total > ceiling(forColumn: column), !rows[column].isEmpty {
+            let eat = min(rows[column][0].height, total - ceiling(forColumn: column))
+            rows[column][0].height -= eat
+            total -= eat
+            if rows[column][0].height <= 0 { rows[column].removeFirst() }
+        }
+    }
+
+    /// Takes the bed down to `height`: the newest rows go first, the way a paw
+    /// crossing the heap takes what lies on top.
+    private mutating func wipeRows(ofColumn column: Int, to height: CGFloat) {
+        var total = rows[column].reduce(0) { $0 + $1.height }
+        while total > height, let top = rows[column].last {
+            if total - top.height >= height {
+                rows[column].removeLast()
+                total -= top.height
+            } else {
+                rows[column][rows[column].count - 1].height -= (total - height)
+                total = height
+            }
+        }
+    }
+
+    /// A desktop switch washes the beach: the wave sends in from one edge
+    /// takes what it passes, as the cat would.
+    mutating func wash(in size: CGSize, using random: inout some RandomNumberGenerator) {
+        beach.wash(in: size, using: &random)
+    }
+
+    /// A desktop switch at Christmas sends Santa's sleigh in from one edge, or
+    /// the other, at random. It clears the bank it passes, in place of the
+    /// bank sinking away.
+    mutating func sendSleigh(in size: CGSize, using random: inout some RandomNumberGenerator) {
+        guard weather == .snow, sleigh == nil, size.width > 0 else { return }
+        let heading: CGFloat = Bool.random(using: &random) ? 1 : -1
+        sleigh = Sleigh(heading: heading, in: size, petHeight: bedHeight * Self.bedsPerCat)
+    }
+
+    /// True while the sleigh is out: the bank changes on every frame it crosses.
+    var isSleighOut: Bool { sleigh != nil }
+
+    /// The sleigh moves on and hands back the stretch of bank its runner
+    /// crosses this frame, nil when it is not out. It is done once it has left.
+    private mutating func advanceSleigh(by dt: CGFloat, size: CGSize) -> CGRect? {
+        guard var sleigh else { return nil }
+        sleigh.advance(by: dt)
+        let swept = sleigh.swept(by: dt, in: size)
+        self.sleigh = sleigh.isGone(in: size) ? nil : sleigh
+        return swept
+    }
+
+    /// True while the bank is sinking away.
+    var isCollapsing: Bool { collapseLeft > 0 }
+
+    private mutating func collapse(by dt: CGFloat) {
+        guard collapseLeft > 0 else { return }
+        collapseLeft = max(0, collapseLeft - dt)
+        let factor = collapseLeft / Self.collapseDuration
+        for column in drift.indices {
+            let start = collapseFrom.indices.contains(column) ? collapseFrom[column] : 0
+            // Snow that landed during the collapse rides on top of it.
+            let landed = max(0, drift[column] - start)
+            drift[column] = start * factor + landed
+        }
+        if collapseLeft == 0 { collapseFrom = [] }
+    }
+
+    /// Snow globe: every particle still in the air is thrown sideways and up,
+    /// then drifts back into its fall as the swirl dies out.
+    mutating func shake(using random: inout some RandomNumberGenerator) {
+        for index in particles.indices where particles[index].kind == .falling {
+            particles[index].shakeX = CGFloat.random(in: Self.shakeSpread, using: &random)
+            particles[index].shakeY = CGFloat.random(in: Self.shakeLift, using: &random)
+            particles[index].swayPhase = CGFloat.random(in: 0...(2 * .pi), using: &random)
+        }
+    }
+
+    /// Slow thaw of the bank, in points per second, down to a dusting.
+    mutating func melt(by dt: CGFloat) {
+        for index in drift.indices where drift[index] > Self.meltFloor {
+            drift[index] = max(Self.meltFloor, drift[index] - Self.meltRate * dt)
+        }
+    }
+}
+
+/// Turns screen geometry into the snow's own coordinates.
+enum WeatherGeometry {
+    /// A screen point in one display's view coordinates, y growing down, or
+    /// nil when it lies on another display.
+    static func viewPoint(_ screenPoint: CGPoint, displayFrame: CGRect) -> CGPoint? {
+        guard displayFrame.contains(screenPoint) else { return nil }
+        return CGPoint(x: screenPoint.x - displayFrame.minX,
+                       y: displayFrame.height - (screenPoint.y - displayFrame.minY))
+    }
+}
+
+/// Snow settings, read from the user defaults the settings pane writes.
+enum SnowSettings {
+    static func enabled(_ defaults: UserDefaults) -> Bool {
+        defaults.bool(forKey: "snowEnabled")
+    }
+
+    static func intensity(_ defaults: UserDefaults) -> EffectStep {
+        EffectStep.stored(defaults.object(forKey: "snowIntensity"))
+    }
+
+    static func screens(_ defaults: UserDefaults) -> DesktopPetScreenMode {
+        DesktopPetScreenMode(rawValue: defaults.string(forKey: "snowScreens") ?? "") ?? .primary
+    }
+}

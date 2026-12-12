@@ -54,6 +54,41 @@
 "colorMode.picker" = "Couleur";
 
 /* Desktop companion */
+/* Seasons */
+"season.title.christmas" = "Mode Noël";
+"season.title.winter" = "Mode Hiver";
+"season.title.aprilShowers" = "Mode giboulées";
+"season.title.spring" = "Mode Printemps";
+"season.title.summer" = "Mode Été";
+"season.title.autumn" = "Mode Automne";
+"season.title.halloween" = "Mode Halloween";
+"season.toggle.christmas" = "Afficher l'effet de Noël sur tout l'écran";
+"season.toggle.winter" = "Afficher l'effet de l'hiver sur tout l'écran";
+"season.toggle.aprilShowers" = "Afficher l'effet des giboulées sur tout l'écran";
+"season.toggle.spring" = "Afficher l'effet du printemps sur tout l'écran";
+"season.toggle.summer" = "Afficher l'effet de l'été sur tout l'écran";
+"season.toggle.autumn" = "Afficher l'effet de l'automne sur tout l'écran";
+"season.toggle.halloween" = "Afficher l'effet d'Halloween sur tout l'écran";
+"season.description.christmas" = "La neige tombe au-dessus des fenêtres et s'accumule en congère au bas de chaque écran. À chaque changement de bureau, le traîneau du Père Noël traverse l'écran et déblaie la congère sur son passage. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
+"season.description.winter" = "La neige tombe au-dessus des fenêtres et s'accumule en congère au bas de chaque écran, et le chat part en masque de ski et sur un ski. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
+"season.description.aprilShowers" = "La pluie tombe au-dessus des fenêtres en courts traits et file au bas de chaque écran en éclaboussant là où elle tombe et là où le pointeur la touche. Rien ne s'accumule, et le chat tient un parapluie. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
+"season.accessoryToggle.spring" = "Porter la couronne de fleurs";
+"season.description.spring" = "Les pétales tombent au-dessus des fenêtres à leur rythme et font pousser une haie d'herbe au bas de chaque écran, avec des bosquets de fleurs, et le chat porte une couronne de fleurs. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
+"season.description.summer" = "Une bande de plage longe le bas de chaque écran : des châteaux de sable, des parasols, des transats, des surfs, des ballons de plage et des coquillages y apparaissent au hasard, un seau ou une pelle en plastique traîne parfois près d'un château, des crabes courent sur le sable, et il arrive qu'un triporteur de marchand de glaces s'y gare. Le chat et le pointeur balaient ce qu'ils traversent, dans un jet de sable. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
+"season.description.autumn" = "Des feuilles dorées, orange et rouges tombent au-dessus des fenêtres en tournant sur elles-mêmes, mêlées à une pluie légère dont les gouttes font ploc là où elles tombent, et se posent en un tapis léger le long du bord, où chaque feuille retombe avec sa propre couleur. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
+"season.description.halloween" = "Rien sur l'écran pour cette saison.";
+"season.accessoryToggle.christmas" = "Porter le chapeau de Noël";
+"season.accessoryToggle.winter" = "Porter le masque de ski";
+"season.accessoryToggle.aprilShowers" = "Tenir le parapluie";
+"season.accessoryToggle.summer" = "Porter les lunettes de soleil";
+"season.accessoryToggle.halloween" = "Être un chat zombie";
+"season.intensity" = "Intensité";
+"season.intensity.1" = "Doux";
+"season.intensity.2" = "Léger";
+"season.intensity.3" = "Moyen";
+"season.intensity.4" = "Fort";
+"season.intensity.5" = "Intense";
+
 "desktopPet.headline" = "Chat sur le bureau";
 "desktopPet.toggle" = "Afficher le chat au bas de l'écran";
 "desktopPet.screen" = "Écran";
@@ -64,15 +99,8 @@
 "desktopPet.pet" = "Chat";
 /* Snow */
 "snow.headline" = "Neige";
-"snow.toggle" = "Faire neiger sur tout l'écran";
-"snow.intensity" = "Intensité";
-"snow.intensity.1" = "Flocon";
-"snow.intensity.2" = "Légère";
-"snow.intensity.3" = "Neige";
-"snow.intensity.4" = "Tempête";
-"snow.intensity.5" = "Blizzard";
-"snow.description" = "Les flocons tombent au-dessus des fenêtres et s'accumulent en congère au bas de chaque écran. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe la neige.";
-"desktopPet.santaHat" = "Chapeau de Noël";
+/* Seasons */
+
 "desktopPet.speech" = "Afficher le dernier message dans une bulle";
 "desktopPet.speech.description" = "Un extrait court de la dernière réponse Vibe terminée apparaît pendant 5 secondes, même si la session se ferme. Chaque nouveau message apparaît une seule fois.";
 "desktopPet.speech.session" = "Session Vibe";

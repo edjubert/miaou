@@ -2,10 +2,21 @@
 import PackageDescription
 import Foundation
 
+// The app sources are globbed, so a new file joins the target without an edit
+// here. SwiftPM caches the evaluated manifest, so a file added on disk only
+// lands once this manifest changes: bump this comment when you add one: halloween art.
 let appDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-let appSources = try FileManager.default.contentsOfDirectory(
-    atPath: appDirectory.appendingPathComponent("Sources/Miaou").path
-).filter { $0.hasSuffix(".swift") }.sorted().map { "Sources/Miaou/\($0)" }
+// Sources may sit in per-season folders under Sources/Miaou, so the list walks
+// the tree instead of reading only the top level.
+let miaouSources = appDirectory.appendingPathComponent("Sources/Miaou")
+let walked: [URL] = (try FileManager.default.enumerator(
+    at: miaouSources,
+    includingPropertiesForKeys: nil
+)?.compactMap { $0 as? URL } ?? []).filter { $0.pathExtension == "swift" }
+let root = miaouSources.path + "/"
+let appSources: [String] = walked
+    .map { url -> String in "Sources/Miaou/" + String(url.path.dropFirst(root.count)) }
+    .sorted()
 
 let package = Package(
     name: "Miaou",

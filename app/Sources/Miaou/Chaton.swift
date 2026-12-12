@@ -111,6 +111,13 @@ enum Chaton: PetGlyph {
     static let crownTop = 1
     static let crownColumns = 13...21
 
+    /// Torso columns: the tail tip reaches col 8 when it curls up over the
+    /// back, and the face starts at col 13, so the winter jumper covers
+    /// 9-12 and leaves both bare. Its last column stops one short of the
+    /// face, so the pull never runs along it.
+    static let bodyColumns = 9...12
+    static let wrapsFace = false
+
     /// Menu bar and banner window: the band of the square around the
     /// pose, cropped to half a cell above and below it and one on the
     /// right, none on the left where the tail sweep reaches col 0.

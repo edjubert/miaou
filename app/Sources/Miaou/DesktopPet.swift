@@ -72,9 +72,9 @@ enum DesktopPetSize: String, CaseIterable {
     }
 
     /// Height follows the pet's proportions, with the extra headroom the
-    /// Santa hat needs when it is on.
-    func dimensions(for pet: BarPet, hat: Bool = false) -> CGSize {
-        let window = hat ? pet.hatWindow : pet.barWindow
+    /// decoration needs when it is on.
+    func dimensions(for pet: BarPet, decoration: PetDecoration = .none) -> CGSize {
+        let window = pet.window(for: decoration)
         return CGSize(width: width, height: width * window.height / window.width)
     }
 }
@@ -274,9 +274,18 @@ final class DesktopPetController {
         companions.values.map(\.frame)
     }
 
-    /// The optional Santa hat, off by default.
-    static func santaHat(_ defaults: UserDefaults) -> Bool {
-        defaults.bool(forKey: "desktopPetSantaHat")
+    /// The decoration the cat wears: the season's accessory when the setting
+    /// allows it, and only if that accessory is drawn.
+    static func decoration(_ defaults: UserDefaults) -> PetDecoration {
+        guard defaults.bool(forKey: "desktopPetSantaHat") else { return .none }
+        switch Season.effective().effects.accessory.available {
+        case .santaHat: return .santaHat
+        case .skiMask: return .skiGear
+        case .umbrella: return .umbrella
+        case .flowers: return .flowerCrown
+        case .sunglasses: return .sunglasses
+        default: return .none
+        }
     }
 
     private func updateSettings() {
@@ -285,7 +294,8 @@ final class DesktopPetController {
             return
         }
         let selection = selectedPet
-        let hat = Self.santaHat(defaults)
+        let decoration = Self.decoration(defaults)
+        let zombie = Season.effective() == .halloween
         let selectedSize = DesktopPetSize(
             rawValue: defaults.string(forKey: "desktopPetSize") ?? ""
         ) ?? .medium
@@ -305,10 +315,12 @@ final class DesktopPetController {
         }
         for display in displays {
             if let companion = companions[display.id] {
-                companion.configure(display: display, pet: selection, size: selectedSize, hat: hat)
+                companion.configure(display: display, pet: selection, size: selectedSize,
+                                    decoration: decoration, zombie: zombie)
             } else {
                 companions[display.id] = DesktopPetCompanion(
-                    display: display, pet: selection, size: selectedSize, hat: hat,
+                    display: display, pet: selection, size: selectedSize, decoration: decoration,
+                    zombie: zombie,
                     startingFraction: displays.count > 1 ? .random(in: 0.2...0.8) : 0.2,
                     direction: displays.count > 1 && Bool.random() ? -1 : 1
                 )
@@ -377,6 +389,13 @@ final class DesktopPetController {
                        ?? 0)
     }
 
+    /// Offset actually applied to the panel. A decoration that hangs under
+    /// the paws is the ground contact, so the pet rests on it instead of
+    /// sinking the gear out of sight.
+    static func panelOffset(_ offset: CGFloat, decoration: PetDecoration) -> CGFloat {
+        decoration.drop > 0 ? max(offset, 0) : offset
+    }
+
     /// Walking speed in points per second, clamped to a sane range.
     static func speed(_ defaults: UserDefaults) -> CGFloat {
         let raw = defaults.object(forKey: "desktopPetSpeed") as? Double
@@ -442,22 +461,27 @@ private final class DesktopPetCompanion {
     var isBuiltIn: Bool { display.isBuiltIn }
     private var pet: BarPet
     private var sizeClass: DesktopPetSize
-    private var hat: Bool
+    private var decoration: PetDecoration
+    /// Halloween paints the cat green, whatever it wears.
+    private var zombie: Bool
     private let panel: DesktopPetPanel
     private var artwork: DesktopPetView
     private var motion = DesktopPetMotion()
     private var speechPanel: DesktopPetPanel?
     private var speechView: DesktopPetSpeechView?
 
-    init(display: DesktopPetDisplay, pet: BarPet, size: DesktopPetSize, hat: Bool,
+    init(display: DesktopPetDisplay, pet: BarPet, size: DesktopPetSize,
+         decoration: PetDecoration, zombie: Bool = false,
          startingFraction: CGFloat, direction: CGFloat) {
         self.display = display
         self.pet = pet
-        self.hat = hat
+        self.decoration = decoration
+        self.zombie = zombie
         sizeClass = size
-        let dimensions = size.dimensions(for: pet, hat: hat)
+        let dimensions = size.dimensions(for: pet, decoration: decoration)
         artwork = DesktopPetView(pet: pet, size: dimensions,
-                                 backingScaleFactor: display.backingScaleFactor, hat: hat)
+                                 backingScaleFactor: display.backingScaleFactor,
+                                 decoration: decoration, zombie: zombie)
         panel = DesktopPetPanel(contentRect: CGRect(origin: .zero, size: dimensions),
                                 identifier: "miaou-desktop-pet-\(display.id)",
                                 title: L10n.t("desktopPet.headline"))
@@ -466,23 +490,29 @@ private final class DesktopPetCompanion {
         let maxX = max(area.minX, area.maxX - dimensions.width)
         motion.place(at: area.minX + (maxX - area.minX) * startingFraction, direction: direction)
         panel.setFrameOrigin(CGPoint(x: motion.x,
-                                     y: area.minY + DesktopPetController.bottomOffset(
-                                         UserDefaults.standard, isBuiltIn: display.isBuiltIn)))
+                                     y: area.minY + DesktopPetController.panelOffset(
+                                         DesktopPetController.bottomOffset(
+                                             UserDefaults.standard, isBuiltIn: display.isBuiltIn),
+                                         decoration: decoration)))
         panel.orderFrontRegardless()
     }
 
-    func configure(display: DesktopPetDisplay, pet: BarPet, size: DesktopPetSize, hat: Bool) {
+    func configure(display: DesktopPetDisplay, pet: BarPet, size: DesktopPetSize,
+                   decoration: PetDecoration, zombie: Bool = false) {
         // A display can move in global coordinates when another is connected.
         // Preserve the current hop/walk on that display.
         motion.translate(by: display.frame.minX - self.display.frame.minX)
         self.display = display
-        guard self.pet != pet || sizeClass != size || self.hat != hat else { return }
+        guard self.pet != pet || sizeClass != size || self.decoration != decoration
+                || self.zombie != zombie else { return }
         self.pet = pet
-        self.hat = hat
+        self.decoration = decoration
+        self.zombie = zombie
         sizeClass = size
-        let dimensions = size.dimensions(for: pet, hat: hat)
+        let dimensions = size.dimensions(for: pet, decoration: decoration)
         artwork = DesktopPetView(pet: pet, size: dimensions,
-                                 backingScaleFactor: display.backingScaleFactor, hat: hat)
+                                 backingScaleFactor: display.backingScaleFactor,
+                                 decoration: decoration, zombie: zombie)
         panel.contentView = artwork
         panel.setContentSize(dimensions)
     }
@@ -519,8 +549,9 @@ private final class DesktopPetCompanion {
             }
         }
         let scale = display.backingScaleFactor
+        let ground = DesktopPetController.panelOffset(bottomOffset, decoration: decoration)
         panel.setFrameOrigin(CGPoint(x: (motion.x * scale).rounded() / scale,
-                                     y: ((area.minY + bottomOffset + elevation) * scale).rounded() / scale))
+                                     y: ((area.minY + ground + elevation) * scale).rounded() / scale))
         artwork.show(frame: frame, mirrored: motion.direction < 0,
                      colored: DesktopPetController.colored(mode: colorMode, live: live,
                                                            resting: motion.isResting),
@@ -544,7 +575,7 @@ private final class DesktopPetCompanion {
             speechView = view
         }
         // The bubble's border dots match the cat's pixels.
-        let metrics = pet.dotMetrics(size: sizeClass.dimensions(for: pet, hat: hat),
+        let metrics = pet.dotMetrics(size: sizeClass.dimensions(for: pet, decoration: decoration),
                                      scale: display.backingScaleFactor)
         if let view = speechView {
             view.dotPitch = metrics.cell
@@ -609,11 +640,14 @@ enum DesktopPetGlass {
 final class DesktopPetView: NSView {
     private struct Pose {
         let dots: [(rect: CGRect, row: Int)]
-        let hat: [(rect: CGRect, tone: SantaHat.Tone)]
+        let decoration: [(rect: CGRect, tone: DecorationTone)]
         let glass: CGPath
     }
 
     private let pet: BarPet
+    private let selected: PetDecoration
+    /// Whether the cat wears the Halloween ramp.
+    private let zombie: Bool
     private let poses: [Pose]
     private let walking: [Int]
     private let dots: DesktopPetDots
@@ -622,12 +656,15 @@ final class DesktopPetView: NSView {
     private var shownFrame = -1
     private var shownMirrored = false
 
-    init(pet: BarPet, size: CGSize, backingScaleFactor: CGFloat = 0, hat: Bool = false) {
+    init(pet: BarPet, size: CGSize, backingScaleFactor: CGFloat = 0,
+         decoration selected: PetDecoration = .none, zombie: Bool = false) {
         self.pet = pet
+        self.selected = selected
+        self.zombie = zombie
         let frames = pet == .chonk ? Chonk.frames : Chaton.frames
-        // The Santa hat hangs above the pose, so its variant crops the
-        // same square three rows higher and the cat keeps its dot size.
-        let window = hat ? pet.hatWindow : pet.barWindow
+        // A decoration hangs above the crown and under the paws, so its crop
+        // grows on both sides and the cat keeps its dot size.
+        let window = pet.window(for: selected)
         // Snap the vertical flip to the device grid so dot rows land on
         // whole device pixels like the columns do.
         let pixelHeight = backingScaleFactor > 0
@@ -649,13 +686,17 @@ final class DesktopPetView: NSView {
             for rect in glass {
                 path.addRect(native(rect))
             }
-            // The hat is dots only: no glass behind it, it would outline
-            // nothing on the desktop.
-            let hatDots = hat ? pet.hatDots(for: frames[index]) : []
-            let hatRects = pet.cellRects(hatDots.map { (col: $0.col, row: $0.row) },
-                                         size: size, scale: backingScaleFactor, window: window)
+            // A decoration is dots only: no glass behind it, it would
+            // outline nothing on the desktop.
+            let decorationDots = selected == .none
+                ? [] : pet.decorationDots(for: frames[index], decoration: selected)
+            let decorationRects = pet.cellRects(decorationDots.map { (col: $0.col, row: $0.row) },
+                                                size: size, scale: backingScaleFactor,
+                                                window: window)
             return Pose(dots: geometry.map { (native($0.rect), $0.row) },
-                        hat: zip(hatRects, hatDots).map { (native($0), $1.tone) },
+                        decoration: zip(decorationRects, decorationDots).map {
+                            (native($0), $1.tone)
+                        },
                         glass: path)
         }
         // Raised ears distinguish awake head poses in both recorded grids.
@@ -699,6 +740,7 @@ final class DesktopPetView: NSView {
               glassTransparency: Double = 0) {
         DesktopPetGlass.apply(transparency: glassTransparency, to: glass)
         dots.colored = colored
+        dots.zombie = zombie
         guard frame != shownFrame || mirrored != shownMirrored else { return }
         shownFrame = frame
         shownMirrored = mirrored
@@ -709,7 +751,8 @@ final class DesktopPetView: NSView {
         mask.path = mirrored ? pose.glass.copy(using: &transform) : pose.glass
         CATransaction.commit()
         dots.dots = pose.dots
-        dots.hat = pose.hat
+        dots.decoration = pose.decoration
+        dots.paint = selected
         dots.mirrored = mirrored
         dots.needsDisplay = true
     }
@@ -717,12 +760,20 @@ final class DesktopPetView: NSView {
 
 private final class DesktopPetDots: NSView {
     var dots: [(rect: CGRect, row: Int)] = []
-    var hat: [(rect: CGRect, tone: SantaHat.Tone)] = []
+    var decoration: [(rect: CGRect, tone: DecorationTone)] = []
+    var paint: PetDecoration = .none
     var gridHeight = 10
     var mirrored = false
     var colored = false {
         didSet {
             if colored != oldValue { needsDisplay = true }
+        }
+    }
+    /// The cat on Halloween: the dots take the zombie ramp instead of the
+    /// brand or the grayscale one.
+    var zombie = false {
+        didSet {
+            if zombie != oldValue { needsDisplay = true }
         }
     }
     override var isOpaque: Bool { false }
@@ -734,14 +785,15 @@ private final class DesktopPetDots: NSView {
             context.translateBy(x: bounds.width, y: 0)
             context.scaleBy(x: -1, y: 1)
         }
-        let palette = colored ? MistralLogo.brand : MistralLogo.grayscale
+        let palette = zombie ? MistralLogo.zombie
+            : (colored ? MistralLogo.brand : MistralLogo.grayscale)
         for dot in dots {
             context.setFillColor(palette[min(4, dot.row * 5 / gridHeight)].cgColor)
             context.fill(dot.rect)
         }
-        // The hat keeps its own two tones, gray with a gray cat.
-        for dot in hat {
-            context.setFillColor(SantaHat.color(dot.tone, colored: colored).cgColor)
+        // A decoration keeps its own two tones, gray with a gray cat.
+        for dot in decoration {
+            context.setFillColor(paint.color(dot.tone, colored: colored).cgColor)
             context.fill(dot.rect)
         }
     }

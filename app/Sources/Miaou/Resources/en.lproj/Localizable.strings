@@ -54,6 +54,41 @@
 "colorMode.picker" = "Color";
 
 /* Desktop companion */
+/* Seasons */
+"season.title.christmas" = "Christmas mode";
+"season.title.winter" = "Winter mode";
+"season.title.aprilShowers" = "April showers mode";
+"season.title.spring" = "Spring mode";
+"season.title.summer" = "Summer mode";
+"season.title.autumn" = "Autumn mode";
+"season.title.halloween" = "Halloween mode";
+"season.toggle.christmas" = "Show the Christmas effect across the screen";
+"season.toggle.winter" = "Show the winter effect across the screen";
+"season.toggle.aprilShowers" = "Show the April showers effect across the screen";
+"season.toggle.spring" = "Show the spring effect across the screen";
+"season.toggle.summer" = "Show the summer effect across the screen";
+"season.toggle.autumn" = "Show the autumn effect across the screen";
+"season.toggle.halloween" = "Show the Halloween effect across the screen";
+"season.description.christmas" = "Snow falls above the windows and piles up as a drift along the bottom of each screen. When the desktop changes, Santa's sleigh crosses the screen and clears the drift on its way. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
+"season.description.winter" = "Snow falls above the windows and piles up as a drift along the bottom of each screen, and the cat wears a ski mask and stands on a ski. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
+"season.description.aprilShowers" = "Rain falls above the windows in short streaks and runs off the bottom of each screen, splashing where it lands and where the pointer touches it. Nothing piles up, and the cat holds an umbrella. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
+"season.accessoryToggle.spring" = "Wear the flower crown";
+"season.description.spring" = "Petals drift down over the windows at their own pace and grow a fringe of grass along the bottom of each screen, with groves of flowers, and the cat wears a flower crown. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
+"season.description.summer" = "A thin strip of beach runs along the bottom of each screen, where sandcastles, parasols, deckchairs, surfboards, beach balls and seashells appear at random, a plastic bucket or shovel is sometimes left beside a castle, crabs scuttle across the sand, and now and then an ice-cream tricycle is parked on the sand. The cat and the pointer sweep away whatever they cross, in a spray of sand. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
+"season.description.autumn" = "Leaves in gold, orange and red drift down over the windows, each turning on its own axis, with a light rain whose drops plop where they land, and settle into a thin bed along the bottom edge, where each leaf comes to rest in its own colour. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
+"season.description.halloween" = "Nothing on screen for this season.";
+"season.accessoryToggle.christmas" = "Wear the Santa hat";
+"season.accessoryToggle.winter" = "Wear the ski mask";
+"season.accessoryToggle.aprilShowers" = "Hold the umbrella";
+"season.accessoryToggle.summer" = "Wear the sunglasses";
+"season.accessoryToggle.halloween" = "Be a zombie cat";
+"season.intensity" = "Intensity";
+"season.intensity.1" = "Soft";
+"season.intensity.2" = "Light";
+"season.intensity.3" = "Medium";
+"season.intensity.4" = "Strong";
+"season.intensity.5" = "Intense";
+
 "desktopPet.headline" = "Desktop cat";
 "desktopPet.toggle" = "Show the cat along the bottom of the screen";
 "desktopPet.screen" = "Screen";
@@ -64,15 +99,8 @@
 "desktopPet.pet" = "Pet";
 /* Snow */
 "snow.headline" = "Snow";
-"snow.toggle" = "Let it snow across the screen";
-"snow.intensity" = "Intensity";
-"snow.intensity.1" = "Flurry";
-"snow.intensity.2" = "Light";
-"snow.intensity.3" = "Snow";
-"snow.intensity.4" = "Storm";
-"snow.intensity.5" = "Blizzard";
-"snow.description" = "Flakes fall above the windows and pile up as a drift along the bottom of each screen. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the snow.";
-"desktopPet.santaHat" = "Santa hat";
+/* Seasons */
+
 "desktopPet.speech" = "Show the last message in a speech bubble";
 "desktopPet.speech.description" = "A short excerpt of the latest completed Vibe reply appears for 5 seconds, even if the session closes. Each new message appears once.";
 "desktopPet.speech.session" = "Vibe session";
