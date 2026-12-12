@@ -16,7 +16,7 @@ enum SleighArt {
     /// The outlines of the pale colours are drawn as inks of their own,
     /// stroked under the fill: a line round the whole of a shape, never
     /// across the joins inside it.
-    enum Ink: Int, CaseIterable {
+    enum Ink: Int, SketchInk {
         case sack, green, blue, limb, deer, fawn, coat, skin
         case whiteOutline, white, sleigh, goldOutline, gold, ink, shade, glow, nose, spark
 
@@ -57,16 +57,16 @@ enum SleighArt {
         var isOutline: Bool { self == .whiteOutline || self == .goldOutline }
     }
 
-    /// A spot of the picture: how far behind the runner's tip, and how high
-    /// above the floor, in cat heights.
-    typealias Spot = (s: CGFloat, y: CGFloat)
+    /// A spot of the picture: how far behind the runner's tip (`x`), and how
+    /// high above the floor (`y`), in cat heights.
+    typealias Spot = Sketch<Ink>.Spot
 
     /// One frame: a path per ink, in the order of `Ink.allCases`.
     static func paths(for sleigh: Sleigh, in size: CGSize) -> [CGPath] {
         let unit = sleigh.petHeight
         guard size.width > 0, unit > 0 else { return Ink.allCases.map { _ in CGMutablePath() } }
-        let canvas = Canvas(front: sleigh.front, sign: sleigh.heading, unit: unit,
-                            floor: size.height - 1)
+        let canvas = Sketch<Ink>(frame: .init(origin: CGPoint(x: sleigh.front, y: size.height - 1),
+                                              scale: unit, mirror: -sleigh.heading))
         // The ground it has covered turns the legs and drifts the sparks, a
         // stride every seven cat heights: however fast it crosses, a frame
         // moves them a fraction of a cycle and they do not strobe.
@@ -75,101 +75,14 @@ enum SleighArt {
         drawSanta(canvas)
         drawTeam(canvas, phase: phase)
         drawSparks(canvas, phase: phase)
-        return Ink.allCases.map { canvas.paths[$0.rawValue] }
-    }
-
-    // MARK: Canvas
-
-    /// The paths being drawn, and how a spot of the picture becomes a point of
-    /// the view, whichever way the sleigh goes.
-    private final class Canvas {
-        let paths = Ink.allCases.map { _ in CGMutablePath() }
-        let front: CGFloat, sign: CGFloat, unit: CGFloat, floor: CGFloat
-
-        init(front: CGFloat, sign: CGFloat, unit: CGFloat, floor: CGFloat) {
-            self.front = front
-            self.sign = sign
-            self.unit = unit
-            self.floor = floor
-        }
-
-        func at(_ spot: Spot) -> CGPoint {
-            CGPoint(x: front - sign * spot.s * unit, y: floor - spot.y * unit)
-        }
-
-        /// A polygon, its corners rounded `smoothing` times.
-        func polygon(_ ink: Ink, _ spots: [Spot], smoothing: Int = 0) {
-            var spots = spots
-            for _ in 0..<smoothing { spots = Self.rounded(spots) }
-            let points = spots.map(at)
-            guard points.count > 2 else { return }
-            // Every piece of a path winds the same way, so pieces that
-            // overlap merge instead of cancelling out.
-            var area: CGFloat = 0
-            for index in points.indices {
-                let a = points[index], b = points[(index + 1) % points.count]
-                area += a.x * b.y - b.x * a.y
-            }
-            let wound = area < 0 ? Array(points.reversed()) : points
-            for target in [ink, ink.outline].compactMap({ $0 }) {
-                paths[target.rawValue].addLines(between: wound)
-                paths[target.rawValue].closeSubpath()
-            }
-        }
-
-        func ellipse(_ ink: Ink, _ centre: Spot, rx: CGFloat, ry: CGFloat) {
-            polygon(ink, (0..<20).map { step in
-                let angle = CGFloat(step) / 20 * 2 * .pi
-                return (centre.s + cos(angle) * rx, centre.y + sin(angle) * ry)
-            })
-        }
-
-        func circle(_ ink: Ink, _ centre: Spot, _ radius: CGFloat) {
-            ellipse(ink, centre, rx: radius, ry: radius)
-        }
-
-        /// A four-pointed glint.
-        func star(_ ink: Ink, _ centre: Spot, _ radius: CGFloat) {
-            polygon(ink, (0..<8).map { step in
-                let angle = CGFloat(step) / 8 * 2 * .pi
-                let reach = step.isMultiple(of: 2) ? radius : radius * 0.26
-                return (centre.s + cos(angle) * reach, centre.y + sin(angle) * reach)
-            })
-        }
-
-        /// A straight bar `width` thick.
-        func bar(_ ink: Ink, _ a: Spot, _ b: Spot, _ width: CGFloat) {
-            let ds = b.s - a.s, dy = b.y - a.y
-            let length = max(0.0001, (ds * ds + dy * dy).squareRoot())
-            let (ns, ny) = (-dy / length * width / 2, ds / length * width / 2)
-            polygon(ink, [(a.s + ns, a.y + ny), (b.s + ns, b.y + ny),
-                          (b.s - ns, b.y - ny), (a.s - ns, a.y - ny)])
-        }
-
-        /// A bar through several spots, a round joint at each.
-        func line(_ ink: Ink, _ spots: [Spot], _ width: CGFloat) {
-            for (a, b) in zip(spots, spots.dropFirst()) { bar(ink, a, b, width) }
-            for spot in spots { circle(ink, spot, width / 2) }
-        }
-
-        /// Chaikin's corner cutting: each corner is replaced by two points a
-        /// quarter of the way along its edges.
-        static func rounded(_ spots: [Spot]) -> [Spot] {
-            var result: [Spot] = []
-            for index in spots.indices {
-                let a = spots[index], b = spots[(index + 1) % spots.count]
-                result.append((0.75 * a.s + 0.25 * b.s, 0.75 * a.y + 0.25 * b.y))
-                result.append((0.25 * a.s + 0.75 * b.s, 0.25 * a.y + 0.75 * b.y))
-            }
-            return result
-        }
+        return canvas.paths
     }
 
     // MARK: The sleigh
 
     /// The sleigh itself: a golden runner curled at the front, a red body
     /// with a scrolled dashboard and a stripe, a sack and two gifts.
-    private static func drawSleigh(_ canvas: Canvas) {
+    private static func drawSleigh(_ canvas: Sketch<Ink>) {
         // The runner, which clears the snow: its tip is the front of it all.
         canvas.line(.gold, [(1.68, 0.05), (1.16, 0.045), (0.56, 0.045), (0.2, 0.05), (0.06, 0.09),
                             (0.01, 0.17), (0.04, 0.25), (0.13, 0.29)], 0.05)
@@ -206,7 +119,7 @@ enum SleighArt {
 
     /// Santa sitting in the sleigh, facing the way it goes: a red coat, a white
     /// beard, a hat that falls over behind him, an arm out to the reins.
-    private static func drawSanta(_ canvas: Canvas) {
+    private static func drawSanta(_ canvas: Sketch<Ink>) {
         canvas.polygon(.coat, [(0.72, 0.36), (1.3, 0.36), (1.32, 0.6), (1.22, 0.78), (0.96, 0.84),
                                (0.78, 0.74), (0.72, 0.56)], smoothing: 2)
         // An arm to the reins, a mitten at the end of it.
@@ -231,7 +144,7 @@ enum SleighArt {
 
     /// Two reindeer in a harness, the lead one with a red nose, pulling the
     /// sleigh by a line from collar to collar to the scroll of its dashboard.
-    private static func drawTeam(_ canvas: Canvas, phase: CGFloat) {
+    private static func drawTeam(_ canvas: Sketch<Ink>, phase: CGFloat) {
         let lead: CGFloat = -2.42, second: CGFloat = -1.12
         reindeer(canvas, at: lead, phase: phase, leads: true)
         reindeer(canvas, at: second, phase: phase + 1.1, leads: false)
@@ -244,7 +157,7 @@ enum SleighArt {
 
     /// One reindeer flying, facing the way it goes: its legs first, so that its
     /// body covers their tops, then the body, the neck, the head, the antlers.
-    private static func reindeer(_ canvas: Canvas, at c: CGFloat, phase: CGFloat, leads: Bool) {
+    private static func reindeer(_ canvas: Sketch<Ink>, at c: CGFloat, phase: CGFloat, leads: Bool) {
         // Everything is drawn about the middle of the body, in cat heights
         // scaled by `k`: `at` says where, `big` how big.
         let k: CGFloat = 1.1
@@ -256,8 +169,8 @@ enum SleighArt {
         for (hip, offset) in [(-0.2, CGFloat(0)), (-0.1, 0.5), (0.2, .pi), (0.3, .pi + 0.5)] {
             let swing = sin(phase + offset)
             let top = at(hip, -0.08)
-            let foot: Spot = (top.s - big(0.26) * swing, top.y - big(0.36) + big(0.1) * max(0, swing))
-            let knee: Spot = ((top.s + foot.s) / 2 + big(0.05), (top.y + foot.y) / 2 + big(0.04))
+            let foot: Spot = (top.x - big(0.26) * swing, top.y - big(0.36) + big(0.1) * max(0, swing))
+            let knee: Spot = ((top.x + foot.x) / 2 + big(0.05), (top.y + foot.y) / 2 + big(0.04))
             canvas.bar(.limb, top, knee, big(0.07))
             canvas.bar(.limb, knee, foot, big(0.05))
             canvas.circle(.ink, foot, big(0.033))
@@ -298,7 +211,7 @@ enum SleighArt {
     /// Gold dust hung in the wake of the sleigh: each lives one cycle of the
     /// phase, drifting back and growing, then fading, to nothing. The larger
     /// ones are glints.
-    private static func drawSparks(_ canvas: Canvas, phase: CGFloat) {
+    private static func drawSparks(_ canvas: Sketch<Ink>, phase: CGFloat) {
         let count = 14
         for index in 0..<count {
             let cycle = phase / (2 * .pi) * 0.55 + CGFloat(index) / CGFloat(count)
