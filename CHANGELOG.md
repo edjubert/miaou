@@ -69,6 +69,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   away on its own. Bats and witches cross the sky, spiders come down their white
   thread, hang, and climb back up, and the cat is painted in a green ramp of its
   own.
+- **Christmas sleigh**: at Christmas, switching desktops no longer sinks the
+  snow bank. Santa's sleigh crosses the screen instead, in from the left or the
+  right at random, two reindeer in harness ahead of it (the lead one with a red
+  nose), Santa in the sleigh with a sack and a stack of gifts, gold dust in its
+  wake, and clears the bank under its runner as it passes, throwing the snow up
+  as the cat does. The rest of the winter keeps the sinking bank and the snow
+  globe.
 - A development switch to force a season: `MIAOU_SEASON` in any build, or
   `seasonDevOverride` behind `-DSEASON_DEV` (`make -C app dev`).
 

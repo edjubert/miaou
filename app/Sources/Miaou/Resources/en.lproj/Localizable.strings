@@ -69,7 +69,7 @@
 "season.toggle.summer" = "Show the summer effect across the screen";
 "season.toggle.autumn" = "Show the autumn effect across the screen";
 "season.toggle.halloween" = "Show the Halloween effect across the screen";
-"season.description.christmas" = "Snow falls above the windows and piles up as a drift along the bottom of each screen. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
+"season.description.christmas" = "Snow falls above the windows and piles up as a drift along the bottom of each screen. When the desktop changes, Santa's sleigh crosses the screen and clears the drift on its way. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
 "season.description.winter" = "Snow falls above the windows and piles up as a drift along the bottom of each screen, and the cat wears a ski mask and stands on a ski. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
 "season.description.aprilShowers" = "Rain falls above the windows in short streaks and runs off the bottom of each screen, splashing where it lands and where the pointer touches it. Nothing piles up, and the cat holds an umbrella. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
 "season.accessoryToggle.spring" = "Wear the flower crown";

@@ -206,6 +206,9 @@ struct WeatherField {
     private(set) var beach: Beach
     /// The Halloween night, when the season has it.
     private(set) var halloween: Halloween
+    /// Santa's sleigh, while it crosses the snow after a desktop switch at
+    /// Christmas.
+    private(set) var sleigh: Sleigh?
 
     init(weather: Weather = .snow, bedHeight: CGFloat = WeatherField.deepestDrift) {
         self.weather = weather
@@ -376,7 +379,11 @@ struct WeatherField {
         fitDrift(to: size)
         spawn(by: dt, size: size, intensity: intensity, using: &random)
         dispatch(by: dt, size: size, profile: profile, using: &random)
-        clear(obstacles: obstacles, size: size, using: &random)
+        // The runner of Santa's sleigh clears the bank it crosses, as the cat
+        // does, the same way and in the same spray.
+        var crossing = obstacles
+        if let swept = advanceSleigh(by: dt, size: size) { crossing.append(swept) }
+        clear(obstacles: crossing, size: size, using: &random)
         collapse(by: dt)
         // Grass and leaves do not melt: those beds only grow while the season
         // lasts, and a desktop change still clears them. Snow keeps its slow
@@ -777,6 +784,28 @@ struct WeatherField {
     /// takes what it passes, as the cat would.
     mutating func wash(in size: CGSize, using random: inout some RandomNumberGenerator) {
         beach.wash(in: size, using: &random)
+    }
+
+    /// A desktop switch at Christmas sends Santa's sleigh in from one edge, or
+    /// the other, at random. It clears the bank it passes, in place of the
+    /// bank sinking away.
+    mutating func sendSleigh(in size: CGSize, using random: inout some RandomNumberGenerator) {
+        guard weather == .snow, sleigh == nil, size.width > 0 else { return }
+        let heading: CGFloat = Bool.random(using: &random) ? 1 : -1
+        sleigh = Sleigh(heading: heading, in: size, petHeight: bedHeight * Self.bedsPerCat)
+    }
+
+    /// True while the sleigh is out: the bank changes on every frame it crosses.
+    var isSleighOut: Bool { sleigh != nil }
+
+    /// The sleigh moves on and hands back the stretch of bank its runner
+    /// crosses this frame, nil when it is not out. It is done once it has left.
+    private mutating func advanceSleigh(by dt: CGFloat, size: CGSize) -> CGRect? {
+        guard var sleigh else { return nil }
+        sleigh.advance(by: dt)
+        let swept = sleigh.swept(by: dt, in: size)
+        self.sleigh = sleigh.isGone(in: size) ? nil : sleigh
+        return swept
     }
 
     /// True while the bank is sinking away.

@@ -106,7 +106,8 @@ final class SnowController {
     private func updateSettings() {
         // The season decides whether there is anything to fall at all: the
         // setting is the user's wish, the calendar has the final word.
-        let weather = Season.effective().effects.weather
+        let effects = Season.effective().effects
+        let weather = effects.weather
         guard SnowSettings.enabled(defaults),
               weather != .none,
               !Self.reducedMotion else {
@@ -133,10 +134,11 @@ final class SnowController {
         for display in displays {
             if let panel = panels[display.id] {
                 panel.configure(display: display, intensity: intensity, weather: weather,
-                                bedHeight: bedHeight)
+                                bedHeight: bedHeight, sleigh: effects.sleigh)
             } else {
                 panels[display.id] = SnowPanel(display: display, intensity: intensity,
-                                               weather: weather, bedHeight: bedHeight)
+                                               weather: weather, bedHeight: bedHeight,
+                                               sleigh: effects.sleigh)
             }
         }
         guard timer == nil, displayLink == nil else { return tick() }
@@ -277,10 +279,11 @@ private final class SnowPanel: NSPanel {
     private(set) var display: DesktopPetDisplay
 
     init(display: DesktopPetDisplay, intensity: EffectStep, weather: Weather,
-         bedHeight: CGFloat) {
+         bedHeight: CGFloat, sleigh: Bool) {
         self.display = display
         snowView = WeatherView(frame: CGRect(origin: .zero, size: display.frame.size),
                             intensity: intensity, weather: weather, bedHeight: bedHeight)
+        snowView.sleighOnSpaceChange = sleigh
         super.init(contentRect: display.frame, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
         identifier = NSUserInterfaceItemIdentifier("miaou-snow-\(display.id)")
@@ -304,11 +307,12 @@ private final class SnowPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 
     func configure(display: DesktopPetDisplay, intensity: EffectStep, weather: Weather,
-                   bedHeight: CGFloat) {
+                   bedHeight: CGFloat, sleigh: Bool) {
         self.display = display
         snowView.intensity = intensity
         snowView.weather = weather
         snowView.bedHeight = bedHeight
+        snowView.sleighOnSpaceChange = sleigh
         guard frame != display.frame else { return }
         setFrame(display.frame, display: false)
         snowView.frame = CGRect(origin: .zero, size: display.frame.size)
@@ -387,6 +391,9 @@ final class WeatherView: NSView {
 
     /// Tallest the bed may grow, in points: the pet size sets it.
     var bedHeight: CGFloat
+    /// True at Christmas: a desktop switch sends Santa's sleigh over the snow
+    /// to clear the bank, where the bank otherwise sinks away.
+    var sleighOnSpaceChange = false
     private var field: WeatherField
     private var random = SystemRandomNumberGenerator()
     /// One shared white disc, scaled by each particle layer.
@@ -567,6 +574,8 @@ final class WeatherView: NSView {
     private let beachLayers = BeachLayers()
     /// The graves, the bats and what a touch leaves behind.
     private let halloweenLayers = HalloweenLayers()
+    /// Santa's sleigh, while it crosses the snow.
+    private let sleighLayers = SleighLayers()
     private var particleLayers: [CALayer] = []
     private var sinceBankUpdate: CGFloat = 1
 
@@ -611,6 +620,7 @@ final class WeatherView: NSView {
         }
         beachLayers.attach(to: layer, frame: bounds)
         halloweenLayers.attach(to: layer, frame: bounds)
+        sleighLayers.attach(to: layer, frame: bounds)
     }
 
     /// One colour of grass: stroked, so a blade reads as a line rather than
@@ -648,6 +658,7 @@ final class WeatherView: NSView {
         bloomLayers.forEach { $0.frame = bounds }
         beachLayers.resize(to: bounds)
         halloweenLayers.resize(to: bounds)
+        sleighLayers.resize(to: bounds)
         CATransaction.commit()
     }
 
@@ -661,6 +672,7 @@ final class WeatherView: NSView {
         particleLayers.removeAll()
         spriteVariants.removeAll()
         beachLayers.invalidate()
+        sleighLayers.clear()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         updateBank()
@@ -679,28 +691,33 @@ final class WeatherView: NSView {
         syncParticleLayers()
         sinceBankUpdate += elapsed
         // The bank moves a fraction of a point per second: redrawing it at
-        // the frame rate would be wasted work, except while it sinks away.
-        // Rain leaves nothing on the ground, so it never redraws it.
-        if weather.settles, sinceBankUpdate >= 0.25 || field.isCollapsing {
+        // the frame rate would be wasted work, except while it sinks away or
+        // the sleigh ploughs it. Rain leaves nothing on the ground, so it
+        // never redraws it.
+        if weather.settles, sinceBankUpdate >= 0.25 || field.isCollapsing || field.isSleighOut {
             sinceBankUpdate = 0
             updateBank()
         }
         // The beach redraws what changed, and the crabs on every frame.
         if weather == .beach { beachLayers.draw(field.beach, in: bounds.size) }
         if weather == .halloween { halloweenLayers.draw(field.halloween, in: bounds.size) }
+        if weather == .snow { sleighLayers.draw(field.sleigh, in: bounds.size) }
         CATransaction.commit()
     }
 
     /// The desktop changed: the bank leaves the ground at once, so the next
     /// space never shows snow it did not earn, and the snow still in the air
     /// is shaken like a snow globe. On the beach, a wave comes in from one
-    /// edge and takes with it everything it passes.
+    /// edge and takes with it everything it passes; at Christmas, Santa's
+    /// sleigh does the same to the bank, in place of the bank sinking.
     func spaceChanged() {
         switch weather {
         case .halloween:
             // Nothing of the old desktop follows the cat onto the new one.
             field.clearHalloween()
             halloweenLayers.clear()
+        case .snow where sleighOnSpaceChange:
+            field.sendSleigh(in: bounds.size, using: &random)
         case .snow:
             field.dropBank()
             field.shake(using: &random)
@@ -857,6 +874,7 @@ final class WeatherView: NSView {
         let bottom = bounds.height
         if weather != .beach { beachLayers.clear() }
         if weather != .halloween { halloweenLayers.clear() }
+        if weather != .snow { sleighLayers.clear() }
         switch weather {
         case .halloween:
             stemLayer.path = nil

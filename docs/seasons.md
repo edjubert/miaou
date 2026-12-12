@@ -14,7 +14,7 @@ so the southern hemisphere simply gets the northern calendar for now.
 
 | Window | Season | Screen | Cat | Drawn |
 |---|---|---|---|---|
-| Nov 1 → Dec 24 | Christmas | Snow falling and piling up | Santa hat | yes |
+| Nov 1 → Dec 24 | Christmas | Snow falling and piling up; switching desktops sends Santa's sleigh across the screen, which clears the bank as it passes | Santa hat | yes |
 | Dec 25 → Mar 19 | Winter | Snow falling and piling up | Goggles, ski jumper and skis | yes |
 | Mar 20 → Apr 30 | April showers | Rain falling in streaks, no accumulation, a small splash where each drop lands and where the pointer touches the bottom edge | Umbrella | yes |
 | May 1 → Jun 20 | Spring | Petals falling, settling into a bed of grass and flowers | Flower crown | yes |
@@ -133,6 +133,29 @@ so the southern hemisphere simply gets the northern calendar for now.
   strobing. `SnowController` already listens for
   `activeSpaceDidChangeNotification`: `WeatherView.spaceChanged()` sends the wave
   in for the beach, as it drops the bank for the snow.
+- At Christmas a desktop switch does not sink the bank: Santa's sleigh crosses
+  the screen instead, in from one edge or the other at random, in two and a half
+  seconds, and clears the bank under its runner as it goes, the way the cat does
+  and in the same spray of snow. The rest of the winter keeps the sinking bank
+  and the snow-globe shake. Christmas and winter are both `Weather.snow`, so the
+  season says which it is through `SeasonEffects.sleigh`, which `SnowController`
+  hands to the view (`WeatherView.sleighOnSpaceChange`). It is a `Sleigh` (the
+  front of its runner, a heading, a pace and the height of the cat) and nothing
+  more, as the wave is a `Beach.Wave`: `SleighArt` draws everything from that.
+  Two reindeer in harness run ahead of the runner, the lead one with a red
+  nose, Santa sits in the sleigh behind it with a sack and a stack of gifts,
+  and gold dust hangs in its wake, on one layer per colour: the pale colours
+  (white, gold) have an outline layer of their own, stroked under the fill, so
+  no outline runs across the joins inside a shape. The runner's tip is the front
+  of it all, and what the field sweeps there is what the sleigh is about to
+  cover; the reindeer fly a good half a cat above the floor, over a bank that is
+  a third of a cat deep at most. The whole of it starts and ends off the screen,
+  so nothing pops. The legs gallop, and the dust drifts, with the ground
+  covered, a stride every seven cat heights, so that a sleigh crossing in two and
+  a half seconds shows a gait and not a flicker. While it is out the bank is
+  redrawn on every frame, instead of every quarter of a second, so that the
+  edge of the plough keeps up with the runner. A second switch while it is out
+  is ignored.
 - The crabs are not items. They move, so the beach walks them: out of the sand,
   sideways at their own pace, stopping now and then, turning back at the
   edges, and under the sand again when their time is up. A cat or a pointer

@@ -71,7 +71,7 @@ enum Season: String, CaseIterable, Identifiable {
         case .summer: return SeasonEffects(weather: .beach, accessory: .sunglasses)
         case .autumn: return SeasonEffects(weather: .leaves, accessory: .none)
         case .halloween: return SeasonEffects(weather: .halloween, accessory: .zombieCat)
-        case .christmas: return SeasonEffects(weather: .snow, accessory: .santaHat)
+        case .christmas: return SeasonEffects(weather: .snow, accessory: .santaHat, sleigh: true)
         }
     }
 
@@ -146,6 +146,9 @@ struct SeasonEffects {
     let weather: Weather
     /// Decoration the desktop cat wears.
     let accessory: CatAccessory
+    /// True when a desktop switch sends Santa's sleigh across the snow to
+    /// clear the bank, where the other snowy seasons let it sink away.
+    var sleigh = false
 }
 
 /// What the desktop cat wears, one per season.
