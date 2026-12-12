@@ -64,7 +64,31 @@ so the southern hemisphere simply gets the northern calendar for now.
   behind its stone. The stone stays where it opened until the cat or the pointer
   walks through it and smashes it, up to eight of them making room for the next. A touch
   bursts a zombie in a cloud of red and leaves a skeleton in a heap of bones
-  that fades on its own, and the cat is painted green by its own ramp.
+  that fades on its own, and the cat is painted green by its own ramp. New
+  graves and pumpkins keep a stone's width from what is already on the ground,
+  so that no two stones are drawn one over the other.
+- The Halloween sprites are drawn to be read at the size they are: a zombie or
+  a skeleton is half a cat high, so they are chunky, outlined and flat in two or
+  three tones. The screen may be white or black behind them, so a pale shape
+  (bone, skin, stone, pumpkin) is outlined in the dark and a dark one (bat,
+  spider, the witch's hat) is edged in a lighter violet. All of it is drawn from
+  the state of the model alone, on the shared `Sketch` canvas, one path per ink:
+  `HalloweenArt` holds the palette and the order, and `UndeadArt` (mound, hand,
+  zombie, skeleton, heap of bones, red cloud), `GraveyardArt` (tombstones,
+  pumpkins) and `SkyArt` (spider, bat, witch) hold the creatures. They move with
+  the model's own clocks: a zombie climbs with its arms up and lowers them,
+  then walks; a skeleton's jaw chatters and one hand waves; the wings beat; the
+  spider's legs work while it moves and while it hangs; the witch's cloak and
+  hair stream. A creature mirrors the way it faces, and what rises is drawn
+  lower and cut by the edge of the screen, so nothing needs a mask. A touched
+  skeleton falls in the very parts it is drawn in (legs, pelvis, ribs, arms,
+  skull), each turning about its own middle, so the heap starts as the skeleton
+  and nothing jumps; the red cloud and the heap thin out by shrinking and
+  sinking and not by fading, since a layer has one opacity for every creature on
+  it. The tombstone is the one the owner drew: a grey slab with a rounded top,
+  RIP cut into it, moss and grass at its foot, and the thread of a spider is
+  white and 0.6 points thick, over a faint dark halo that keeps it visible on a
+  white window.
 - The spring bed is not a snow bank. The petals grow tufts of grass, one
   every four columns, and only one tuft in three carries flowers, in groves of
   two heads: four shapes and four colours, picked from the tuft's index so the

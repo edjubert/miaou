@@ -60,15 +60,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only comes from the third step up, and the cat ploughs the bed as it ploughs
   the snow: what it crosses goes, and flies up in the colours of the leaves it
   lifted.
-- **Halloween**: carved pumpkins with a lit face come up along the bottom edge,
-  and tombstones come up, each followed by a
-  zombie that claws its way out (a hand first, then the body) or a skeleton that
-  climbs straight out, and the stone stays where it opened until the cat or the
-  pointer smashes it on the way through. A touch bursts a
-  zombie in a cloud of red and leaves a skeleton in a heap of bones that fades
-  away on its own. Bats and witches cross the sky, spiders come down their white
-  thread, hang, and climb back up, and the cat is painted in a green ramp of its
-  own.
+- **Halloween**: jack-o'-lanterns with a lit face (three faces) come up along
+  the bottom edge, and grey tombstones with RIP cut into them come up, leaning,
+  each followed by a zombie that claws its way out (a hand first, then the body,
+  arms up, then out in front as it shuffles) or a skeleton that climbs straight
+  out, its jaw chattering and a hand waving. The stone stays where it opened
+  until the cat or the pointer smashes it on the way through. A touch bursts a
+  zombie in a red cloud and makes a skeleton fall apart, bone by bone, into a
+  heap that sinks away. Bats beat their wings across the sky, witches ride their
+  brooms with their cloaks streaming and sparks falling off, spiders come down
+  their white thread, hang, and climb back up, and the cat is painted in a green
+  ramp of its own. Every sprite is drawn to be read small and to show over a
+  white window as well as a black one.
 - **Christmas sleigh**: at Christmas, switching desktops no longer sinks the
   snow bank. Santa's sleigh crosses the screen instead, in from the left or the
   right at random, two reindeer in harness ahead of it (the lead one with a red

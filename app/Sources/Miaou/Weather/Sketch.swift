@@ -34,6 +34,9 @@ final class Sketch<Ink: SketchInk> {
         var mirror: CGFloat = 1
         /// Radians, counter-clockwise in the picture, about its origin.
         var turn: CGFloat = 0
+        /// The spot of the picture that sits on the origin: a part drawn where
+        /// it stands in a whole turns about its own pivot, not about the feet.
+        var pan: Spot = (0, 0)
     }
 
     /// The paths drawn so far, one per ink, in the order of `Ink.allCases`.
@@ -54,8 +57,9 @@ final class Sketch<Ink: SketchInk> {
 
     /// Where a spot of the picture lands on the view.
     func at(_ spot: Spot) -> CGPoint {
-        let x = spot.x * cosine - spot.y * sine
-        let y = spot.x * sine + spot.y * cosine
+        let (px, py) = (spot.x - frame.pan.x, spot.y - frame.pan.y)
+        let x = px * cosine - py * sine
+        let y = px * sine + py * cosine
         return CGPoint(x: frame.origin.x + frame.mirror * x * frame.scale,
                        y: frame.origin.y - y * frame.scale)
     }
@@ -112,23 +116,34 @@ final class Sketch<Ink: SketchInk> {
                       (b.x - nx, b.y - ny), (a.x - nx, a.y - ny)])
     }
 
-    /// A rounded bar, in one piece: wider at `a` than at `b` when the radii
-    /// say so. The one shape for a limb, which has no joint to outline.
-    func capsule(_ ink: Ink, _ a: Spot, _ b: Spot, _ ra: CGFloat, _ rb: CGFloat) {
-        let (nx, ny) = Self.normal(a, b, 1)
-        let (dx, dy) = (ny, -nx)
-        var spots: [Spot] = []
-        for step in 0...8 {
-            let angle = CGFloat(step) / 8 * .pi
-            let (c, s) = (cos(angle), sin(angle))
-            spots.append((b.x + rb * (nx * c + dx * s), b.y + rb * (ny * c + dy * s)))
+    /// A thick line through the spots, in one piece: as wide at each spot as
+    /// `widths` says (a single width serves them all), round at both ends.
+    /// The shape for an arm, a leg or a tail that bends, which has no joint
+    /// to outline.
+    func ribbon(_ ink: Ink, _ spots: [Spot], _ widths: [CGFloat]) {
+        guard spots.count > 1, !widths.isEmpty else { return }
+        func radius(_ index: Int) -> CGFloat { widths[min(index, widths.count - 1)] / 2 }
+        // The way each spot faces: across the two segments that meet there.
+        let normals = spots.indices.map { index in
+            Self.normal(spots[max(0, index - 1)], spots[min(spots.count - 1, index + 1)], 1)
         }
-        for step in 0...8 {
-            let angle = CGFloat(step) / 8 * .pi
-            let (c, s) = (cos(angle), sin(angle))
-            spots.append((a.x - ra * (nx * c + dx * s), a.y - ra * (ny * c + dy * s)))
+        var left: [Spot] = [], right: [Spot] = []
+        for (index, spot) in spots.enumerated() {
+            let (nx, ny) = normals[index], r = radius(index)
+            left.append((spot.x + nx * r, spot.y + ny * r))
+            right.append((spot.x - nx * r, spot.y - ny * r))
         }
-        polygon(ink, spots)
+        func cap(at index: Int, forward: CGFloat) -> [Spot] {
+            let (nx, ny) = normals[index], r = radius(index)
+            let (dx, dy) = (ny * forward, -nx * forward)
+            return (1..<6).map { step in
+                let angle = CGFloat(step) / 6 * .pi
+                let (c, s) = (cos(angle) * forward, sin(angle))
+                return (spots[index].x + r * (nx * c + dx * s), spots[index].y + r * (ny * c + dy * s))
+            }
+        }
+        polygon(ink, left + cap(at: spots.count - 1, forward: 1)
+                + right.reversed() + cap(at: 0, forward: -1))
     }
 
     /// A bar through several spots, a round joint at each.
@@ -151,16 +166,6 @@ final class Sketch<Ink: SketchInk> {
     }
 
     // MARK: Curves
-
-    /// A cubic curve through four spots, sampled.
-    static func bezier(_ a: Spot, _ b: Spot, _ c: Spot, _ d: Spot, steps: Int = 8) -> [Spot] {
-        (0...steps).map { step in
-            let t = CGFloat(step) / CGFloat(steps), s = 1 - t
-            let (f0, f1, f2, f3) = (s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t)
-            return (f0 * a.x + f1 * b.x + f2 * c.x + f3 * d.x,
-                    f0 * a.y + f1 * b.y + f2 * c.y + f3 * d.y)
-        }
-    }
 
     /// An arc of an ellipse, from one angle to another (radians, 0 to the
     /// right and counter-clockwise), sampled.

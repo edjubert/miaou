@@ -171,6 +171,32 @@ final class HalloweenTests: XCTestCase {
         XCTAssertTrue(night.pumpkins.isEmpty)
     }
 
+    /// New graves and pumpkins keep their distance from what is already on
+    /// the ground, so that no two stones are drawn one over the other.
+    func testNewcomersKeepTheirDistance() {
+        var night = Halloween(petHeight: 78)
+        run(&night, seconds: 120)
+        let spots = night.stones.map(\.x) + night.pumpkins.map(\.x)
+        XCTAssertGreaterThan(spots.count, 6, "the ground is bare")
+        for (index, a) in spots.enumerated() {
+            for b in spots[(index + 1)...] {
+                XCTAssertGreaterThan(abs(a - b), night.stoneSize.width, "two things stand on one another")
+            }
+        }
+    }
+
+    /// The heap of bones falls the way the skeleton stood.
+    func testTheBonesFallTheWayTheSkeletonFaced() {
+        for facing in [CGFloat(1), -1] {
+            let grave = Halloween.Grave(kind: .skeleton, x: 700, age: Halloween.bodyTime + 0.5,
+                                        facing: facing)
+            var night = Halloween(petHeight: 78, graves: [grave])
+            run(&night, seconds: 0.1,
+                obstacles: [CGRect(x: 690, y: screen.height - 20, width: 20, height: 20)])
+            XCTAssertEqual(night.bones.first?.facing, facing)
+        }
+    }
+
     /// A desktop change takes the whole night with it.
     func testClearingTheNightLeavesNothing() {
         var night = Halloween(petHeight: 78)
