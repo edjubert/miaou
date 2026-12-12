@@ -37,8 +37,8 @@ enum HalloweenArt {
         case boneEdge, boneLine, bone, boneShade, dark, tooth, eyeGlow
         // The soil heaped in front of it, over its feet.
         case soil
-        // What a zombie bursts into.
-        case bloodDark, blood, bloodLight
+        // What a zombie bursts into, what a pumpkin splashes into, what a stone leaves in the air.
+        case bloodDark, blood, bloodLight, splashDark, splash, dust
         // What crosses the screen: spiders, bats and witches.
         case threadHalo, thread, spiderLegRim, spiderLeg, spider, spiderMark, spiderEye
         case batWing, batRib, batBody, batEye, fang
@@ -95,6 +95,9 @@ enum HalloweenArt {
             case .bloodDark: return .fill(HalloweenArt.rgb(0.52, 0.05, 0.10))
             case .blood: return .fill(HalloweenArt.rgb(0.82, 0.11, 0.14))
             case .bloodLight: return .fill(HalloweenArt.rgb(0.99, 0.38, 0.32))
+            case .splashDark: return .fill(HalloweenArt.rgb(0.86, 0.40, 0.06))
+            case .splash: return .fill(HalloweenArt.rgb(1.0, 0.62, 0.14))
+            case .dust: return .fill(HalloweenArt.rgb(0.82, 0.82, 0.88, 0.55))
             case .threadHalo: return .line(HalloweenArt.rgb(0.10, 0.10, 0.22, 0.30), width: 1.6)
             case .thread: return .line(HalloweenArt.rgb(1, 1, 1, 0.96), width: 0.6)
             case .spiderLegRim: return .line(violet, width: 2.8)
@@ -158,6 +161,12 @@ enum HalloweenArt {
         }
         for pile in night.bones {
             self.bones(sketch, pile, unit: unit, ground: ground)
+        }
+        for wreck in night.wrecks {
+            switch wreck.kind {
+            case .pumpkin: splash(sketch, wreck, unit: unit, ground: ground)
+            case .stone: gravel(sketch, wreck, size: night.stoneSize, ground: ground)
+            }
         }
         for spider in night.spiders {
             self.spider(sketch, spider, unit: unit)

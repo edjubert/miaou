@@ -90,6 +90,22 @@ struct Halloween {
         var facing: CGFloat = 1
     }
 
+    /// What the cat or the pointer leaves of a pumpkin or a tombstone it
+    /// smashes: an orange splash, a heap of grey gravel.
+    struct Wreck {
+        enum Kind {
+            case pumpkin
+            case stone
+        }
+
+        var kind: Kind
+        var x: CGFloat
+        /// How far the stone leaned, so that it breaks where it stood.
+        var tilt: CGFloat = 0
+        var age: CGFloat = 0
+        var seed: Int
+    }
+
     private(set) var graves: [Grave] = []
     private(set) var bats: [Bat] = []
     /// Tombstones still standing, oldest first.
@@ -100,6 +116,8 @@ struct Halloween {
     private(set) var spiders: [Spider] = []
     private(set) var bursts: [Burst] = []
     private(set) var bones: [Bones] = []
+    /// Splashes and heaps of gravel, from what has been smashed.
+    private(set) var wrecks: [Wreck] = []
     /// Moves on every grave that appears or goes, so a view could redraw them
     /// only when something happened.
     private(set) var version = 0
@@ -119,7 +137,8 @@ struct Halloween {
     /// preview draws a creature, without waiting for the spawn clock.
     init(petHeight: CGFloat, graves: [Grave] = [], stones: [Stone] = [],
          pumpkins: [Pumpkin] = [], bats: [Bat] = [], witches: [Witch] = [],
-         spiders: [Spider] = [], bursts: [Burst] = [], bones: [Bones] = []) {
+         spiders: [Spider] = [], bursts: [Burst] = [], bones: [Bones] = [],
+         wrecks: [Wreck] = []) {
         self.petHeight = petHeight
         self.graves = graves
         self.stones = stones
@@ -129,6 +148,7 @@ struct Halloween {
         self.spiders = spiders
         self.bursts = bursts
         self.bones = bones
+        self.wrecks = wrecks
     }
 
     /// Seconds between two graves, and the wait before the first of a night.
@@ -146,6 +166,9 @@ struct Halloween {
     static let walkSpeed: CGFloat = 12
     static let burstLife: CGFloat = 0.75
     static let bonesLife: CGFloat = 1.8
+    /// A pumpkin splashes for a moment; a stone breaks and its gravel lies a while.
+    static let splashLife: CGFloat = 0.7
+    static let gravelLife: CGFloat = 1.8
     /// Bats come in on their own clock and cross the screen.
     static let batInterval: ClosedRange<CGFloat> = 2.5...6
     static let batCap = 4
@@ -177,6 +200,9 @@ struct Halloween {
     /// climbs out beside it, and wide enough to carry its three letters.
     var stoneSize: CGSize { CGSize(width: height * 0.58, height: height * 0.74) }
 
+    /// A pumpkin, in points: the room it takes on the ground, stem included.
+    var pumpkinSize: CGSize { CGSize(width: height * 0.74, height: height * 0.7) }
+
     mutating func advance<R: RandomNumberGenerator>(by elapsed: CGFloat, size: CGSize,
                                                     intensity: EffectStep,
                                                     obstacles: [CGRect],
@@ -191,6 +217,8 @@ struct Halloween {
         bursts.removeAll { $0.age >= Self.burstLife }
         for index in bones.indices { bones[index].age += dt }
         bones.removeAll { $0.age >= Self.bonesLife }
+        for index in wrecks.indices { wrecks[index].age += dt }
+        wrecks.removeAll { $0.age >= Self.wreckLife($0.kind) }
         for index in graves.indices { graves[index].age += dt }
         // A zombie shuffles once it is out of the ground.
         for index in graves.indices where graves[index].kind == .zombie {
@@ -202,17 +230,37 @@ struct Halloween {
                 graves[index].x = min(max(margin, graves[index].x), size.width - margin)
             }
         }
-        // The cat or the pointer smashes the tombstones it walks through: the
-        // stone goes, whatever still climbs out of it stays.
+        // The cat or the pointer smashes what it walks through on the ground: a
+        // tombstone falls into gravel, a pumpkin bursts in a splash. Whatever
+        // still climbs out of a grave stays.
         if !obstacles.isEmpty {
-            let box = stoneSize
-            stones.removeAll { stone in
+            let (stoneBox, pumpkinBox) = (stoneSize, pumpkinSize)
+            func reaches(_ x: CGFloat, _ box: CGSize) -> Bool {
                 obstacles.contains {
                     $0.maxY > size.height - box.height * 0.7
-                        && $0.minX <= stone.x + box.width / 2 + 4
-                        && stone.x - box.width / 2 - 4 <= $0.maxX
+                        && $0.minX <= x + box.width / 2 + 4 && x - box.width / 2 - 4 <= $0.maxX
                 }
             }
+            var standingStones: [Stone] = [], standingPumpkins: [Pumpkin] = []
+            for stone in stones {
+                guard stoneOut(stone) > 0.25, reaches(stone.x, stoneBox) else {
+                    standingStones.append(stone)
+                    continue
+                }
+                wrecks.append(Wreck(kind: .stone, x: stone.x, tilt: stone.tilt,
+                                    seed: Int.random(in: 0..<1_000, using: &random)))
+                version += 1
+            }
+            for pumpkin in pumpkins {
+                guard pumpkinOut(pumpkin) > 0.25, reaches(pumpkin.x, pumpkinBox) else {
+                    standingPumpkins.append(pumpkin)
+                    continue
+                }
+                wrecks.append(Wreck(kind: .pumpkin, x: pumpkin.x,
+                                    seed: Int.random(in: 0..<1_000, using: &random)))
+                version += 1
+            }
+            (stones, pumpkins) = (standingStones, standingPumpkins)
         }
         // The cat or the pointer: a zombie bursts, a skeleton comes apart.
         var survivors: [Grave] = []
@@ -358,6 +406,7 @@ struct Halloween {
         spiders.removeAll()
         bursts.removeAll()
         bones.removeAll()
+        wrecks.removeAll()
         version += 1
     }
 
@@ -390,5 +439,15 @@ struct Halloween {
 
     static func bonesProgress(_ pile: Bones) -> CGFloat {
         min(1, pile.age / bonesLife)
+    }
+
+    /// How long a wreck lasts: a splash is quick, gravel lies a while.
+    static func wreckLife(_ kind: Wreck.Kind) -> CGFloat {
+        kind == .pumpkin ? splashLife : gravelLife
+    }
+
+    /// 0 when it is smashed, 1 when it is gone.
+    static func wreckProgress(_ wreck: Wreck) -> CGFloat {
+        min(1, wreck.age / wreckLife(wreck.kind))
     }
 }

@@ -171,6 +171,57 @@ final class HalloweenTests: XCTestCase {
         XCTAssertTrue(night.pumpkins.isEmpty)
     }
 
+    /// The cat or the pointer smashes a pumpkin into a splash and a stone into
+    /// gravel, each where it stood, and what it did not reach stays. The
+    /// wrecks go on their own, and a desktop change takes them with the rest.
+    func testASmashedPumpkinSplashesAndASmashedStoneFallsIntoGravel() {
+        let pumpkin = Halloween.Pumpkin(x: 700, age: 1, seed: 1)
+        let stone = Halloween.Stone(x: 300, tilt: 0.1, age: 1)
+        var night = Halloween(petHeight: 78, stones: [stone], pumpkins: [pumpkin])
+        run(&night, seconds: 0.1, obstacles: [CGRect(x: 690, y: screen.height - 20, width: 20, height: 20)])
+        XCTAssertTrue(night.pumpkins.isEmpty, "the pumpkin is still there")
+        XCTAssertEqual(night.stones.count, 1, "the cat was nowhere near the stone")
+        XCTAssertEqual(night.wrecks.map(\.kind), [.pumpkin])
+        XCTAssertEqual(night.wrecks.first?.x, 700)
+
+        run(&night, seconds: 0.1, obstacles: [CGRect(x: 290, y: screen.height - 20, width: 20, height: 20)])
+        XCTAssertTrue(night.stones.isEmpty, "the stone is still there")
+        let gravel = night.wrecks.first { $0.kind == .stone }
+        XCTAssertEqual(gravel?.x, 300)
+        XCTAssertEqual(gravel?.tilt, 0.1, "it does not break the way it leaned")
+
+        let before = night.wrecks.count
+        run(&night, seconds: Halloween.splashLife + 0.1)
+        XCTAssertEqual(night.wrecks.count, before - 1, "the splash does not go")
+        run(&night, seconds: Halloween.gravelLife)
+        XCTAssertTrue(night.wrecks.isEmpty, "the gravel stays for ever")
+        XCTAssertEqual(Halloween.wreckLife(.pumpkin), Halloween.splashLife)
+        XCTAssertEqual(Halloween.wreckProgress(.init(kind: .stone, x: 0, age: Halloween.gravelLife / 2, seed: 0)),
+                       0.5, accuracy: 0.001)
+
+        var again = Halloween(petHeight: 78, pumpkins: [pumpkin])
+        run(&again, seconds: 0.1, obstacles: [CGRect(x: 690, y: screen.height - 20, width: 20, height: 20)])
+        XCTAssertFalse(again.wrecks.isEmpty)
+        again.clear()
+        XCTAssertTrue(again.wrecks.isEmpty, "a desktop change leaves the wrecks")
+    }
+
+    /// A pumpkin the cat does not reach, or that has not come up yet, is not
+    /// smashed.
+    func testAPumpkinOutOfReachOrNotUpYetIsLeftAlone() {
+        let paw = CGRect(x: 690, y: screen.height - 20, width: 20, height: 20)
+        var far = Halloween(petHeight: 78, pumpkins: [Halloween.Pumpkin(x: 900, age: 1, seed: 1)])
+        run(&far, seconds: 0.1, obstacles: [paw])
+        XCTAssertEqual(far.pumpkins.count, 1)
+        XCTAssertTrue(far.wrecks.isEmpty)
+        var buried = Halloween(petHeight: 78, pumpkins: [Halloween.Pumpkin(x: 700, age: 0, seed: 1)])
+        run(&buried, seconds: 0.01, obstacles: [paw])
+        XCTAssertEqual(buried.pumpkins.count, 1, "something nobody can see was smashed")
+        var high = Halloween(petHeight: 78, pumpkins: [Halloween.Pumpkin(x: 700, age: 1, seed: 1)])
+        run(&high, seconds: 0.1, obstacles: [CGRect(x: 690, y: 100, width: 20, height: 20)])
+        XCTAssertEqual(high.pumpkins.count, 1, "a pointer high on the screen smashed a pumpkin")
+    }
+
     /// New graves and pumpkins keep their distance from what is already on
     /// the ground, so that no two stones are drawn one over the other.
     func testNewcomersKeepTheirDistance() {

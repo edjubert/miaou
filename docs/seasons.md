@@ -20,7 +20,7 @@ so the southern hemisphere simply gets the northern calendar for now.
 | May 1 → Jun 20 | Spring | Petals falling, settling into a bed of grass and flowers | Flower crown | yes |
 | Jun 21 → Sep 21 | Summer | A thin strip of sand along the bottom, where sandcastles (up to the height of the cat, a plastic bucket or shovel beside some), parasols, deckchairs, surfboards, beach balls, seashells and ice-cream tricycles appear at random, and beach huts painted like the ones on the Île d'Oléron, and crabs scuttle across; the cat and the pointer sweep away what they cross, in a spray of sand, though a ball rolls off and bursts, a parasol, a deckchair and a surfboard fly away, the tricycle drives off the screen and a crab runs before it dives. Switching desktops washes a wave over it | Sunglasses | yes |
 | Sep 22 → Oct 23 | Autumn | Leaves in five colours, from gold to red, bigger and faster than the spring petals, turning on their own axis, mixed with a light rain whose drops plop where they land, and settling into a thin bed of leaf pixels, each cell the colour of the leaf that fell there | None | yes |
-| Oct 24 → Oct 31 | Halloween | Pumpkins carved and lit along the bottom edge, and tombstones coming up, each followed by a zombie clawing its way out (a hand first) or a skeleton climbing out, bursting in a red cloud or falling into a heap of bones when the cat or the pointer crosses them, with bats and witches crossing the sky and spiders coming down their white threads | Green cat | yes |
+| Oct 24 → Oct 31 | Halloween | Pumpkins carved and lit along the bottom edge, and tombstones coming up, each followed by a zombie clawing its way out (a hand first) or a skeleton climbing out, bursting in a red cloud or falling into a heap of bones when the cat or the pointer crosses them (a pumpkin splashes in orange and a stone falls into grey gravel), with bats and witches crossing the sky and spiders coming down their white threads | Green cat | yes |
 
 ## Decisions taken
 
@@ -62,7 +62,8 @@ so the southern hemisphere simply gets the northern calendar for now.
 - Halloween is a night, not a particle. A tombstone comes up first, then a hand
   for a zombie, then the body: a skeleton has no hand and climbs straight out
   behind its stone. The stone stays where it opened until the cat or the pointer
-  walks through it and smashes it, up to eight of them making room for the next. A touch
+  walks through it and smashes it into gravel, up to eight of them making room
+  for the next, and a pumpkin it walks through splashes in orange. A touch
   bursts a zombie in a cloud of red and leaves a skeleton in a heap of bones
   that fades on its own, and the cat is painted green by its own ramp. New
   graves and pumpkins keep a stone's width from what is already on the ground,
@@ -85,7 +86,14 @@ so the southern hemisphere simply gets the northern calendar for now.
   skull), each turning about its own middle, so the heap starts as the skeleton
   and nothing jumps; the red cloud and the heap thin out by shrinking and
   sinking and not by fading, since a layer has one opacity for every creature on
-  it. The tombstone is the one the owner drew: a grey slab with a rounded top,
+  it. A smashed pumpkin and a smashed stone are `Halloween.Wreck`s of their own:
+  the pumpkin goes up in an orange cloud with rind, seeds, its carved eyes and
+  its stem thrown up and falling back, and the stone shakes and cracks, then
+  breaks into pieces that each fall from where they were in the slab and settle
+  into a heap of gravel under a puff of grey dust, which then sinks. A witch
+  and a spider are drawn at two thirds of their first size (`witchScale` and
+  `spiderScale` in `SkyArt`), the owner having found them too big once they
+  were drawn properly. The tombstone is the one the owner drew: a grey slab with a rounded top,
   RIP cut into it, moss and grass at its foot, and the thread of a spider is
   white and 0.6 points thick, over a faint dark halo that keeps it visible on a
   white window.

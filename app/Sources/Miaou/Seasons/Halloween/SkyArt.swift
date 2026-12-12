@@ -5,13 +5,18 @@ import Foundation
 /// broom. They are dark creatures on a screen that may be dark, so each is
 /// edged in a lighter violet.
 extension HalloweenArt {
+    /// How big a witch and a spider are drawn, in creatures: a witch's whole
+    /// figure is about two and a half units wide, a spider's legs about nine tenths of its side.
+    static let witchScale: CGFloat = 0.6
+    static let spiderScale: CGFloat = 1.0
+
     // MARK: The spider
 
     /// A spider on its thread: a white thread from the top of the screen to
     /// the abdomen, the body hanging from it and swaying, eight legs that
     /// work while it climbs or falls and while it hangs.
     static func spider(_ k: Canvas, _ spider: Halloween.Spider, unit: CGFloat) {
-        let side = unit * 1.5
+        let side = unit * spiderScale
         place(k, x: spider.x, y: spider.y, unit: side)
         k.stroke(.thread, [(0, spider.y / side), (0, 0.17)])
         let moving = spider.state != .hanging
@@ -85,7 +90,7 @@ extension HalloweenArt {
     static func witch(_ k: Canvas, _ witch: Halloween.Witch, unit: CGFloat) {
         let flutter = sin(witch.phase * 2)
         let bob = sin(witch.phase) * 0.06
-        place(k, x: witch.x, y: witch.y - bob * unit, unit: unit * 0.9,
+        place(k, x: witch.x, y: witch.y - bob * unit, unit: unit * witchScale,
               mirror: witch.speed >= 0 ? 1 : -1)
 
         // The broom: a stick, and straw bound at the end of it.

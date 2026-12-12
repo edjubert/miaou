@@ -65,9 +65,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   each followed by a zombie that claws its way out (a hand first, then the body,
   arms up, then out in front as it shuffles) or a skeleton that climbs straight
   out, its jaw chattering and a hand waving. The stone stays where it opened
-  until the cat or the pointer smashes it on the way through. A touch bursts a
-  zombie in a red cloud and makes a skeleton fall apart, bone by bone, into a
-  heap that sinks away. Bats beat their wings across the sky, witches ride their
+  until the cat or the pointer smashes it on the way through, and it falls into
+  a heap of grey gravel; a pumpkin they cross bursts in an orange splash, seeds
+  and all. A touch bursts a zombie in a red cloud and makes a skeleton fall
+  apart, bone by bone, into a heap that sinks away. Bats beat their wings across the sky, witches ride their
   brooms with their cloaks streaming and sparks falling off, spiders come down
   their white thread, hang, and climb back up, and the cat is painted in a green
   ramp of its own. Every sprite is drawn to be read small and to show over a
