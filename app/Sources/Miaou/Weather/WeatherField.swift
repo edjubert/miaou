@@ -360,7 +360,7 @@ struct WeatherField {
             let grains = beach.advance(by: dt, size: size, intensity: intensity,
                                        obstacles: obstacles, room: Beach.grainCap - motes,
                                        using: &random)
-            dispatch(by: dt, size: size, profile: profile, using: &random)
+            dispatch(by: dt, size: size, profile: profile, roofs: roofs, using: &random)
             particles.append(contentsOf: grains)
             return
         }
@@ -373,7 +373,7 @@ struct WeatherField {
             fitCut(to: size)
             for index in cut.indices { cut[index] = min(1, cut[index] + dt / Self.regrowRamp) }
             spawn(by: dt, size: size, intensity: intensity, using: &random)
-            dispatch(by: dt, size: size, profile: intensity.profile, using: &random)
+            dispatch(by: dt, size: size, profile: intensity.profile, roofs: roofs, using: &random)
             mow(obstacles: obstacles, size: size, using: &random)
             return
         }
@@ -383,13 +383,13 @@ struct WeatherField {
         guard weather.settles else {
             reconcile(roofs: roofs, using: &random)
             spawn(by: dt, size: size, intensity: intensity, using: &random)
-            dispatch(by: dt, size: size, profile: profile, using: &random)
+            dispatch(by: dt, size: size, profile: profile, roofs: roofs, using: &random)
             return
         }
         fitDrift(to: size)
         reconcile(roofs: roofs, using: &random)
         spawn(by: dt, size: size, intensity: intensity, using: &random)
-        dispatch(by: dt, size: size, profile: profile, using: &random)
+        dispatch(by: dt, size: size, profile: profile, roofs: roofs, using: &random)
         // The runner of Santa's sleigh clears the bank it crosses, as the cat
         // does, the same way and in the same spray.
         var crossing = obstacles
@@ -555,6 +555,13 @@ struct WeatherField {
         let x: CGFloat
         let y: CGFloat
         let width: CGFloat
+        /// The window's own sides, when the caller knows them: a drop the
+        /// wind pushes into a window splashes on the flank it crosses. Nil
+        /// when the caller only has a ledge to offer.
+        var left: CGFloat?
+        var right: CGFloat?
+        /// The window's height, for the same flank hits.
+        var height: CGFloat = 0
     }
 
     /// The snow one roof holds: where the roof stood when the snow piled up,
@@ -605,6 +612,27 @@ struct WeatherField {
         let index = min(snow.drift.count - 1,
                         max(0, Int((x - snow.x) / Self.columnWidth)))
         return snow.drift[index]
+    }
+
+    /// Where a drop crossed into a window's flank this frame: the side it
+    /// crossed, at the height it crossed it. Nil when no flank was in the
+    /// way, and for the big jumps of a wrap-around at the screen's edge,
+    /// which are not crossings.
+    private func flankHit(_ beforeX: CGFloat, of particle: Particle,
+                          roofs: [Roof]) -> CGPoint? {
+        guard abs(particle.x - beforeX) < 50 else { return nil }
+        for roof in roofs {
+            guard let left = roof.left, let right = roof.right, roof.height > 0,
+                  particle.y >= roof.y, particle.y <= roof.y + roof.height
+            else { continue }
+            if beforeX < left && particle.x >= left {
+                return CGPoint(x: left, y: particle.y)
+            }
+            if beforeX > right && particle.x <= right {
+                return CGPoint(x: right, y: particle.y)
+            }
+        }
+        return nil
     }
 
     /// The first roof under a particle, the one whose edge it meets first on
@@ -873,6 +901,7 @@ struct WeatherField {
 
     private mutating func dispatch<R: RandomNumberGenerator>(by dt: CGFloat, size: CGSize,
                                                              profile: WeatherProfile,
+                                                             roofs: [Roof] = [],
                                                              using random: inout R) {
         var survivors: [Particle] = []
         survivors.reserveCapacity(particles.count)
@@ -902,6 +931,7 @@ struct WeatherField {
             // Ease toward the terminal speed, as CadencR does: a particle
             // leaving the top of the screen should not appear at full tilt.
             particle.velocityY += (terminal - particle.velocityY) * min(1, 4 * dt)
+            let beforeX = particle.x
             particle.x += (profile.wind + sin(particle.swayPhase) * particle.swayAmplitude * profile.sway
                         + particle.shakeX) * dt
             particle.y += particle.velocityY * dt - particle.shakeY * dt
@@ -920,6 +950,14 @@ struct WeatherField {
             }
             if weather == .petals {
                 survivors.append(particle)
+                continue
+            }
+            // A drop the wind pushes across the flank of a window splashes
+            // there: the side of the frame is a surface too, when a drop
+            // crosses it on its way in.
+            if weather == .rain || particle.kind == .drop,
+               let flank = flankHit(beforeX, of: particle, roofs: roofs) {
+                landings.append(flank)
                 continue
             }
             // A drop hits the roofs the way it hits the edge: it splashes

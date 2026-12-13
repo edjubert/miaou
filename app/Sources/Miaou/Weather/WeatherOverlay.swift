@@ -377,11 +377,15 @@ private final class SnowPanel: NSPanel {
     func localRoofs(_ surfaces: [WindowSurface]) -> [WeatherField.Roof] {
         let inset = WindowSurface.roofInset
         return surfaces.compactMap { surface in
+            let left = surface.frame.minX - display.frame.minX
             let roof = WeatherField.Roof(
                 id: surface.id,
-                x: surface.frame.minX - display.frame.minX + inset,
+                x: left + inset,
                 y: display.frame.height - (surface.frame.maxY - display.frame.minY),
-                width: surface.frame.width - inset * 2)
+                width: surface.frame.width - inset * 2,
+                left: left,
+                right: left + surface.frame.width,
+                height: surface.frame.height)
             guard roof.x < display.frame.width, roof.x + roof.width > 0,
                   roof.y > 0, roof.y < display.frame.height, roof.width > 0 else { return nil }
             return roof

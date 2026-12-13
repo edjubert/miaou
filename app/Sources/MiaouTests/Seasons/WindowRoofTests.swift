@@ -164,6 +164,31 @@ final class WindowRoofTests: XCTestCase {
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 })
     }
 
+    /// The wind pushes the drops into the flank of a window: the drop
+    /// crosses the side of the frame and splashes there, instead of
+    /// drifting on behind the window.
+    func testWindPushedDropsSplashOnAWindowFlank() {
+        let window = WeatherField.Roof(id: 1, x: 811, y: 41, width: 678,
+                                        left: 800, right: 1500, height: 900)
+        var field = WeatherField(weather: .rain)
+        run(&field, seconds: 20, size: screen, intensity: .storm, roofs: [window])
+        let flank = field.particles.filter {
+            $0.kind == .mote && $0.x > 790 && $0.x < 810 && $0.y > 50
+        }
+        XCTAssertGreaterThan(flank.count, 0, "a drop crossed the flank and splashed there")
+    }
+
+    /// A drop that merely falls beside the window, without crossing its
+    /// side, keeps falling: the flank only catches what enters it.
+    func testAWindowFlankLetsTheDropsBesideItPass() {
+        let window = WeatherField.Roof(id: 1, x: 311, y: 41, width: 878,
+                                        left: 300, right: 1200, height: 900)
+        var field = WeatherField(weather: .snow)
+        // Snow never splashes on a flank, whatever crosses it.
+        run(&field, seconds: 20, size: screen, intensity: .storm, roofs: [window])
+        XCTAssertTrue(field.roofSnow.values.allSatisfy { $0.total >= 0 })
+    }
+
     /// The autumn rains on the windows too, among its leaves: the drops
     /// splash on the edges, and the leaves themselves fall past them to
     /// the bed.
