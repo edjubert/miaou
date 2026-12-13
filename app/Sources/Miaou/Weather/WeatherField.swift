@@ -372,17 +372,16 @@ struct WeatherField {
             for index in blooms.indices { blooms[index].age += dt }
             fitCut(to: size)
             for index in cut.indices { cut[index] = min(1, cut[index] + dt / Self.regrowRamp) }
-            // A roof holds petals too, on the ledges of the windows: it
-            // reconciles on the same roofs the snow settles on.
-            reconcile(roofs: roofs, using: &random)
-            slideRoofs(by: dt, using: &random)
             spawn(by: dt, size: size, intensity: intensity, using: &random)
             dispatch(by: dt, size: size, profile: intensity.profile, using: &random)
             mow(obstacles: obstacles, size: size, using: &random)
             return
         }
-        // Rain never settles: there is no bank to fill, clear or melt.
+        // Rain never settles: there is no bank to fill, clear or melt. Its
+        // drops still splash on the roofs, so the windows are reconciled on
+        // the same ledges the snow settles on.
         guard weather.settles else {
+            reconcile(roofs: roofs, using: &random)
             spawn(by: dt, size: size, intensity: intensity, using: &random)
             dispatch(by: dt, size: size, profile: profile, using: &random)
             return
@@ -914,26 +913,23 @@ struct WeatherField {
             } else if particle.x > size.width + 12 {
                 particle.x = -10
             }
-            // A petal that reaches the ground plants a flower there, and a
-            // petal that reaches a roof piles on it, keeping the same
-            // one-in-five chance to stick as the snow.
-            if weather == .petals, particle.kind == .falling,
-               let roof = roofUnder(particle),
-               particle.y + particle.radius >= roof.top {
-                if CGFloat.random(in: 0...1, using: &random) < Self.roofRetention {
-                    buryOnRoof(particle, id: roof.id)
-                } else {
-                    particle.passesRoofs = true
-                    survivors.append(particle)
-                }
-                continue
-            }
+            // A petal that reaches the ground plants a flower there.
             if weather == .petals, particle.kind == .falling, particle.y >= size.height {
                 plant(at: particle.x, variant: particle.variant)
                 continue
             }
             if weather == .petals {
                 survivors.append(particle)
+                continue
+            }
+            // A drop hits the roofs the way it hits the edge: it splashes
+            // on the first ledge under it and is gone. The rain of the
+            // autumn falls among leaves, but a drop is a drop.
+            if particle.kind == .drop,
+               let roof = roofUnder(particle),
+               particle.y + particle.radius >= roof.top {
+                splash(at: CGPoint(x: particle.x, y: roof.top),
+                        drops: Self.groundSplashDrops, using: &random)
                 continue
             }
             // A particle that reaches the snow bank joins it. A drop has no bank
@@ -957,17 +953,22 @@ struct WeatherField {
                 }
                 continue
             }
-            // The first surface the particle meets on its way down: a roof's
-            // snow, a roof's bare edge, or the ground.
+            // The first surface the particle meets on its way down: a
+            // roof's snow, a roof's bare edge, or the ground. Only the snow
+            // settles on the roofs; the leaves fall past them to the bed.
             var surfaceY = size.height - driftHeight(at: particle.x)
-            if let roof = roofUnder(particle) { surfaceY = roof.top }
+            var landing: (id: CGWindowID, top: CGFloat)?
+            if weather == .snow, let under = roofUnder(particle) {
+                surfaceY = under.top
+                landing = under
+            }
             if particle.y + particle.radius >= surfaceY {
-                if let roof = roofUnder(particle) {
+                if let landing {
                     // A flake that reaches a roof keeps its one chance to
                     // stick: the one in five that misses falls on, past
                     // every roof, the way snow slides off a ledge.
                     if CGFloat.random(in: 0...1, using: &random) < Self.roofRetention {
-                        buryOnRoof(particle, id: roof.id)
+                        buryOnRoof(particle, id: landing.id)
                     } else {
                         particle.passesRoofs = true
                         survivors.append(particle)

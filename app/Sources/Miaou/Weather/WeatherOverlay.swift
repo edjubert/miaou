@@ -270,17 +270,18 @@ final class SnowController {
         let moved = feet != lastFeet
         lastFeet = feet
         let pointer = NSEvent.mouseLocation
-        // The windows are only polled while a season piles anything on
-        // them: the other seasons pay nothing for a detection they do not
-        // use, and the roofs they are handed stay empty.
-        let settles = Season.effective().effects.settlesOnWindows
-        if settles, let poll = windows.poll() { surfaces = poll.standing }
+        // The windows are only polled while a season does something with
+        // them, settling or raining: the others pay nothing for a detection
+        // they do not use, and the roofs they are handed stay empty.
+        let effects = Season.effective().effects
+        let observesWindows = effects.settlesOnWindows || effects.rainsOnWindows
+        if observesWindows, let poll = windows.poll() { surfaces = poll.standing }
         for panel in panels.values {
             let events = panel.pointerEvents(to: pointer)
             panel.tick(elapsed: elapsed,
                        obstacles: (moved ? panel.localFrames(feet) : []) + events.stroke,
                        touch: events.touch,
-                       roofs: settles ? panel.localRoofs(surfaces) : [])
+                       roofs: observesWindows ? panel.localRoofs(surfaces) : [])
         }
     }
 }
@@ -584,21 +585,9 @@ final class WeatherView: NSView {
     /// One bank layer per roof that holds snow, keyed by window: the layers
     /// come and go with the piles.
     private var roofLayers: [CGWindowID: CAShapeLayer] = [:]
-    /// The bank along the bottom edge is snow white. The leaf bed has no
-    /// base of its own: the leaves drawn over it are the bed.
+    /// The snow bank is snow white. The leaf bed has no base of its own: the
+    /// leaves drawn over it are the bed.
     private static let snowBed = CGColor(red: 0.988, green: 0.992, blue: 1, alpha: 0.95)
-
-    /// What a roof's pile is drawn in: snow white, an amber heap of
-    /// leaves, a rose heap of petals. A smooth silhouette, whichever
-    /// season: the roofs hold what settles there, drawn as the season's
-    /// own colour.
-    private static func roofBed(_ weather: Weather) -> CGColor {
-        switch weather {
-        case .petals: return CGColor(red: 0.94, green: 0.52, blue: 0.66, alpha: 0.95)
-        case .leaves: return CGColor(red: 0.88, green: 0.42, blue: 0.10, alpha: 0.95)
-        default: return Self.snowBed
-        }
-    }
     /// The colours the leaves come in, gold to red through the oranges: the
     /// falling sprites draw with it, and the bed takes the colour of the leaf
     /// that landed. `WeatherField.leafColours` counts the same palette.
@@ -931,9 +920,9 @@ final class WeatherView: NSView {
         if weather != .beach { beachLayers.clear() }
         if weather != .halloween { halloweenLayers.clear() }
         if weather != .snow { sleighLayers.clear() }
-        // Only what settles piles on roofs: every other weather takes the
+        // Only the snow settles on the roofs: every other weather takes the
         // layers down, whatever they held before the season turned.
-        if weather.settles {
+        if weather == .snow {
             updateRoofBanks()
         } else {
             for shape in roofLayers.values { shape.removeFromSuperlayer() }
@@ -1214,7 +1203,7 @@ final class WeatherView: NSView {
                 layer?.addSublayer(shape)
                 roofLayers[id] = shape
             }
-            shape.fillColor = Self.roofBed(weather)
+            shape.fillColor = Self.snowBed
             shape.path = Self.roofBankPath(heights: heights,
                                            columnWidth: WeatherField.columnWidth,
                                            x: snow.x, y: snow.y)

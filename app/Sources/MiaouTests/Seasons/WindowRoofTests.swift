@@ -151,24 +151,26 @@ final class WindowRoofTests: XCTestCase {
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 })
     }
 
-    /// The autumn leaves settle on the roofs too: what lands on a window's
-    /// edge stays there until it slides, and the rest falls past it.
-    func testLeavesPileOnARoof() {
-        var field = WeatherField(weather: .leaves)
-        run(&field, seconds: 40, size: screen, roofs: [fullRoof()])
-        XCTAssertGreaterThan(field.roofSnow[1]?.total ?? 0, 5,
-                             "the leaves pile on the roof")
-        XCTAssertGreaterThanOrEqual(field.roofSlides, 1, "and they slide off too")
+    /// The rain hits the roofs: a drop that reaches a window's edge
+    /// splashes there and is gone, and nothing piles, on the windows or on
+    /// the ground.
+    func testRainSplashesOnTheRoofsAndNeverPiles() {
+        var field = WeatherField(weather: .rain)
+        run(&field, seconds: 20, size: screen, roofs: [fullRoof()])
+        XCTAssertGreaterThan(field.motes, 0, "a drop that reaches a roof splashes")
+        XCTAssertTrue(field.roofSnow.values.allSatisfy { $0.total < 0.1 })
+        XCTAssertTrue(field.drift.allSatisfy { $0 == 0 })
     }
 
-    /// The spring petals settle on the roofs as well: a blossom that
-    /// reaches a window's edge stays there, at the same one-in-five as the
-    /// snow, and the rest plants nothing on the way down.
-    func testPetalsPileOnARoof() {
-        var field = WeatherField(weather: .petals)
-        run(&field, seconds: 40, size: screen, roofs: [fullRoof()])
-        XCTAssertGreaterThan(field.roofSnow[1]?.total ?? 0, 5,
-                             "the petals pile on the roof")
+    /// The autumn rains on the windows too, among its leaves: the drops
+    /// splash on the edges, and the leaves themselves fall past them to
+    /// the bed.
+    func testAutumnDropsSplashOnTheRoofsAndLeavesFallPast() {
+        var field = WeatherField(weather: .leaves)
+        run(&field, seconds: 40, size: screen, intensity: .storm, roofs: [fullRoof()])
+        XCTAssertTrue(field.roofSnow.values.allSatisfy { $0.total < 0.1 },
+                      "no leaf settles on a roof")
+        XCTAssertGreaterThan(field.motes, 0, "but the drops splash on them")
     }
 
     /// A roof bank tapers away at its ends: the outer columns hold nothing,

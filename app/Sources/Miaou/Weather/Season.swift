@@ -67,12 +67,12 @@ enum Season: String, CaseIterable, Identifiable {
         switch self {
         case .winter: return SeasonEffects(weather: .snow, accessory: .skiMask,
                                             settlesOnWindows: true)
-        case .aprilShowers: return SeasonEffects(weather: .rain, accessory: .umbrella)
-        case .spring: return SeasonEffects(weather: .petals, accessory: .flowers,
-                                            settlesOnWindows: true)
+        case .aprilShowers: return SeasonEffects(weather: .rain, accessory: .umbrella,
+                                                 rainsOnWindows: true)
+        case .spring: return SeasonEffects(weather: .petals, accessory: .flowers)
         case .summer: return SeasonEffects(weather: .beach, accessory: .sunglasses)
         case .autumn: return SeasonEffects(weather: .leaves, accessory: .none,
-                                           settlesOnWindows: true)
+                                           rainsOnWindows: true)
         case .halloween: return SeasonEffects(weather: .halloween, accessory: .zombieCat)
         case .christmas: return SeasonEffects(weather: .snow, accessory: .santaHat,
                                               sleigh: true, settlesOnWindows: true)
@@ -158,6 +158,9 @@ struct SeasonEffects {
     /// season so the window detection stays agnostic: it always observes,
     /// each season decides whether anything lands on what it sees.
     var settlesOnWindows = false
+    /// True when the rain hits the roofs of the other apps' windows: the
+    /// drops splash on the window edges and are gone, nothing piles.
+    var rainsOnWindows = false
 }
 
 /// What the desktop cat wears, one per season.
