@@ -25,6 +25,14 @@ final class SnowController {
     private var previousTime: TimeInterval = 0
     /// The cat's frames at the last tick, to know whether it moved at all.
     private var lastFeet: [CGRect] = []
+    /// The other apps' windows, polled a few times per second. The notch
+    /// overlay is excluded by title: it is a companion, not a surface, and
+    /// snow on it would read as snow on the menu bar. The title needs the
+    /// screen recording permission; without it the notch simply keeps its
+    /// snow like any other window.
+    private let windows = WindowObserver(excludes: { $0.title == "Cadencr Notch" })
+    /// What the last poll saw standing, reused between two polls.
+    private var surfaces: [WindowSurface] = []
 
     init(pets: DesktopPetController? = nil) {
         self.pets = pets
@@ -263,11 +271,17 @@ final class SnowController {
         let moved = feet != lastFeet
         lastFeet = feet
         let pointer = NSEvent.mouseLocation
+        // The windows are only polled while a season piles anything on
+        // them: the other seasons pay nothing for a detection they do not
+        // use, and the roofs they are handed stay empty.
+        let settles = Season.effective().effects.settlesOnWindows
+        if settles, let poll = windows.poll() { surfaces = poll.standing }
         for panel in panels.values {
             let events = panel.pointerEvents(to: pointer)
             panel.tick(elapsed: elapsed,
                        obstacles: (moved ? panel.localFrames(feet) : []) + events.stroke,
-                       touch: events.touch)
+                       touch: events.touch,
+                       roofs: settles ? panel.localRoofs(surfaces) : [])
         }
     }
 }
@@ -356,13 +370,31 @@ private final class SnowPanel: NSPanel {
         }
     }
 
+    /// The observed windows turned into this panel's own coordinates, y
+    /// growing down: one ledge per window standing on this display, its top
+    /// edge where the snow piles.
+    func localRoofs(_ surfaces: [WindowSurface]) -> [WeatherField.Roof] {
+        surfaces.compactMap { surface in
+            let roof = WeatherField.Roof(
+                id: surface.id,
+                x: surface.frame.minX - display.frame.minX,
+                y: display.frame.height - (surface.frame.maxY - display.frame.minY),
+                width: surface.frame.width)
+            guard roof.x < display.frame.width, roof.x + roof.width > 0,
+                  roof.y > 0, roof.y < display.frame.height else { return nil }
+            return roof
+        }
+    }
+
     /// The desktop of this screen changed.
     func spaceChanged() {
         snowView.spaceChanged()
     }
 
-    func tick(elapsed: TimeInterval, obstacles: [CGRect], touch: CGPoint?) {
+    func tick(elapsed: TimeInterval, obstacles: [CGRect], touch: CGPoint?,
+              roofs: [WeatherField.Roof]) {
         snowView.obstacles = obstacles
+        snowView.roofs = roofs
         snowView.pointerTouch = touch
         snowView.advance(by: CGFloat(elapsed))
         snowView.needsDisplay = true
@@ -385,6 +417,9 @@ final class WeatherView: NSView {
     }
     /// Footprints the snow is cleared from, in view coordinates: the cat.
     var obstacles: [CGRect] = []
+    /// The ledges the snow lands on before the ground, in view coordinates:
+    /// the roofs of the other apps' windows, when the season settles there.
+    var roofs: [WeatherField.Roof] = []
     /// Where the pointer touched the ground since the last frame, in view
     /// coordinates. Rain splashes there, once.
     var pointerTouch: CGPoint?
@@ -545,6 +580,9 @@ final class WeatherView: NSView {
     /// happens when the variant really changes.
     private var spriteVariants: [Int] = []
     private let bankLayer = CAShapeLayer()
+    /// One bank layer per roof that holds snow, keyed by window: the layers
+    /// come and go with the piles.
+    private var roofLayers: [CGWindowID: CAShapeLayer] = [:]
     /// The snow bank is snow white. The leaf bed has no base of its own: the
     /// leaves drawn over it are the bed.
     private static let snowBed = CGColor(red: 0.988, green: 0.992, blue: 1, alpha: 0.95)
@@ -652,6 +690,7 @@ final class WeatherView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         bankLayer.frame = bounds
+        roofLayers.values.forEach { $0.frame = bounds }
         leafBandLayers.forEach { $0.frame = bounds }
         stemLayer.frame = bounds
         growthLayers.forEach { $0.frame = bounds }
@@ -671,6 +710,8 @@ final class WeatherView: NSView {
         for sprite in particleLayers { sprite.removeFromSuperlayer() }
         particleLayers.removeAll()
         spriteVariants.removeAll()
+        for layer in roofLayers.values { layer.removeFromSuperlayer() }
+        roofLayers.removeAll()
         beachLayers.invalidate()
         sleighLayers.clear()
         CATransaction.begin()
@@ -685,16 +726,18 @@ final class WeatherView: NSView {
         }
         pointerTouch = nil
         field.advance(by: elapsed, size: bounds.size, intensity: intensity,
-                      obstacles: obstacles, using: &random)
+                      obstacles: obstacles, roofs: roofs, using: &random)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         syncParticleLayers()
         sinceBankUpdate += elapsed
         // The bank moves a fraction of a point per second: redrawing it at
         // the frame rate would be wasted work, except while it sinks away or
-        // the sleigh ploughs it. Rain leaves nothing on the ground, so it
-        // never redraws it.
-        if weather.settles, sinceBankUpdate >= 0.25 || field.isCollapsing || field.isSleighOut {
+        // the sleigh ploughs it. A roof that just gave its snow back redraws
+        // at once, before the pile looks like it followed its window. Rain
+        // leaves nothing on the ground, so it never redraws it.
+        if weather.settles, sinceBankUpdate >= 0.25 || field.isCollapsing
+            || field.isSleighOut || field.roofsChanged {
             sinceBankUpdate = 0
             updateBank()
         }
@@ -875,6 +918,15 @@ final class WeatherView: NSView {
         if weather != .beach { beachLayers.clear() }
         if weather != .halloween { halloweenLayers.clear() }
         if weather != .snow { sleighLayers.clear() }
+        // Only the snow piles on roofs: every other weather takes the layers
+        // down, whatever they held before the season turned.
+        if weather == .snow {
+            updateRoofBanks()
+        } else {
+            for shape in roofLayers.values { shape.removeFromSuperlayer() }
+            roofLayers.removeAll()
+            field.roofsRedrawn()
+        }
         switch weather {
         case .halloween:
             stemLayer.path = nil
@@ -1124,6 +1176,69 @@ final class WeatherView: NSView {
             path.closeSubpath()
         }
         return path
+    }
+
+    /// The banks along the roofs, one layer per window that holds snow: the
+    /// layers follow the piles, and a roof that dropped its snow loses its
+    /// layer at once.
+    private func updateRoofBanks() {
+        let snowy = field.roofSnow
+        for (id, layer) in roofLayers where snowy[id] == nil {
+            layer.removeFromSuperlayer()
+            roofLayers.removeValue(forKey: id)
+        }
+        for (id, snow) in snowy {
+            guard let heights = smoothedHeights(snow.drift),
+                  heights.contains(where: { $0 > 0.6 })
+            else { continue }
+            let shape: CAShapeLayer
+            if let existing = roofLayers[id] {
+                shape = existing
+            } else {
+                shape = CAShapeLayer()
+                shape.fillColor = Self.snowBed
+                shape.strokeColor = nil
+                shape.frame = bounds
+                layer?.addSublayer(shape)
+                roofLayers[id] = shape
+            }
+            shape.path = Self.roofBankPath(heights: heights,
+                                           columnWidth: WeatherField.columnWidth,
+                                           x: snow.x, y: snow.y)
+        }
+        field.roofsRedrawn()
+    }
+
+    /// Silhouette of one roof's bank: the same crest shape as the ground
+    /// bank, hung on the window's top edge instead of the screen's bottom.
+    static func roofBankPath(heights: [CGFloat], columnWidth: CGFloat,
+                             x: CGFloat, y: CGFloat) -> CGPath? {
+        guard columnWidth > 0, heights.count > 1,
+              let first = heights.firstIndex(where: { $0 > 0.6 }),
+              let last = heights.lastIndex(where: { $0 > 0.6 })
+        else { return nil }
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: x + CGFloat(first) * columnWidth, y: y))
+        for index in first...last {
+            path.addLine(to: CGPoint(x: x + CGFloat(index) * columnWidth,
+                                     y: y - heights[index]))
+        }
+        path.addLine(to: CGPoint(x: x + CGFloat(last + 1) * columnWidth,
+                                 y: y - heights[last]))
+        path.addLine(to: CGPoint(x: x + CGFloat(last + 1) * columnWidth, y: y))
+        path.closeSubpath()
+        return path
+    }
+
+    /// Neighbouring columns averaged, so the crest curves instead of
+    /// stepping one column at a time.
+    private func smoothedHeights(_ raw: [CGFloat]) -> [CGFloat]? {
+        guard raw.count > 2 else { return nil }
+        var smoothed = raw
+        for index in 1..<(raw.count - 1) {
+            smoothed[index] = (raw[index - 1] + 2 * raw[index] + raw[index + 1]) / 4
+        }
+        return smoothed
     }
 
     /// Silhouette of a bank, in the layer's y-down space: from the bottom

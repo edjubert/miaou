@@ -138,4 +138,17 @@ final class WindowRoofTests: XCTestCase {
         XCTAssertTrue(field.roofSnow.values.allSatisfy { $0.total < 0.1 })
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 })
     }
+
+    /// The bank layer hangs on the window's top edge: the silhouette rises
+    /// from the edge itself, never above or below it.
+    func testARoofBankPathHangsOnTheWindowEdge() {
+        let heights = [CGFloat](repeating: 4, count: 50)
+        let path = WeatherView.roofBankPath(heights: heights, columnWidth: 6,
+                                            x: 100, y: 41)
+        let box = path?.boundingBox
+        XCTAssertEqual(box?.minX, 100)
+        XCTAssertEqual(box?.maxY ?? -1, 41, accuracy: 0.001,
+                       "the pile sits on the edge, y growing down")
+        XCTAssertEqual(box?.minY ?? -1, 37, accuracy: 0.001)
+    }
 }

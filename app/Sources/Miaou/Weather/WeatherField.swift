@@ -576,6 +576,10 @@ struct WeatherField {
     /// redraw at once instead of waiting for the next throttled pass.
     private(set) var roofsChanged = false
 
+    /// The redraw has caught up with the roofs: the flag clears until a roof
+    /// gives its snow back again.
+    mutating func roofsRedrawn() { roofsChanged = false }
+
     /// The drift height at `x` on one roof, in points, zero off its span.
     func roofDriftHeight(_ snow: RoofSnow, at x: CGFloat) -> CGFloat {
         guard !snow.drift.isEmpty, Self.columnWidth > 0 else { return 0 }
