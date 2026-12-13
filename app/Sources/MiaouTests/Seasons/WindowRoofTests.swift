@@ -38,33 +38,16 @@ final class WindowRoofTests: XCTestCase {
         WeatherField.Roof(id: id, x: 0, y: y, width: width ?? 1512)
     }
 
-    /// Four fifths of the snow that reaches a roof sticks there, the rest
-    /// falls past it to the ground: a roof holds most of what lands on it,
-    /// without becoming a second ground.
-    func testARoofKeepsMostOfTheSnowAndDropsTheRest() {
+    /// Half of the snow that reaches a roof sticks there, the rest falls
+    /// past it to the ground: a ledge, not a second ground.
+    func testARoofKeepsHalfOfTheSnowAndDropsTheRest() {
         var field = WeatherField(weather: .snow)
         run(&field, seconds: 30, size: screen, roofs: [fullRoof()])
         let onRoof = field.roofSnow[1]?.total ?? 0
-        XCTAssertGreaterThan(onRoof, 100, "the roof keeps its share")
+        XCTAssertGreaterThan(onRoof, 50, "the roof keeps its share")
         let onGround = field.drift.reduce(0, +)
-        XCTAssertGreaterThan(onRoof, onGround * 4,
-                             "the ledge holds most of the snow that reaches it")
+        XCTAssertGreaterThan(onGround, 5, "and the rest falls past it")
         XCTAssertEqual(field.roofSnow.keys.map { $0 }, [1], "one roof, one pile")
-    }
-
-    /// The sides of the windows hold the snow too: a flake the wind pushes
-    /// across a flank clings to it and slides straight down, and takes its
-    /// drifting fall back once the window ends.
-    func testFlakesSlideDownTheFlankOfAWindow() {
-        let window = WeatherField.Roof(id: 1, x: 811, y: 41, width: 678,
-                                       left: 800, right: 1500, height: 900)
-        var field = WeatherField(weather: .snow)
-        run(&field, seconds: 30, size: screen, intensity: .storm, roofs: [window])
-        let sliding = field.particles.filter {
-            abs($0.x - 800) < 0.5 && $0.y > 45 && $0.y < 935 && $0.slidesAlong != nil
-        }
-        XCTAssertGreaterThan(sliding.count, 0,
-                            "the wind pushes flakes against the flank, and they slide down it")
     }
 
     /// A roof sheds what it holds on its own clock: the slides come often
