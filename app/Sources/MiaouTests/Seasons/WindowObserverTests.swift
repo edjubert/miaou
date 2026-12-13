@@ -9,6 +9,23 @@ final class WindowObserverTests: XCTestCase {
         WindowSurface(id: id, frame: frame, owner: owner, title: title)
     }
 
+    func testTheWindowReadRunsOffMainAndPublishesOnMain() {
+        let window = surface(1, CGRect(x: 100, y: 100, width: 800, height: 600))
+        let published = expectation(description: "Window snapshot published")
+        let observer = WindowObserver {
+            XCTAssertFalse(Thread.isMainThread)
+            return [window]
+        }
+        observer.poll(now: 1) { poll in
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertEqual(poll.standing, [window])
+            published.fulfill()
+        }
+        XCTAssertNil(observer.standing)
+        wait(for: [published], timeout: 1)
+        XCTAssertEqual(observer.standing, [window])
+    }
+
     func testANewWindowCountsAsMovedWithoutAPreviousFrame() {
         let slack = surface(1, CGRect(x: 0, y: 0, width: 800, height: 600))
         let poll = WindowDiff.poll(previous: [], current: [slack])
@@ -79,13 +96,18 @@ final class WindowObserverTests: XCTestCase {
     /// there is an overlay, and a full-screen window still spans the
     /// display, so it keeps its roof.
     func testAWindowHuggingTheTopEdgeWithoutSpanningItIsAnOverlay() {
-        let tops = [(minY: CGFloat(0), width: CGFloat(1728))]
+        let display = CGRect(x: 0, y: 0, width: 1728, height: 1117)
         let notch = CGRect(x: 504, y: 0, width: 720, height: 620)
-        let fullscreen = CGRect(x: 0, y: 0, width: 1728, height: 1117)
         let document = CGRect(x: 188, y: 41, width: 1352, height: 1068)
-        XCTAssertTrue(WindowObserver.isTopOverlay(notch, on: tops))
-        XCTAssertFalse(WindowObserver.isTopOverlay(fullscreen, on: tops))
-        XCTAssertFalse(WindowObserver.isTopOverlay(document, on: tops))
+        XCTAssertTrue(WindowObserver.isTopOverlay(notch, on: [display]))
+        XCTAssertFalse(WindowObserver.isTopOverlay(display, on: [display]))
+        XCTAssertFalse(WindowObserver.isTopOverlay(document, on: [display]))
         XCTAssertFalse(WindowObserver.isTopOverlay(notch, on: []))
+    }
+
+    func testFullscreenOnANarrowerNeighboringDisplayKeepsItsSurface() {
+        let primary = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        let secondary = CGRect(x: -1024, y: 0, width: 1024, height: 768)
+        XCTAssertFalse(WindowObserver.isTopOverlay(secondary, on: [primary, secondary]))
     }
 }

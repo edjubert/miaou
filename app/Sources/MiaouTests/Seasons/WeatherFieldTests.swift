@@ -41,14 +41,14 @@ final class SnowTests: XCTestCase {
         XCTAssertEqual(EffectStep.default, .snow)
     }
 
-    /// Rain falls harder and thinner than snow, and it never settles: no
-    /// bank to fill, no mote thrown up, however long it runs.
+    /// Rain falls harder and thinner than snow, splashing without a bank.
     func testRainRunsDownAndNeverPilesUp() {
         var field = WeatherField(weather: .rain)
         run(&field, seconds: 20, size: screen, intensity: .snow)
         XCTAssertFalse(field.particles.isEmpty)
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "rain never settles")
         XCTAssertGreaterThan(field.motes, 0, "a drop that reaches the edge splashes")
+        XCTAssertFalse(field.rainRipples.isEmpty, "falling drops make ripples at the edge")
         // A drop is a streak: much thinner than a particle, and faster.
         let radius = field.particles.map(\.radius).max() ?? 0
         XCTAssertLessThanOrEqual(radius, 1.5)
@@ -70,11 +70,27 @@ final class SnowTests: XCTestCase {
         var random = Seeded(state: 3)
         field.splash(at: CGPoint(x: 400, y: screen.height), using: &random)
         XCTAssertEqual(field.motes, WeatherField.splashDrops)
+        XCTAssertEqual(field.rainRipples.map(\.center), [CGPoint(x: 400, y: screen.height - 3)])
         for _ in 0..<40 {
             field.advance(by: 1 / 60, size: screen, intensity: .snow, using: &random)
         }
         XCTAssertEqual(field.motes, 0, "the splash dies out")
+        XCTAssertTrue(field.rainRipples.isEmpty, "the ripple fades out")
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 }, "a splash leaves nothing")
+    }
+
+    func testRainLimitsTheJumpAfterALateFrame() {
+        var rain = WeatherField(weather: .rain)
+        run(&rain, seconds: 2, size: screen, intensity: .storm)
+        var late = rain
+        var regularRandom = Seeded(state: 3)
+        var lateRandom = regularRandom
+
+        rain.advance(by: 1 / 30, size: screen, intensity: .storm, using: &regularRandom)
+        late.advance(by: 0.1, size: screen, intensity: .storm, using: &lateRandom)
+
+        XCTAssertEqual(late.particles.map { CGPoint(x: $0.x, y: $0.y) },
+                       rain.particles.map { CGPoint(x: $0.x, y: $0.y) })
     }
 
     /// Autumn leaves come in five colours, from gold to red, and each one that
@@ -616,5 +632,22 @@ final class SnowTests: XCTestCase {
         let bank = try XCTUnwrap(sublayers.compactMap { $0 as? CAShapeLayer }.first)
         XCTAssertNotNil(bank.path, "no bank along the bottom edge")
         XCTAssertEqual(bank.frame, view.bounds)
+    }
+
+    func testRainViewDrawsRoundSplashDropletsAndClearsTheRippleOnSeasonChange() throws {
+        let size = CGSize(width: 600, height: 400)
+        let view = WeatherView(frame: CGRect(origin: .zero, size: size), intensity: .light,
+                               weather: .rain)
+        view.pointerTouch = CGPoint(x: 300, y: size.height)
+        view.advance(by: 1 / 60)
+
+        let layers = try XCTUnwrap(view.layer?.sublayers)
+        let sprites = layers.filter { $0.contents != nil && !$0.isHidden }
+        XCTAssertEqual(sprites.filter { $0.bounds.width == $0.bounds.height }.count,
+                       WeatherField.splashDrops)
+        XCTAssertEqual(sprites.filter { $0.bounds.width > $0.bounds.height }.count, 1)
+
+        view.weather = .snow
+        XCTAssertTrue(sprites.allSatisfy { $0.superlayer == nil })
     }
 }

@@ -162,8 +162,40 @@ final class WindowRoofTests: XCTestCase {
         run(&field, seconds: 20, size: screen, roofs: [fullRoof()])
         let splashes = field.particles.filter { $0.kind == .mote && $0.y < 200 }
         XCTAssertGreaterThan(splashes.count, 0, "a drop that reaches a roof splashes there")
+        XCTAssertFalse(field.rainRipples.isEmpty, "foreground rain still reaches the ground")
         XCTAssertTrue(field.roofSnow.values.allSatisfy { $0.total < 0.1 })
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 })
+    }
+
+    func testRainFindsTheFirstCrossedEdgeEvenAfterPassingIt() throws {
+        let flank = WeatherField.Roof(id: 1, x: 91, y: 10, width: 58,
+                                      left: 80, right: 160, height: 140)
+        let roof = WeatherField.Roof(id: 2, x: 40, y: 50, width: 30)
+        let hit = try XCTUnwrap(WeatherField.rainImpact(
+            from: CGPoint(x: 30, y: 30), to: CGPoint(x: 110, y: 110),
+            roofs: [flank, roof], in: screen, groundY: screen.height))
+        XCTAssertEqual(hit.surface, .roof)
+        XCTAssertEqual(hit.point, CGPoint(x: 50, y: 50))
+    }
+
+    func testRainHitsTheExactHeightOfAFlankWhoseTopIsOffScreen() throws {
+        let window = WeatherField.Roof(id: 1, x: 111, y: -30, width: 78,
+                                       left: 100, right: 200, height: 200)
+        let hit = try XCTUnwrap(WeatherField.rainImpact(
+            from: CGPoint(x: 220, y: 65), to: CGPoint(x: 180, y: 95),
+            roofs: [window], in: screen, groundY: screen.height))
+        XCTAssertEqual(hit.surface, .flank(outward: 1))
+        XCTAssertEqual(hit.point, CGPoint(x: 200, y: 80))
+    }
+
+    func testRainMissesARoofHiddenBehindTheFrontWindow() {
+        let front = WeatherField.Roof(id: 1, x: 111, y: 40, width: 178,
+                                      left: 100, right: 300, height: 280)
+        let back = WeatherField.Roof(id: 2, x: 130, y: 140, width: 140)
+        let hit = WeatherField.rainImpact(
+            from: CGPoint(x: 180, y: 120), to: CGPoint(x: 180, y: 160),
+            roofs: [front, back], in: screen, groundY: screen.height)
+        XCTAssertNil(hit)
     }
 
     /// The wind pushes the drops into the flank of a window: the drop
@@ -173,11 +205,17 @@ final class WindowRoofTests: XCTestCase {
         let window = WeatherField.Roof(id: 1, x: 811, y: 41, width: 678,
                                         left: 800, right: 1500, height: 900)
         var field = WeatherField(weather: .rain)
-        run(&field, seconds: 20, size: screen, intensity: .storm, roofs: [window])
-        let flank = field.particles.filter {
-            $0.kind == .mote && $0.x > 790 && $0.x < 810 && $0.y > 50
+        var random = Seeded(state: 42)
+        var flank: [Particle] = []
+        for _ in 0..<600 {
+            field.advance(by: 1 / 30, size: screen, intensity: .storm,
+                          roofs: [window], using: &random)
+            flank.append(contentsOf: field.particles.filter {
+                $0.water && $0.life == $0.startLife && $0.x == 800 && $0.y > 50 && $0.y < 900
+            })
         }
-        XCTAssertGreaterThan(flank.count, 0, "a drop crossed the flank and splashed there")
+        XCTAssertFalse(flank.isEmpty, "a drop crossed the flank and splashed there")
+        XCTAssertTrue(flank.allSatisfy { $0.velocityX < 0 }, "water sprays away from the frame")
     }
 
     /// A drop that merely falls beside the window, without crossing its

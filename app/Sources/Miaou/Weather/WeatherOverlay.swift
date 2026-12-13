@@ -30,8 +30,7 @@ final class SnowController {
     /// by geometry, not by title: window names only come with the screen
     /// recording permission, and the exclusions must hold without it.
     private let windows = WindowObserver()
-    /// What the last poll saw standing, reused between two polls.
-    private var surfaces: [WindowSurface] = []
+    private var observesWindows = false
 
     init(pets: DesktopPetController? = nil) {
         self.pets = pets
@@ -49,6 +48,12 @@ final class SnowController {
             .sink { [weak self] _ in self?.updateSettings() }
             .store(in: &observations)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.updateDisplays() }
+            .store(in: &observations)
+        NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
+            .merge(with: NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange),
+                   NotificationCenter.default.publisher(for: .NSSystemClockDidChange))
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateSettings() }
             .store(in: &observations)
@@ -93,9 +98,21 @@ final class SnowController {
         let panel = panels.values.first { $0.display.frame.contains(pointer) }
             ?? panels.values.first { $0.display.frame == NSScreen.main?.frame }
         panel?.spaceChanged()
+        if observesWindows {
+            windows.reset()
+            panel?.updateRoofs([])
+        }
+    }
+
+    private func updateDisplays() {
+        windows.reset()
+        panels.values.forEach { $0.updateRoofs([]) }
+        updateSettings()
     }
 
     private func removePanels() {
+        observesWindows = false
+        windows.reset()
         timer?.invalidate()
         timer = nil
         if #available(macOS 14.0, *) { (displayLink as? CADisplayLink)?.invalidate() }
@@ -134,6 +151,11 @@ final class SnowController {
             removePanels()
             return
         }
+        let usesWindows = effects.settlesOnWindows || effects.rainsOnWindows
+        if observesWindows != usesWindows {
+            observesWindows = usesWindows
+            windows.reset()
+        }
         let selected = Set(displays.map(\.id))
         for id in Array(panels.keys) where !selected.contains(id) {
             panels.removeValue(forKey: id)?.close()
@@ -147,6 +169,11 @@ final class SnowController {
                                                weather: weather, bedHeight: bedHeight,
                                                sleigh: effects.sleigh)
             }
+        }
+        if !observesWindows {
+            panels.values.forEach { $0.updateRoofs([]) }
+        } else if let standing = windows.standing {
+            panels.values.forEach { $0.updateRoofs(standing) }
         }
         guard timer == nil, displayLink == nil else { return tick() }
         previousTime = ProcessInfo.processInfo.systemUptime
@@ -188,6 +215,7 @@ final class SnowController {
 
     /// Screens asleep: stop driving the snow until they come back.
     private func pauseDriver() {
+        windows.reset()
         timer?.invalidate()
         timer = nil
         linkWatchdog?.invalidate()
@@ -198,8 +226,7 @@ final class SnowController {
 
     private func resumeDriver() {
         guard !panels.isEmpty, timer == nil, displayLink == nil else { return }
-        previousTime = ProcessInfo.processInfo.systemUptime
-        startDriver()
+        updateSettings()
     }
 
     /// No frame from the display link: keep the snow moving on a timer, and
@@ -275,19 +302,20 @@ final class SnowController {
         let moved = feet != lastFeet
         lastFeet = feet
         let pointer = NSEvent.mouseLocation
-        // The windows are only polled while a season does something with
-        // them, settling or raining: the others pay nothing for a detection
-        // they do not use, and the roofs they are handed stay empty.
-        let effects = Season.effective().effects
-        let observesWindows = effects.settlesOnWindows || effects.rainsOnWindows
-        if observesWindows, let poll = windows.poll() { surfaces = poll.standing }
+        if observesWindows {
+            windows.poll(now: now) { [weak self] poll in
+                self?.panels.values.forEach { $0.updateRoofs(poll.standing) }
+            }
+        }
+        // Submit both displays' layer updates in one Core Animation transaction.
+        CATransaction.begin()
         for panel in panels.values {
             let events = panel.pointerEvents(to: pointer)
             panel.tick(elapsed: elapsed,
                        obstacles: (moved ? panel.localFrames(feet) : []) + events.stroke,
-                       touch: events.touch,
-                       roofs: observesWindows ? panel.localRoofs(surfaces) : [])
+                       touch: events.touch)
         }
+        CATransaction.commit()
     }
 }
 
@@ -375,25 +403,22 @@ private final class SnowPanel: NSPanel {
         }
     }
 
-    /// The observed windows turned into this panel's own coordinates, y
-    /// growing down: one ledge per window standing on this display, its top
-    /// edge where the snow piles. The ledge starts and ends inside the
-    /// window's rounded corners, so the bank never hangs over the curve.
-    func localRoofs(_ surfaces: [WindowSurface]) -> [WeatherField.Roof] {
+    /// Cache the window edges in the panel's coordinate system. A window
+    /// whose top is off-screen can still expose one of its sides to rain.
+    func updateRoofs(_ surfaces: [WindowSurface]) {
+        let frame = display.frame
         let inset = WindowSurface.roofInset
-        return surfaces.compactMap { surface in
-            let left = surface.frame.minX - display.frame.minX
-            let roof = WeatherField.Roof(
+        snowView.roofs = surfaces.compactMap { surface in
+            guard surface.frame.intersects(frame) else { return nil }
+            let left = surface.frame.minX - frame.minX
+            return WeatherField.Roof(
                 id: surface.id,
                 x: left + inset,
-                y: display.frame.height - (surface.frame.maxY - display.frame.minY),
-                width: surface.frame.width - inset * 2,
+                y: frame.maxY - surface.frame.maxY,
+                width: max(0, surface.frame.width - inset * 2),
                 left: left,
                 right: left + surface.frame.width,
                 height: surface.frame.height)
-            guard roof.x < display.frame.width, roof.x + roof.width > 0,
-                  roof.y > 0, roof.y < display.frame.height, roof.width > 0 else { return nil }
-            return roof
         }
     }
 
@@ -402,13 +427,10 @@ private final class SnowPanel: NSPanel {
         snowView.spaceChanged()
     }
 
-    func tick(elapsed: TimeInterval, obstacles: [CGRect], touch: CGPoint?,
-              roofs: [WeatherField.Roof]) {
+    func tick(elapsed: TimeInterval, obstacles: [CGRect], touch: CGPoint?) {
         snowView.obstacles = obstacles
-        snowView.roofs = roofs
         snowView.pointerTouch = touch
         snowView.advance(by: CGFloat(elapsed))
-        snowView.needsDisplay = true
     }
 }
 
@@ -428,8 +450,7 @@ final class WeatherView: NSView {
     }
     /// Footprints the snow is cleared from, in view coordinates: the cat.
     var obstacles: [CGRect] = []
-    /// The ledges the snow lands on before the ground, in view coordinates:
-    /// the roofs of the other apps' windows, when the season settles there.
+    /// Window edges in view coordinates, for snow banks and rain impacts.
     var roofs: [WeatherField.Roof] = []
     /// Where the pointer touched the ground since the last frame, in view
     /// coordinates. Rain splashes there, once.
@@ -455,19 +476,40 @@ final class WeatherView: NSView {
         return context.makeImage()
     }()
 
-    /// One shared streak, stretched by each drop layer.
+    /// The head is defined and the tail fades in the direction the drop came from.
     private static let streakImage: CGImage? = {
-        let width: CGFloat = 8, height: CGFloat = 32
+        let width: CGFloat = 8, height: CGFloat = 48
+        let space = CGColorSpaceCreateDeviceRGB()
         guard let context = CGContext(data: nil, width: Int(width), height: Int(height),
+                                      bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let gradient = CGGradient(colorsSpace: space, colors: [
+                CGColor(red: 0.89, green: 0.95, blue: 1, alpha: 1),
+                CGColor(red: 0.74, green: 0.87, blue: 1, alpha: 0.60),
+                CGColor(red: 0.68, green: 0.82, blue: 1, alpha: 0)
+              ] as CFArray, locations: [0, 0.32, 1])
+        else { return nil }
+        let capsule = CGRect(x: 0, y: 0, width: width, height: height)
+        context.addPath(CGPath(roundedRect: capsule, cornerWidth: width / 2,
+                               cornerHeight: width / 2, transform: nil))
+        context.clip()
+        context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: height), options: [])
+        return context.makeImage()
+    }()
+
+    private static let rippleImage: CGImage? = {
+        guard let context = CGContext(data: nil, width: 96, height: 28,
                                       bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return nil }
-        context.setFillColor(CGColor(red: 0.85, green: 0.91, blue: 1, alpha: 1))
-        let capsule = CGRect(x: 0, y: 0, width: width, height: height)
-        context.addPath(CGPath(roundedRect: capsule, cornerWidth: width / 2,
-                               cornerHeight: width / 2, transform: nil))
-        context.fillPath()
+        context.setStrokeColor(CGColor(red: 0.28, green: 0.52, blue: 0.72, alpha: 0.65))
+        context.setLineWidth(3.5)
+        context.strokeEllipse(in: CGRect(x: 3, y: 3, width: 90, height: 22))
+        context.setStrokeColor(CGColor(red: 0.91, green: 0.97, blue: 1, alpha: 1))
+        context.setLineWidth(2.5)
+        context.strokeEllipse(in: CGRect(x: 5, y: 5, width: 86, height: 18))
         return context.makeImage()
     }()
 
@@ -626,6 +668,7 @@ final class WeatherView: NSView {
     /// Santa's sleigh, while it crosses the snow.
     private let sleighLayers = SleighLayers()
     private var particleLayers: [CALayer] = []
+    private var rippleLayers: [CALayer] = []
     private var sinceBankUpdate: CGFloat = 1
 
     init(frame: CGRect, intensity: EffectStep, weather: Weather = .snow,
@@ -721,6 +764,8 @@ final class WeatherView: NSView {
         for sprite in particleLayers { sprite.removeFromSuperlayer() }
         particleLayers.removeAll()
         spriteVariants.removeAll()
+        for ripple in rippleLayers { ripple.removeFromSuperlayer() }
+        rippleLayers.removeAll()
         for layer in roofLayers.values { layer.removeFromSuperlayer() }
         roofLayers.removeAll()
         beachLayers.invalidate()
@@ -741,6 +786,7 @@ final class WeatherView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         syncParticleLayers()
+        if weather == .rain || weather == .leaves { syncRippleLayers() }
         sinceBankUpdate += elapsed
         // The bank moves a fraction of a point per second: redrawing it at
         // the frame rate would be wasted work, except while it sinks away or
@@ -800,13 +846,10 @@ final class WeatherView: NSView {
 
     private func syncParticleLayers() {
         let particles = field.particles
+        let images = variantImages
         while particleLayers.count < particles.count {
             let sprite = CALayer()
-            switch weather {
-            case .rain: sprite.contents = Self.streakImage
-            case .none, .snow, .petals, .leaves, .beach, .halloween:
-                sprite.contents = Self.particleImage
-            }
+            sprite.contents = Self.particleImage
             sprite.magnificationFilter = .linear
             sprite.minificationFilter = .linear
             // Without these, every frame resolves an implicit animation for
@@ -816,7 +859,7 @@ final class WeatherView: NSView {
                               "hidden": NSNull(), "transform": NSNull()]
             layer?.addSublayer(sprite)
             particleLayers.append(sprite)
-            spriteVariants.append(variantImages.isEmpty ? 0 : -1)
+            spriteVariants.append(images.isEmpty ? 0 : -1)
         }
         for (index, sprite) in particleLayers.enumerated() {
             guard index < particles.count else {
@@ -825,19 +868,24 @@ final class WeatherView: NSView {
             }
             let particle = particles[index]
             if sprite.isHidden { sprite.isHidden = false }
-            // A drop among the autumn leaves: a streak, no turning.
+            // The streak trails the simulated tip, even when the wind tilts it.
             if particle.kind == .drop {
                 if spriteVariants[index] != -2 {
                     spriteVariants[index] = -2
                     sprite.contents = Self.streakImage
                 }
-                let streak = CGSize(width: max(1, particle.radius * 0.9),
-                                    height: max(6, particle.radius * 7))
+                let vertical = max(1, particle.velocityY)
+                let speed = hypot(particle.velocityX, vertical)
+                let dx = particle.velocityX / speed
+                let dy = vertical / speed
+                let length = min(18, max(6, (speed * 0.064).rounded() / 2))
+                let streak = CGSize(width: max(0.8, particle.radius * 0.9), height: length)
                 if sprite.bounds.size != streak {
                     sprite.bounds = CGRect(origin: .zero, size: streak)
                 }
-                sprite.position = CGPoint(x: particle.x, y: particle.y)
-                sprite.transform = CATransform3DIdentity
+                sprite.position = CGPoint(x: particle.x - dx * length / 2,
+                                          y: particle.y - dy * length / 2)
+                sprite.setAffineTransform(CGAffineTransform(a: dy, b: -dx, c: dx, d: dy, tx: 0, ty: 0))
                 let dropAlpha = Float(particle.alpha)
                 if sprite.opacity != dropAlpha { sprite.opacity = dropAlpha }
                 continue
@@ -845,13 +893,13 @@ final class WeatherView: NSView {
             // A petal picks its own shape and colour, a grain its tone of
             // sand; the sprite under the layer only changes when its variant
             // does.
-            let images = variantImages
             // A droplet thrown up by a splash is water, not a leaf: it keeps
-            // the plain grain, whichever season throws it.
-            if particle.water, weather == .leaves {
+            // the plain disc even when it reuses a streak's layer.
+            if particle.water {
                 if spriteVariants[index] != -3 {
                     spriteVariants[index] = -3
                     sprite.contents = Self.particleImage
+                    sprite.transform = CATransform3DIdentity
                 }
             } else if !images.isEmpty {
                 let variant = abs(particle.variant) % images.count
@@ -860,18 +908,14 @@ final class WeatherView: NSView {
                     sprite.contents = images[variant]
                 }
             }
-            // A particle never changes size: bounds are set once, the frame
-            // only moves it. A drop is a streak, so it is taller than wide.
-            let size = weather == .rain
-                ? CGSize(width: max(1, particle.radius * 0.9), height: max(6, particle.radius * 7))
-                : CGSize(width: particle.radius * 2, height: particle.radius * 2)
+            let size = CGSize(width: particle.radius * 2, height: particle.radius * 2)
             if sprite.bounds.size != size {
                 sprite.bounds = CGRect(origin: .zero, size: size)
             }
             sprite.position = CGPoint(x: particle.x, y: particle.y)
             // A petal and a leaf turn and tumble on their own; snow and rain
             // do not.
-            if weather == .petals || weather == .leaves {
+            if !particle.water, weather == .petals || weather == .leaves {
                 let edge = max(0.25, abs(cos(particle.tumble)))
                 sprite.transform = CATransform3DConcat(
                     CATransform3DMakeRotation(particle.spin, 0, 0, 1),
@@ -879,6 +923,29 @@ final class WeatherView: NSView {
             }
             let alpha = Float(particle.alpha)
             if sprite.opacity != alpha { sprite.opacity = alpha }
+        }
+    }
+
+    private func syncRippleLayers() {
+        let ripples = field.rainRipples
+        while rippleLayers.count < ripples.count {
+            let ripple = CALayer()
+            ripple.contents = Self.rippleImage
+            layer?.insertSublayer(ripple, above: bankLayer)
+            rippleLayers.append(ripple)
+        }
+        for (index, layer) in rippleLayers.enumerated() {
+            guard index < ripples.count else {
+                if !layer.isHidden { layer.isHidden = true }
+                continue
+            }
+            let ripple = ripples[index]
+            let progress = ripple.age / WeatherField.RainRipple.lifetime
+            let spread = 1 - (1 - progress) * (1 - progress)
+            if layer.isHidden { layer.isHidden = false }
+            layer.position = ripple.center
+            layer.bounds = CGRect(x: 0, y: 0, width: 5 + 18 * spread, height: 1.5 + 3.5 * spread)
+            layer.opacity = Float(0.72 * (1 - progress) * (1 - progress))
         }
     }
 

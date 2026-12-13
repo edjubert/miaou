@@ -54,8 +54,7 @@ struct WeatherProfile {
 struct Particle {
     enum Kind {
         case falling
-        /// A rain drop, which runs off the edge and never joins a bed. Autumn
-        /// mixes them with its leaves.
+        /// A rain drop. Its position is the leading tip of the streak.
         case drop
         /// Lifted by the cat or the pointer: gravity, no landing.
         case mote
@@ -89,14 +88,15 @@ struct Particle {
     /// A droplet thrown up by a splash. Water is drawn plain, never as a leaf
     /// of the season it falls in.
     var water: Bool = false
+    var splashFloor: CGFloat = .infinity
     /// A particle that turns on itself as it falls: its own angle and speed, and a
     /// tumble that squashes it sideways as if it showed its edge.
     var spin: CGFloat = 0
     var spinSpeed: CGFloat = 0
     var tumble: CGFloat = 0
     var tumbleSpeed: CGFloat = 0
-    /// A particle that reached a roof and did not stick: it has had its
-    /// chance on the window, and now falls past every roof to the ground.
+    /// A flake that slipped off a roof, or a drop falling in front of the
+    /// windows. Both keep falling to the ground.
     var passesRoofs = false
 }
 
@@ -159,6 +159,13 @@ struct WeatherField {
     }
 
     private(set) var particles: [Particle] = []
+    struct RainRipple {
+        let center: CGPoint
+        var age: CGFloat = 0
+        static let lifetime: CGFloat = 0.32
+    }
+    private(set) var rainRipples: [RainRipple] = []
+    static let rainRippleCap = 36
     private(set) var drift: [CGFloat] = []
     /// The rows of leaves piled in each column, oldest at the bottom.
     private(set) var rows: [[LeafRow]] = []
@@ -280,7 +287,7 @@ struct WeatherField {
     }
 
     var isEmpty: Bool {
-        particles.isEmpty && drift.allSatisfy { $0 < 0.1 }
+        particles.isEmpty && rainRipples.isEmpty && drift.allSatisfy { $0 < 0.1 }
             && roofSnow.values.allSatisfy { $0.total < 0.1 }
     }
 
@@ -316,6 +323,9 @@ struct WeatherField {
     /// A drop is cheaper to draw and far less noticeable than a particle, so the
     /// rain may hold more of them without becoming a storm over the windows.
     static let rainCap = 480
+    /// Rain closer to the viewer still reaches the ground when a window
+    /// takes up most of the screen.
+    static let foregroundRainShare: CGFloat = 0.35
     /// Petals are wider than particles: fewer of them cover the same screen, and
     /// the bed needs more of them to grow.
     static let petalDensity: CGFloat = 1.6
@@ -332,9 +342,8 @@ struct WeatherField {
     /// A drop landing on the edge throws fewer droplets than a touch does:
     /// dozens of them land every second.
     static let groundSplashDrops = 2
-    static let splashLife: ClosedRange<CGFloat> = 0.22...0.42
-    static let splashLift: ClosedRange<CGFloat> = 26...70
-    static let splashSpread: CGFloat = 26
+    static let splashLife: ClosedRange<CGFloat> = 0.18...0.32
+    static let splashGravity: CGFloat = 440
 
     /// Flakes still in the air, and those already on the ground: the view
     /// draws the drift, the particles fall in front of it.
@@ -344,9 +353,13 @@ struct WeatherField {
                                                     obstacles: [CGRect] = [],
                                                     roofs: [Roof] = [],
                                                     using random: inout R) {
-        let dt = min(max(elapsed, 0), 0.05)
+        // A late callback is most apparent on fast rain streaks. Limit how
+        // far they catch up in one frame while allowing a 30 Hz refresh.
+        let dt = min(max(elapsed, 0), weather == .rain ? 1.0 / 30 : 0.05)
         guard size.width > 0, size.height > 0 else { return }
         let profile = intensity.profile
+        for index in rainRipples.indices { rainRipples[index].age += dt }
+        rainRipples.removeAll { $0.age >= RainRipple.lifetime }
         if weather == .halloween {
             // Nothing falls on Halloween: the graves and the bats run on their
             // own clocks, and a touch leaves a cloud or a heap of bones.
@@ -377,17 +390,14 @@ struct WeatherField {
             mow(obstacles: obstacles, size: size, using: &random)
             return
         }
-        // Rain never settles: there is no bank to fill, clear or melt. Its
-        // drops still splash on the roofs, so the windows are reconciled on
-        // the same ledges the snow settles on.
+        // Rain uses the window edges directly. Only snow needs roof banks.
         guard weather.settles else {
-            reconcile(roofs: roofs, using: &random)
             spawn(by: dt, size: size, intensity: intensity, using: &random)
             dispatch(by: dt, size: size, profile: profile, roofs: roofs, using: &random)
             return
         }
         fitDrift(to: size)
-        reconcile(roofs: roofs, using: &random)
+        if weather == .snow { reconcile(roofs: roofs, using: &random) }
         spawn(by: dt, size: size, intensity: intensity, using: &random)
         dispatch(by: dt, size: size, profile: profile, roofs: roofs, using: &random)
         // The runner of Santa's sleigh clears the bank it crosses, as the cat
@@ -515,26 +525,57 @@ struct WeatherField {
     /// rain or not.
     mutating func splash(at point: CGPoint, drops: Int = WeatherField.splashDrops,
                          using random: inout some RandomNumberGenerator) {
-        for _ in 0..<drops {
-            guard motes < Self.moteCap else { return }
+        var room = Self.moteCap - motes
+        splash(RainImpact(point: point, surface: .ground), drops: drops,
+               room: &room, using: &random)
+    }
+
+    private mutating func splash(_ impact: RainImpact, drops: Int, room: inout Int,
+                                 using random: inout some RandomNumberGenerator) {
+        let point = impact.point
+        if impact.surface == .ground, rainRipples.count < Self.rainRippleCap,
+           weather == .rain || (weather == .leaves && driftHeight(at: point.x) < 0.5) {
+            rainRipples.append(RainRipple(center: CGPoint(x: point.x, y: point.y - 3)))
+        }
+        let count = max(0, min(drops, room))
+        room -= count
+        for index in 0..<count {
             let life = CGFloat.random(in: Self.splashLife, using: &random)
+            let vx: CGFloat
+            let vy: CGFloat
+            let floor: CGFloat
+            switch impact.surface {
+            case .ground:
+                let direction: CGFloat = index.isMultiple(of: 2) ? -1 : 1
+                vx = direction * .random(in: 20...53, using: &random)
+                vy = -.random(in: 44...82, using: &random)
+                floor = point.y
+            case .roof:
+                let direction: CGFloat = index.isMultiple(of: 2) ? -1 : 1
+                vx = direction * .random(in: 16...45, using: &random)
+                vy = -.random(in: 30...61, using: &random)
+                floor = point.y
+            case let .flank(outward):
+                vx = outward * .random(in: 24...60, using: &random)
+                vy = .random(in: -38...24, using: &random)
+                floor = .infinity
+            }
             particles.append(Particle(
                 kind: .mote,
-                x: point.x + CGFloat.random(in: -4...4, using: &random),
-                y: point.y,
-                radius: CGFloat.random(in: 0.7...1.4, using: &random),
+                x: point.x,
+                y: point.y - (impact.surface == .ground ? 1 : 0),
+                radius: CGFloat.random(in: 0.55...1.25, using: &random),
                 fallSpeed: 0,
                 swayPhase: 0,
                 swaySpeed: 0,
                 swayAmplitude: 0,
                 alpha: 0.85,
-                velocityY: -CGFloat.random(in: Self.splashLift, using: &random),
-                velocityX: CGFloat.random(in: -Self.splashSpread...Self.splashSpread,
-                                          using: &random),
+                velocityY: vy,
+                velocityX: vx,
                 life: life,
                 startLife: life,
-                variant: clippingVariant(using: &random),
-                water: true
+                water: true,
+                splashFloor: floor
             ))
         }
     }
@@ -562,6 +603,11 @@ struct WeatherField {
         var right: CGFloat?
         /// The window's height, for the same flank hits.
         var height: CGFloat = 0
+
+        var frame: CGRect? {
+            guard let left, let right, right > left, height > 0 else { return nil }
+            return CGRect(x: left, y: y, width: right - left, height: height)
+        }
     }
 
     /// The snow one roof holds: where the roof stood when the snow piled up,
@@ -619,25 +665,67 @@ struct WeatherField {
         return snow.drift[index]
     }
 
-    /// Where a drop crossed into a window's flank this frame: the side it
-    /// crossed, at the height it crossed it. Nil when no flank was in the
-    /// way, and for the big jumps of a wrap-around at the screen's edge,
-    /// which are not crossings.
-    private func flankHit(_ beforeX: CGFloat, of particle: Particle,
-                          roofs: [Roof]) -> CGPoint? {
-        guard abs(particle.x - beforeX) < 50 else { return nil }
-        for roof in roofs {
-            guard let left = roof.left, let right = roof.right, roof.height > 0,
-                  particle.y >= roof.y, particle.y <= roof.y + roof.height
-            else { continue }
-            if beforeX < left && particle.x >= left {
-                return CGPoint(x: left, y: particle.y)
-            }
-            if beforeX > right && particle.x <= right {
-                return CGPoint(x: right, y: particle.y)
+    struct RainImpact {
+        enum Surface: Equatable {
+            case ground, roof, flank(outward: CGFloat)
+        }
+
+        let point: CGPoint
+        let surface: Surface
+    }
+
+    /// The first visible edge crossed by the drop's tip between frames.
+    /// WindowServer supplies the frames in front-to-back order.
+    static func rainImpact(from start: CGPoint, to end: CGPoint, roofs: [Roof],
+                           in size: CGSize, groundY: CGFloat) -> RainImpact? {
+        let dx = end.x - start.x
+        let dy = end.y - start.y
+        guard dy > 0 else { return nil }
+
+        var result: RainImpact?
+        var first = CGFloat.infinity
+        if end.y >= groundY {
+            first = max(0, (groundY - start.y) / dy)
+            let x = start.x + dx * first
+            if x >= 0, x <= size.width {
+                result = RainImpact(point: CGPoint(x: x, y: groundY), surface: .ground)
             }
         }
-        return nil
+
+        func consider(_ fraction: CGFloat, at point: CGPoint, surface: RainImpact.Surface,
+                      window index: Int) {
+            guard fraction >= 0, fraction <= 1, fraction < first,
+                  point.x >= 0, point.x <= size.width, point.y >= 0,
+                  point.y < size.height,
+                  !roofs[..<index].contains(where: { $0.frame?.contains(point) == true })
+            else { return }
+            first = fraction
+            result = RainImpact(point: point, surface: surface)
+        }
+
+        for (index, roof) in roofs.enumerated() {
+            // The flat top stops inside the rounded corners. A top flush
+            // with the display edge leaves room for rain to enter the screen.
+            if roof.y > 0, roof.width > 0, start.y <= roof.y, end.y >= roof.y {
+                let fraction = (roof.y - start.y) / dy
+                let x = start.x + dx * fraction
+                if x >= roof.x, x <= roof.x + roof.width {
+                    consider(fraction, at: CGPoint(x: x, y: roof.y), surface: .roof, window: index)
+                }
+            }
+
+            guard dx != 0, let frame = roof.frame else { continue }
+            let side = dx > 0 ? frame.minX : frame.maxX
+            guard dx > 0 ? start.x <= side && side <= end.x : end.x <= side && side <= start.x
+            else { continue }
+            let fraction = (side - start.x) / dx
+            let y = start.y + dy * fraction
+            if y >= frame.minY, y < frame.maxY {
+                consider(fraction, at: CGPoint(x: side, y: y),
+                         surface: .flank(outward: dx > 0 ? -1 : 1), window: index)
+            }
+        }
+        return result
     }
 
     /// The first roof under a particle, the one whose edge it meets first on
@@ -854,49 +942,42 @@ struct WeatherField {
         spawnCredit += (CGFloat(target) / 6) * dt
         while spawnCredit >= 1, particles.count - motes < target {
             spawnCredit -= 1
-            // Autumn rains on its leaves: one particle in two is a drop,
-            // which runs down the screen instead of settling. The two softest
-            // steps only have leaves.
-            if weather == .leaves, intensity.rawValue >= EffectStep.snow.rawValue,
-               Bool.random(using: &random) {
+            // The two softest steps in autumn only have leaves. Above that,
+            // half the particles are drops.
+            if rain || (weather == .leaves && intensity.rawValue >= EffectStep.snow.rawValue
+                        && Bool.random(using: &random)) {
                 particles.append(Particle(
                     kind: .drop,
                     x: CGFloat.random(in: 0...size.width, using: &random),
                     y: -8,
-                    radius: CGFloat.random(in: 0.9...1.7, using: &random),
+                    radius: .random(in: rain ? 0.7...1.5 : 0.9...1.7, using: &random),
                     fallSpeed: CGFloat.random(in: 195...350, using: &random),
                     swayPhase: CGFloat.random(in: 0...(2 * .pi), using: &random),
                     swaySpeed: CGFloat.random(in: 2...5, using: &random),
                     swayAmplitude: CGFloat.random(in: 1...6, using: &random),
-                    alpha: CGFloat.random(in: 0.45...0.8, using: &random),
-                    velocityY: 0
+                    alpha: .random(in: rain ? 0.25...0.55 : 0.45...0.8, using: &random),
+                    velocityY: 0,
+                    passesRoofs: CGFloat.random(in: 0..<1, using: &random) < Self.foregroundRainShare
                 ))
                 continue
             }
             particles.append(Particle(
                 x: CGFloat.random(in: 0...size.width, using: &random),
                 y: -8,
-                radius: rain ? .random(in: 0.7...1.5, using: &random)
-                        : petals ? .random(in: 2.4...4.4, using: &random)
+                radius: petals ? .random(in: 2.4...4.4, using: &random)
                         : weather == .leaves ? .random(in: 4.6...7.8, using: &random)
                                  : .random(in: 1.4...3.4, using: &random),
                 // A leaf is heavier than a petal: it falls faster, though it
                 // still drifts.
-                fallSpeed: rain ? .random(in: 195...350, using: &random)
-                          : weather == .leaves ? .random(in: 70...125, using: &random)
+                fallSpeed: weather == .leaves ? .random(in: 70...125, using: &random)
                           : drifting ? .random(in: 28...70, using: &random)
                                    : .random(in: 45...130, using: &random),
                 swayPhase: CGFloat.random(in: 0...(2 * .pi), using: &random),
-                swaySpeed: rain ? .random(in: 2...5, using: &random)
-                                : .random(in: 1.2...3.6, using: &random),
-                swayAmplitude: rain ? .random(in: 1...6, using: &random)
-                              : drifting ? .random(in: 16...44, using: &random)
+                swaySpeed: .random(in: 1.2...3.6, using: &random),
+                swayAmplitude: drifting ? .random(in: 16...44, using: &random)
                                        : .random(in: 8...30, using: &random),
-                alpha: rain ? .random(in: 0.25...0.55, using: &random)
-                       : drifting ? .random(in: 0.65...0.95, using: &random)
+                alpha: drifting ? .random(in: 0.65...0.95, using: &random)
                                 : .random(in: 0.55...1, using: &random),
-                // Only petals carry a variant: drawing one for the snow or
-                // the rain would shift their own sequence for nothing.
                 variant: variant(using: &random),
                 spin: drifting ? .random(in: 0...(2 * .pi), using: &random) : 0,
                 spinSpeed: drifting ? .random(in: -3.2...3.2, using: &random) : 0,
@@ -913,23 +994,26 @@ struct WeatherField {
                                                              using random: inout R) {
         var survivors: [Particle] = []
         survivors.reserveCapacity(particles.count)
-        /// Where drops reached the edge: their splashes are thrown once the
-        /// survivors have replaced the array.
-        var landings: [CGPoint] = []
+        // Emit splashes after replacing the particles with the survivors.
+        var landings: [RainImpact] = []
+        var survivingMotes = 0
         for var particle in particles {
             if particle.kind == .mote {
                 particle.life -= dt
                 guard particle.life > 0 else { continue }
-                particle.velocityY += Self.moteGravity * dt
+                let gravity = particle.water ? Self.splashGravity : Self.moteGravity
+                if particle.water { particle.y -= 0.5 * gravity * dt * dt }
+                particle.velocityY += gravity * dt
                 particle.x += particle.velocityX * dt
                 particle.y += particle.velocityY * dt
                 particle.alpha = 0.9 * (particle.life / particle.startLife)
-                if particle.y > size.height + 12 { continue }
+                if particle.y > size.height + 12 || particle.y > particle.splashFloor { continue }
                 // Sand lands in the sand: a grain coming back down to the
                 // beach is gone.
                 if weather == .beach, particle.velocityY > 0,
                    particle.y >= beach.groundLine(in: size) { continue }
                 survivors.append(particle)
+                survivingMotes += 1
                 continue
             }
             particle.swayPhase += particle.swaySpeed * dt
@@ -939,13 +1023,28 @@ struct WeatherField {
             // Ease toward the terminal speed, as CadencR does: a particle
             // leaving the top of the screen should not appear at full tilt.
             particle.velocityY += (terminal - particle.velocityY) * min(1, 4 * dt)
-            let beforeX = particle.x
-            particle.x += (profile.wind + sin(particle.swayPhase) * particle.swayAmplitude * profile.sway
-                        + particle.shakeX) * dt
+            let before = CGPoint(x: particle.x, y: particle.y)
+            let vx = profile.wind + sin(particle.swayPhase) * particle.swayAmplitude * profile.sway
+                     + particle.shakeX
+            particle.x += vx * dt
             particle.y += particle.velocityY * dt - particle.shakeY * dt
             let swirl = min(1, Self.shakeDecay * dt)
             particle.shakeX *= 1 - swirl
             particle.shakeY *= 1 - swirl
+            if particle.kind == .drop {
+                // Test the actual segment before wrapping so crossing one
+                // side of the display can't hit windows across the screen.
+                let groundY = size.height - driftHeight(at: particle.x)
+                if let impact = Self.rainImpact(from: before,
+                                                to: CGPoint(x: particle.x, y: particle.y),
+                                                roofs: particle.passesRoofs ? [] : roofs,
+                                                in: size, groundY: groundY) {
+                    landings.append(impact)
+                    continue
+                }
+                if particle.y >= groundY { continue }
+                particle.velocityX = vx
+            }
             if particle.x < -12 {
                 particle.x = size.width + 10
             } else if particle.x > size.width + 12 {
@@ -960,43 +1059,8 @@ struct WeatherField {
                 survivors.append(particle)
                 continue
             }
-            // A drop the wind pushes across the flank of a window splashes
-            // there: the side of the frame is a surface too, when a drop
-            // crosses it on its way in.
-            if weather == .rain || particle.kind == .drop,
-               let flank = flankHit(beforeX, of: particle, roofs: roofs) {
-                landings.append(flank)
-                continue
-            }
-            // A drop hits the roofs the way it hits the edge: it splashes
-            // on the first ledge under it and is gone. The rain of the
-            // autumn falls among leaves, but a drop is a drop, and the
-            // spring rain falls as plain streaks that are drops too.
-            if particle.kind == .drop || weather == .rain,
-               let roof = roofUnder(particle),
-               particle.y + particle.radius >= roof.top {
-                landings.append(CGPoint(x: particle.x, y: roof.top))
-                continue
-            }
-            // A particle that reaches the snow bank joins it. A drop has no bank
-            // to join: it splashes on the edge and is gone.
-            if weather == .rain {
-                if particle.y >= size.height {
-                    landings.append(CGPoint(x: particle.x, y: size.height))
-                    continue
-                }
+            if particle.kind == .drop {
                 survivors.append(particle)
-                continue
-            }
-            if weather == .leaves, particle.kind == .drop {
-                // A drop plops on the bed, or on the edge where no leaf has
-                // piled up, and is gone.
-                if particle.y >= size.height - driftHeight(at: particle.x) {
-                    landings.append(CGPoint(x: particle.x,
-                                            y: size.height - driftHeight(at: particle.x)))
-                } else {
-                    survivors.append(particle)
-                }
                 continue
             }
             // The first surface the particle meets on its way down: a
@@ -1028,8 +1092,9 @@ struct WeatherField {
             survivors.append(particle)
         }
         particles = survivors
+        var room = Self.moteCap - survivingMotes
         for landing in landings {
-            splash(at: landing, drops: Self.groundSplashDrops, using: &random)
+            splash(landing, drops: Self.groundSplashDrops, room: &room, using: &random)
         }
     }
 

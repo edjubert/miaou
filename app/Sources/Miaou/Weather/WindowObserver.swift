@@ -27,6 +27,7 @@ struct WindowSurface: Equatable {
 /// previous one. A window that appeared counts as moved, with no previous
 /// frame to leave anything on.
 struct WindowPoll {
+    /// The order from the window server, frontmost first.
     let standing: [WindowSurface]
     let moved: [(surface: WindowSurface, previous: CGRect?)]
     let gone: [WindowSurface]
@@ -51,33 +52,47 @@ enum WindowDiff {
     }
 }
 
-/// Reads the windows of other apps a few times per second. Polling, not
-/// events: a drag is only visible while it happens, and the accessibility
-/// notifications arrive once it is over anyway.
+/// Keeps one window-server read in flight while the overlay uses the last
+/// snapshot. The public methods and change callbacks run on the main queue.
 final class WindowObserver {
-    /// Seconds between two reads. A window drag reads as movement at this
-    /// rate, and the read costs well under a millisecond.
     static let pollInterval: TimeInterval = 0.2
 
-    private(set) var standing: [WindowSurface] = []
+    private(set) var standing: [WindowSurface]?
+    private let reader = DispatchQueue(label: "miaou.window-observer", qos: .userInitiated)
     private var nextPoll: TimeInterval = 0
-    private let excludes: (WindowSurface) -> Bool
+    private var isReading = false
+    private var generation = 0
+    private let read: () -> [WindowSurface]?
 
-    /// The windows this observer must ignore, beyond the observer's own
-    /// process: overlays that must not read as roofs, for instance.
-    init(excludes: @escaping (WindowSurface) -> Bool = { _ in false }) {
-        self.excludes = excludes
+    init(read: @escaping () -> [WindowSurface]? = WindowObserver.read) {
+        self.read = read
     }
 
-    /// The changes since the previous poll, nil when the interval has not
-    /// elapsed yet and the answer would be the same.
-    func poll(now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> WindowPoll? {
-        guard now >= nextPoll else { return nil }
+    func poll(now: TimeInterval, onChange: @escaping (WindowPoll) -> Void) {
+        guard !isReading, now >= nextPoll else { return }
+        isReading = true
         nextPoll = now + Self.pollInterval
-        let current = Self.read(excluding: excludes)
-        let changes = WindowDiff.poll(previous: standing, current: current)
-        standing = current
-        return changes
+        let requestGeneration = generation
+        reader.async { [weak self, read] in
+            let current = read()
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.isReading = false
+                guard self.generation == requestGeneration, let current,
+                      self.standing != current else { return }
+                let changes = WindowDiff.poll(previous: self.standing ?? [], current: current)
+                self.standing = current
+                onChange(changes)
+            }
+        }
+    }
+
+    /// Discard the current snapshot and any read made for the previous Space
+    /// or display arrangement. A read already in flight still finishes first.
+    func reset() {
+        generation &+= 1
+        standing = nil
+        nextPoll = 0
     }
 
     /// The windows of every other app that are on screen now, in AppKit
@@ -85,30 +100,24 @@ final class WindowObserver {
     /// so is anything too small to carry anything on its roof: the window
     /// list is full of zero-size helper windows.
     ///
-    /// Nothing here reads a window's title: macOS hides window names from a
-    /// process without the screen recording permission, and the exclusions
-    /// must hold without it. Both work on geometry and ownership, which the
-    /// window server always reports.
-    static func read(excluding: (WindowSurface) -> Bool) -> [WindowSurface] {
+    /// The exclusions use geometry and ownership, which are available even
+    /// when macOS withholds window titles from this process.
+    static func read() -> [WindowSurface]? {
         let ownPID = ProcessInfo.processInfo.processIdentifier
         // The window server measures from the top-left corner of the primary
         // display, AppKit from its bottom-left: one flip converts between
         // the two, across every display of the layout.
         let flip = CGDisplayBounds(CGMainDisplayID()).height
-        // The top edge of each display, in the window server's own
-        // coordinates, and the display's width: what tells an overlay that
-        // hugs the top of the screen from a window that merely stands there.
+        // Keep each display's horizontal span as well as its top edge:
+        // neighboring displays can have the same top but different widths.
         var displayCount: UInt32 = 0
         CGGetActiveDisplayList(0, nil, &displayCount)
         var displayIDs = [CGDirectDisplayID](repeating: 0, count: Int(displayCount))
         CGGetActiveDisplayList(displayCount, &displayIDs, &displayCount)
-        let tops = displayIDs.map { id -> (minY: CGFloat, width: CGFloat) in
-            let bounds = CGDisplayBounds(id)
-            return (bounds.minY, bounds.width)
-        }
+        let displays = displayIDs.prefix(Int(displayCount)).map(CGDisplayBounds)
         guard let list = CGWindowListCopyWindowInfo(
             [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
-        ) as? [[String: Any]] else { return [] }
+        ) as? [[String: Any]] else { return nil }
         var surfaces: [WindowSurface] = []
         var overlays: [CGRect] = []
         var candidates: [(info: [String: Any], frame: CGRect, number: Int)] = []
@@ -131,12 +140,15 @@ final class WindowObserver {
                 overlays.append(frame)
                 continue
             }
-            guard frame.width >= 20, frame.height >= 20 else { continue }
+            let alpha = info[kCGWindowAlpha as String] as? CGFloat ?? 1
+            guard alpha > 0, frame.width >= 20, frame.height >= 20 else { continue }
             candidates.append((info, frame, number))
         }
+        // The on-screen list is front-to-back. Keep that order for clients
+        // that need to tell whether an edge is hidden behind another window.
         for (info, frame, number) in candidates {
             guard !Self.isStaged(frame, overlays: overlays),
-                  !Self.isTopOverlay(frame, on: tops) else { continue }
+                  !Self.isTopOverlay(frame, on: displays) else { continue }
             let surface = WindowSurface(
                 id: CGWindowID(number),
                 frame: CGRect(x: frame.minX, y: flip - frame.maxY,
@@ -144,7 +156,6 @@ final class WindowObserver {
                 owner: info[kCGWindowOwnerName as String] as? String ?? "",
                 title: info[kCGWindowName as String] as? String
             )
-            guard !excluding(surface) else { continue }
             surfaces.append(surface)
         }
         return surfaces
@@ -161,10 +172,12 @@ final class WindowObserver {
     /// it: a document window cannot sit there, the menu bar would swallow
     /// its title bar. What sits there is an overlay, like the notch
     /// companion, and snow on it would read as snow on the menu bar.
-    static func isTopOverlay(_ frame: CGRect,
-                             on tops: [(minY: CGFloat, width: CGFloat)]) -> Bool {
-        for top in tops where abs(frame.minY - top.minY) < 0.5 {
-            if frame.width < top.width * 0.9 { return true }
+    static func isTopOverlay(_ frame: CGRect, on displays: [CGRect]) -> Bool {
+        for display in displays where abs(frame.minY - display.minY) < 0.5 {
+            if frame.minX >= display.minX, frame.maxX <= display.maxX,
+               frame.width < display.width * 0.9 {
+                return true
+            }
         }
         return false
     }
