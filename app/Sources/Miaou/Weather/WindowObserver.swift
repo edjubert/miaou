@@ -16,6 +16,11 @@ struct WindowSurface: Equatable {
     /// The window's own title, nil when the app has not been granted screen
     /// recording: macOS hides window names from a process without it.
     let title: String?
+
+    /// How far a window's roof sits in from its sides, in points: the
+    /// rounded corners of the chrome. Snow piles on the flat of the edge,
+    /// not on the curve, where it would hang over the corner.
+    static let roofInset: CGFloat = 11
 }
 
 /// What one poll saw: the windows standing now, and what changed since the
@@ -89,6 +94,8 @@ final class WindowObserver {
             [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
         ) as? [[String: Any]] else { return [] }
         var surfaces: [WindowSurface] = []
+        var overlays: [CGRect] = []
+        var candidates: [(info: [String: Any], frame: CGRect, number: Int)] = []
         for info in list {
             guard let number = info[kCGWindowNumber as String] as? Int,
                   let layer = info[kCGWindowLayer as String] as? Int, layer == 0,
@@ -99,8 +106,20 @@ final class WindowObserver {
                   let height = bounds["Height"] as? CGFloat,
                   width > 0, height > 0
             else { continue }
+            // Stage Manager pins a blocking overlay over each staged
+            // window: the staged thumbnails are scaled and tilted for show,
+            // so their reported frame is not a roof snow could sit on.
+            if info[kCGWindowOwnerName as String] as? String == "WindowManager",
+               info[kCGWindowName as String] as? String == "Gesture Blocking Overlay" {
+                overlays.append(CGRect(x: x, y: y, width: width, height: height))
+                continue
+            }
             let frame = CGRect(x: x, y: y, width: width, height: height)
             guard frame.width >= 20, frame.height >= 20 else { continue }
+            candidates.append((info, frame, number))
+        }
+        for (info, frame, number) in candidates {
+            guard !Self.isStaged(frame, overlays: overlays) else { continue }
             let surface = WindowSurface(
                 id: CGWindowID(number),
                 frame: CGRect(x: frame.minX, y: flip - frame.maxY,
@@ -112,5 +131,12 @@ final class WindowObserver {
             surfaces.append(surface)
         }
         return surfaces
+    }
+
+    /// True when the window server covers this frame with a Stage Manager
+    /// blocking overlay: the window is a staged thumbnail, not a surface at
+    /// the frame it reports.
+    static func isStaged(_ frame: CGRect, overlays: [CGRect]) -> Bool {
+        overlays.contains(frame)
     }
 }

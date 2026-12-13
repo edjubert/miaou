@@ -38,16 +38,28 @@ final class WindowRoofTests: XCTestCase {
         WeatherField.Roof(id: id, x: 0, y: y, width: width ?? 1512)
     }
 
-    /// Snow falls on a roof that spans the screen: it piles there, and only
-    /// the flakes that drift off an edge wrap around and reach the ground.
-    func testSnowPilesOnARoofInsteadOfTheGround() {
+    /// One fifth of the snow that reaches a roof sticks there, the rest
+    /// falls past it to the ground: a roof reads as a dusty ledge, not as a
+    /// second ground.
+    func testARoofKeepsAFifthOfTheSnowAndDropsTheRest() {
         var field = WeatherField(weather: .snow)
         run(&field, seconds: 30, size: screen, roofs: [fullRoof()])
         let onRoof = field.roofSnow[1]?.total ?? 0
-        XCTAssertGreaterThan(onRoof, 100, "the snow piles on the roof")
-        let onGround = field.drift.max() ?? 0
-        XCTAssertLessThan(onGround, 3, "the ground holds no more than the dusting off the edges")
+        XCTAssertGreaterThan(onRoof, 20, "the roof keeps its share")
+        let onGround = field.drift.reduce(0, +)
+        XCTAssertGreaterThan(onGround, onRoof * 2,
+                             "most of the snow falls past the roof to the ground")
         XCTAssertEqual(field.roofSnow.keys.map { $0 }, [1], "one roof, one pile")
+    }
+
+    /// A roof sheds what it holds on its own clock: the slides come often
+    /// enough that a window never grows a second snow bank.
+    func testARoofShedsItsSnowInLittleClumps() {
+        var field = WeatherField(weather: .snow)
+        run(&field, seconds: 30, size: screen, roofs: [fullRoof()])
+        XCTAssertGreaterThanOrEqual(field.roofSlides, 2, "the roof slid more than once")
+        XCTAssertLessThanOrEqual(field.roofSnow[1]?.drift.max() ?? 0,
+                                  WeatherField.roofDrift)
     }
 
     /// A roof the width of the screen fills to its ceiling: the pile stops
@@ -68,13 +80,13 @@ final class WindowRoofTests: XCTestCase {
         var field = WeatherField(weather: .snow)
         run(&field, seconds: 30, size: screen, roofs: [fullRoof()])
         let carried = field.roofSnow[1]?.total ?? 0
-        XCTAssertGreaterThan(carried, 100)
+        XCTAssertGreaterThan(carried, 20)
         // The window slides right, carrying nothing with it.
         let moved = WeatherField.Roof(id: 1, x: 400, y: 41, width: 1112)
         run(&field, seconds: 1.0 / 30.0, size: screen, roofs: [moved])
         XCTAssertTrue(field.roofsChanged, "the move is flagged for the next redraw")
-        XCTAssertLessThanOrEqual(field.roofSnow[1]?.drift.max() ?? 1, 0.3,
-                                 "the pile did not follow the window")
+        XCTAssertLessThan(field.roofSnow[1]?.total ?? carried, carried / 10,
+                          "the pile did not follow the window")
         // And the snow that left the roof is on its way down again.
         XCTAssertFalse(field.isEmpty)
     }
@@ -84,7 +96,7 @@ final class WindowRoofTests: XCTestCase {
     func testAGoneRoofDropsItsSnow() {
         var field = WeatherField(weather: .snow)
         run(&field, seconds: 30, size: screen, roofs: [fullRoof()])
-        XCTAssertGreaterThan(field.roofSnow[1]?.total ?? 0, 100)
+        XCTAssertGreaterThan(field.roofSnow[1]?.total ?? 0, 20)
         run(&field, seconds: 1.0 / 30.0, size: screen, roofs: [])
         XCTAssertTrue(field.roofSnow.isEmpty, "no window, no pile")
         XCTAssertTrue(field.roofsChanged)
@@ -96,7 +108,7 @@ final class WindowRoofTests: XCTestCase {
         var field = WeatherField(weather: .snow)
         run(&field, seconds: 30, size: screen, roofs: [fullRoof()])
         let carried = field.roofSnow[1]?.total ?? 0
-        XCTAssertGreaterThan(carried, 100)
+        XCTAssertGreaterThan(carried, 20)
         run(&field, seconds: 1.0 / 30.0, size: screen, roofs: [fullRoof(width: 800)])
         XCTAssertLessThan(field.roofSnow[1]?.total ?? carried, carried / 10,
                           "the pile did not survive the resize")
@@ -123,7 +135,7 @@ final class WindowRoofTests: XCTestCase {
     func testADesktopChangeClearsTheRoofsSilently() {
         var field = WeatherField(weather: .snow)
         run(&field, seconds: 30, size: screen, roofs: [fullRoof()])
-        XCTAssertGreaterThan(field.roofSnow[1]?.total ?? 0, 100)
+        XCTAssertGreaterThan(field.roofSnow[1]?.total ?? 0, 20)
         field.dropBank()
         XCTAssertTrue(field.roofSnow.isEmpty)
         XCTAssertTrue(field.roofsChanged)

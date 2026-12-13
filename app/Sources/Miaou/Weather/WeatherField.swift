@@ -89,12 +89,15 @@ struct Particle {
     /// A droplet thrown up by a splash. Water is drawn plain, never as a leaf
     /// of the season it falls in.
     var water: Bool = false
-    /// A petal turns on itself as it falls: its own angle and speed, and a
+    /// A particle that turns on itself as it falls: its own angle and speed, and a
     /// tumble that squashes it sideways as if it showed its edge.
     var spin: CGFloat = 0
     var spinSpeed: CGFloat = 0
     var tumble: CGFloat = 0
     var tumbleSpeed: CGFloat = 0
+    /// A particle that reached a roof and did not stick: it has had its
+    /// chance on the window, and now falls past every roof to the ground.
+    var passesRoofs = false
 }
 
 /// One screen's snowfall, and the drift it piles up along the bottom edge.
@@ -396,6 +399,7 @@ struct WeatherField {
         if weather != .petals, weather != .leaves {
             melt(by: dt)
             meltRoofs(by: dt)
+            slideRoofs(by: dt, using: &random)
         }
     }
 
@@ -560,6 +564,8 @@ struct WeatherField {
         /// The bank along the roof, one entry per column. The field is the
         /// only writer: the view reads what `advance` produced.
         var drift: [CGFloat]
+        /// Seconds until the next clump slides off, a new draw each time.
+        var slideIn: CGFloat
 
         /// Total snow the roof carries, in points of bank.
         var total: CGFloat { drift.reduce(0, +) }
@@ -567,7 +573,16 @@ struct WeatherField {
 
     /// Deepest drift a roof may hold, in points: a window's edge is narrower
     /// than a screen's bottom, and the bank must not bury the title bar.
-    static let roofDrift: CGFloat = 12
+    static let roofDrift: CGFloat = 9
+    /// Share of the snow that reaches a roof and sticks there. The rest has
+    /// had its chance and falls past every roof: a roof reads as a dusty
+    /// ledge, not as a second ground.
+    static let roofRetention: CGFloat = 0.2
+    /// Seconds a roof waits between two slides, and how many columns one
+    /// slide takes: snow on a window does not pile for long, it sheds in
+    /// small clumps.
+    static let roofSlideDelay: ClosedRange<CGFloat> = 3...8
+    static let roofSlideColumns: ClosedRange<Int> = 4...9
 
     /// The snow heaped on the roofs, by window. Empty until a settling
     /// season sends roofs in.
@@ -605,7 +620,9 @@ struct WeatherField {
             let columns = max(1, Int(ceil(roof.width / Self.columnWidth)))
             kept[roof.id] = RoofSnow(id: roof.id, x: roof.x, y: roof.y,
                                      width: roof.width,
-                                     drift: Array(repeating: 0, count: columns))
+                                     drift: Array(repeating: 0, count: columns),
+                                     slideIn: CGFloat.random(in: Self.roofSlideDelay,
+                                                             using: &random))
         }
         for (id, snow) in roofSnow where kept[id] == nil {
             release(snow, using: &random)
@@ -672,6 +689,58 @@ struct WeatherField {
                 snow.drift[index] = max(Self.meltFloor, snow.drift[index] - Self.meltRate * dt)
             }
             roofSnow[id] = snow
+        }
+    }
+
+    /// Slides a roof has shed so far, for the tests.
+    private(set) var roofSlides = 0
+
+    /// Every roof sheds what it holds on its own clock: a small clump slides
+    /// off, whole, back into the fall. Snow on a window does not pile up for
+    /// long, it leaves in little heaps, and the fall it feeds is what keeps
+    /// the drift thin.
+    private mutating func slideRoofs<R: RandomNumberGenerator>(by dt: CGFloat,
+                                                              using random: inout R) {
+        for id in roofSnow.keys {
+            guard var snow = roofSnow[id] else { continue }
+            snow.slideIn -= dt
+            guard snow.slideIn <= 0 else {
+                roofSnow[id] = snow
+                continue
+            }
+            snow.slideIn = CGFloat.random(in: Self.roofSlideDelay, using: &random)
+            guard snow.total > Self.meltFloor * 3, snow.drift.count > 2 else {
+                roofSnow[id] = snow
+                continue
+            }
+            // One clump: a run of columns that loses most of what it holds.
+            let span = Int.random(in: Self.roofSlideColumns, using: &random)
+            let start = Int.random(in: 0...max(0, snow.drift.count - span), using: &random)
+            let end = min(snow.drift.count, start + span)
+            var clump: [CGFloat] = []
+            for column in start..<end {
+                let taken = snow.drift[column] * 0.7
+                snow.drift[column] -= taken
+                clump.append(taken)
+            }
+            for (offset, taken) in clump.enumerated() where taken > 0.4 {
+                for _ in 0..<min(2, max(1, Int(taken / 3))) {
+                    guard particles.count < Self.particleCap else { break }
+                    particles.append(Particle(
+                        x: snow.x + CGFloat(start + offset) * Self.columnWidth
+                            + CGFloat.random(in: 0...Self.columnWidth, using: &random),
+                        y: snow.y - snow.drift[start + offset],
+                        radius: CGFloat.random(in: 1.2...2.4, using: &random),
+                        fallSpeed: CGFloat.random(in: 45...130, using: &random),
+                        swayPhase: CGFloat.random(in: 0...(2 * .pi), using: &random),
+                        swaySpeed: CGFloat.random(in: 1.2...3.6, using: &random),
+                        swayAmplitude: CGFloat.random(in: 4...12, using: &random),
+                        alpha: CGFloat.random(in: 0.6...0.95, using: &random)
+                    ))
+                }
+            }
+            roofSnow[id] = snow
+            roofSlides += 1
         }
     }
 
@@ -838,14 +907,30 @@ struct WeatherField {
             // must not catch snow from below.
             var surfaceY = size.height - driftHeight(at: particle.x)
             var roofID: CGWindowID?
-            for snow in roofSnow.values where snow.x <= particle.x && particle.x <= snow.x + snow.width {                let top = snow.y - roofDriftHeight(snow, at: particle.x)
-                guard top >= particle.y - particle.radius else { continue }
-                if top < surfaceY {
-                    surfaceY = top
-                    roofID = snow.id
+            if !particle.passesRoofs {
+                for snow in roofSnow.values
+                where snow.x <= particle.x && particle.x <= snow.x + snow.width {
+                    let top = snow.y - roofDriftHeight(snow, at: particle.x)
+                    guard top >= particle.y - particle.radius else { continue }
+                    if top < surfaceY {
+                        surfaceY = top
+                        roofID = snow.id
+                    }
                 }
             }
             if particle.y + particle.radius >= surfaceY {
+                if roofID != nil, !particle.passesRoofs {
+                    // A flake that reaches a roof keeps its one chance to
+                    // stick: the one in five that misses falls on, past
+                    // every roof, the way snow slides off a ledge.
+                    if CGFloat.random(in: 0...1, using: &random) < Self.roofRetention {
+                        buryOnRoof(particle, id: roofID!)
+                    } else {
+                        particle.passesRoofs = true
+                        survivors.append(particle)
+                    }
+                    continue
+                }
                 if let roofID {
                     buryOnRoof(particle, id: roofID)
                 } else {

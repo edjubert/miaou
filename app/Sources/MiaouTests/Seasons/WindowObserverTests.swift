@@ -61,4 +61,16 @@ final class WindowObserverTests: XCTestCase {
         XCTAssertEqual(poll.moved.map { $0.surface.id }.sorted(), [2, 4])
         XCTAssertEqual(poll.gone.map { $0.id }, [3])
     }
+
+    /// Stage Manager pins a blocking overlay over each staged window: any
+    /// window the window server covers that way is a tilted thumbnail, not
+    /// a surface at the frame it reports.
+    func testAWindowCoveredByAStageManagerOverlayIsStaged() {
+        let staged = CGRect(x: 15, y: 221, width: 130, height: 173)
+        let beside = CGRect(x: 15, y: 221, width: 131, height: 173)
+        let overlays = [staged]
+        XCTAssertTrue(WindowObserver.isStaged(staged, overlays: overlays))
+        XCTAssertFalse(WindowObserver.isStaged(beside, overlays: overlays))
+        XCTAssertFalse(WindowObserver.isStaged(staged, overlays: []))
+    }
 }

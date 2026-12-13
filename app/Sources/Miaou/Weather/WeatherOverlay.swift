@@ -372,16 +372,18 @@ private final class SnowPanel: NSPanel {
 
     /// The observed windows turned into this panel's own coordinates, y
     /// growing down: one ledge per window standing on this display, its top
-    /// edge where the snow piles.
+    /// edge where the snow piles. The ledge starts and ends inside the
+    /// window's rounded corners, so the bank never hangs over the curve.
     func localRoofs(_ surfaces: [WindowSurface]) -> [WeatherField.Roof] {
-        surfaces.compactMap { surface in
+        let inset = WindowSurface.roofInset
+        return surfaces.compactMap { surface in
             let roof = WeatherField.Roof(
                 id: surface.id,
-                x: surface.frame.minX - display.frame.minX,
+                x: surface.frame.minX - display.frame.minX + inset,
                 y: display.frame.height - (surface.frame.maxY - display.frame.minY),
-                width: surface.frame.width)
+                width: surface.frame.width - inset * 2)
             guard roof.x < display.frame.width, roof.x + roof.width > 0,
-                  roof.y > 0, roof.y < display.frame.height else { return nil }
+                  roof.y > 0, roof.y < display.frame.height, roof.width > 0 else { return nil }
             return roof
         }
     }
