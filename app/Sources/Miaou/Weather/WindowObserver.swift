@@ -23,16 +23,58 @@ struct WindowSurface: Equatable {
     static let roofInset: CGFloat = 11
 }
 
-/// True when a window covers a display end to end: the display is under
-/// a full-screen takeover, a video or a whole app, and nothing of ours
-/// belongs on top of it. A maximised window does not qualify: it stops
-/// short of the edges the full screen does not.
+/// Smooths the full-screen signal: the takeover is only announced after
+/// the raw detection has been stable for a poll, and only lifts once it
+/// has been gone for several polls in a row. A signal that flaps between
+/// two reads would flash the decorations over the film it watches.
+struct FullScreenWatch {
+    /// Polls a display stays covered after the detection lifts, so a
+    /// read that misses the window for a moment does not bring the
+    /// decorations back in the middle of a take over.
+    static let grace = 3
+
+    private var covered: Set<CGDirectDisplayID> = []
+    private var graceLeft: [CGDirectDisplayID: Int] = [:]
+
+    /// The displays under a takeover, with the grace applied. `all` is every
+    /// display the caller watches, so the ones that leave the watch are
+    /// forgotten.
+    mutating func update(detected: Set<CGDirectDisplayID>,
+                         all: Set<CGDirectDisplayID>) -> Set<CGDirectDisplayID> {
+        covered.formIntersection(all)
+        for id in all {
+            if detected.contains(id) {
+                graceLeft[id] = Self.grace
+                covered.insert(id)
+            } else if covered.contains(id), let left = graceLeft[id], left > 1 {
+                graceLeft[id] = left - 1
+            } else {
+                graceLeft[id] = nil
+                covered.remove(id)
+            }
+        }
+        return covered
+    }
+}
+
+/// True when a window takes a display over: covering it end to end, or
+/// covering the whole working area the menu bar and the Dock leave free.
+/// A whole app under its own custom full screen settles as the second
+/// kind, and a video or a native full screen as the first: the
+/// decorations stand down on that display either way.
 extension WindowObserver {
-    static func isFullScreenTakeover(_ frame: CGRect, covering displayFrame: CGRect) -> Bool {
-        frame.minX <= displayFrame.minX + 2
-            && frame.minY <= displayFrame.minY + 2
-            && frame.maxX >= displayFrame.maxX - 2
-            && frame.maxY >= displayFrame.maxY - 2
+    static func isFullScreenTakeover(_ frame: CGRect, covering displayFrame: CGRect,
+                                     visibleFrame: CGRect) -> Bool {
+        Self.covers(frame, displayFrame) || Self.covers(frame, visibleFrame)
+    }
+
+    /// True when a frame reaches past every edge of another, give or take
+    /// the rounding of a zoom animation.
+    static func covers(_ frame: CGRect, _ area: CGRect) -> Bool {
+        frame.minX <= area.minX + 2
+            && frame.minY <= area.minY + 2
+            && frame.maxX >= area.maxX - 2
+            && frame.maxY >= area.maxY - 2
     }
 }
 

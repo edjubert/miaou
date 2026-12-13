@@ -223,6 +223,8 @@ final class DesktopPetController {
     /// The other apps' windows, watched for a full-screen takeover of the
     /// displays the cat walks on.
     private let windows = WindowObserver()
+    /// The full-screen takeover, smoothed so it does not flash.
+    private var fullScreen = FullScreenWatch()
     private var timer: Timer?
     private var previousTime: TimeInterval = 0
     /// App Nap throttles a background app's timers to nothing, which freezes
@@ -369,10 +371,18 @@ final class DesktopPetController {
         // from that display alone: it does not walk over a film.
         windows.poll(now: now) { _ in }
         let standing = windows.standing ?? []
-        for companion in companions.values {
-            let visible = !standing.contains {
-                WindowObserver.isFullScreenTakeover($0.frame, covering: companion.displayFrame)
+        var detected: Set<CGDirectDisplayID> = []
+        for (id, companion) in companions {
+            let takenOver = standing.contains {
+                WindowObserver.isFullScreenTakeover($0.frame, covering: companion.displayFrame,
+                                                    visibleFrame: companion.visibleFrame)
             }
+            if takenOver { detected.insert(id) }
+        }
+        let covered = fullScreen.update(detected: detected, all: Set(companions.keys))
+
+        for (id, companion) in companions {
+            let visible = !covered.contains(id)
             let bottomOffset = Self.bottomOffset(defaults, isBuiltIn: companion.isBuiltIn)
             companion.tick(at: now, elapsed: elapsed, pointer: pointer,
                            autonomous: autonomous, colorMode: colorMode, live: live,
@@ -473,6 +483,8 @@ private final class DesktopPetCompanion {
     /// The display the cat walks on, for whoever needs to know what covers
     /// it.
     var displayFrame: CGRect { display.frame }
+    /// The working area of the display, menu bar and Dock excluded.
+    var visibleFrame: CGRect { display.visibleFrame }
     private var pet: BarPet
     private var sizeClass: DesktopPetSize
     private var decoration: PetDecoration
@@ -638,7 +650,9 @@ private final class DesktopPetPanel: NSPanel {
         ignoresMouseEvents = true
         hidesOnDeactivate = false
         level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        // No fullScreenAuxiliary: the cat does not walk over a full-screen
+        // film. The window server keeps it out of those spaces on its own.
+        collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]
         animationBehavior = .none
     }
 

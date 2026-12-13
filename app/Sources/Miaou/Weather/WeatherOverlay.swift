@@ -30,6 +30,8 @@ final class SnowController {
     /// by geometry, not by title: window names only come with the screen
     /// recording permission, and the exclusions must hold without it.
     private let windows = WindowObserver()
+    /// The full-screen takeover, smoothed so it does not flash.
+    private var fullScreen = FullScreenWatch()
     private var observesWindows = false
 
     init(pets: DesktopPetController? = nil) {
@@ -323,14 +325,15 @@ final class SnowController {
     /// those displays alone; the others keep their weather.
     private func fullScreenDisplayIDs() -> Set<CGDirectDisplayID> {
         guard let standing = windows.standing else { return [] }
-        var covered: Set<CGDirectDisplayID> = []
+        var detected: Set<CGDirectDisplayID> = []
         for panel in panels.values {
             let takenOver = standing.contains {
-                WindowObserver.isFullScreenTakeover($0.frame, covering: panel.display.frame)
+                WindowObserver.isFullScreenTakeover($0.frame, covering: panel.display.frame,
+                                                    visibleFrame: panel.display.visibleFrame)
             }
-            if takenOver { covered.insert(panel.display.id) }
+            if takenOver { detected.insert(panel.display.id) }
         }
-        return covered
+        return fullScreen.update(detected: detected, all: Set(panels.keys))
     }
 }
 
@@ -357,7 +360,12 @@ private final class SnowPanel: NSPanel {
         ignoresMouseEvents = true
         hidesOnDeactivate = false
         level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        // No fullScreenAuxiliary: a window that joins the full-screen spaces
+        // floats over a film, and the window server puts it back there at
+        // every space change whatever we do with orderOut. Without the flag
+        // the system keeps the decorations out of a full-screen takeover on
+        // its own.
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         animationBehavior = .none
         isMovable = false
         contentView = snowView

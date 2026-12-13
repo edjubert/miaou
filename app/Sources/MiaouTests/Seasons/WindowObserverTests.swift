@@ -91,25 +91,50 @@ final class WindowObserverTests: XCTestCase {
         XCTAssertFalse(WindowObserver.isStaged(staged, overlays: []))
     }
 
-    /// A full-screen window covers its display end to end: a video or a
-    /// whole app takes the display over, and the decorations stay away. A
-    /// maximised window does not: it stops short of the menu bar.
-    func testOnlyAWindowCoveringTheDisplayIsAFullScreenTakeover() {
+    /// The full-screen signal is smoothed: a display that was detected
+    /// covered stays covered for a few flapping reads, and lifts only
+    /// once the takeover is gone for good.
+    func testTheFullScreenSignalIsSticky() {
+        var watch = FullScreenWatch()
+        let displays: Set<CGDirectDisplayID> = [1]
+        XCTAssertEqual(watch.update(detected: [], all: displays), [])
+        XCTAssertEqual(watch.update(detected: [1], all: displays), [1])
+        // One missed read does not bring the decorations back.
+        XCTAssertEqual(watch.update(detected: [], all: displays), [1])
+        XCTAssertEqual(watch.update(detected: [1], all: displays), [1])
+        // Three clean reads in a row lift the take over.
+        XCTAssertEqual(watch.update(detected: [], all: displays), [1])
+        XCTAssertEqual(watch.update(detected: [], all: displays), [1])
+        XCTAssertEqual(watch.update(detected: [], all: displays), [])
+        // And a display that leaves the watch is forgotten.
+        XCTAssertEqual(watch.update(detected: [1], all: [1]), [1])
+        XCTAssertEqual(watch.update(detected: [], all: []), [])
+        XCTAssertEqual(watch.update(detected: [], all: [1]), [])
+    }
+
+    /// A window takes a display over when it covers the display end to
+    /// end, or when it covers the whole working area the menu bar and the
+    /// Dock leave free: an app under its own custom full screen settles as
+    /// the second kind, a native full screen as the first. An ordinary
+    /// window, whatever its size, is not a take over.
+    func testAWindowCoveringTheScreenOrTheWorkingAreaTakesOver() {
         let display = CGRect(x: 0, y: 0, width: 1728, height: 1117)
-        XCTAssertTrue(WindowObserver.isFullScreenTakeover(
-            CGRect(x: 0, y: 0, width: 1728, height: 1117), covering: display))
-        XCTAssertTrue(WindowObserver.isFullScreenTakeover(
-            CGRect(x: -4, y: 2, width: 1736, height: 1120), covering: display),
+        let visible = CGRect(x: 0, y: 0, width: 1728, height: 1084)
+        func takes(_ frame: CGRect) -> Bool {
+            WindowObserver.isFullScreenTakeover(frame, covering: display, visibleFrame: visible)
+        }
+        XCTAssertTrue(takes(CGRect(x: 0, y: 0, width: 1728, height: 1117)),
+                      "a native full screen covers the display")
+        XCTAssertTrue(takes(CGRect(x: 0, y: 0, width: 1728, height: 1084)),
+                      "a custom full screen covers the working area")
+        XCTAssertTrue(takes(CGRect(x: -4, y: 2, width: 1736, height: 1120)),
                       "a shade wider still covers it")
-        XCTAssertFalse(WindowObserver.isFullScreenTakeover(
-            CGRect(x: 0, y: 41, width: 1728, height: 1076), covering: display),
-                       "a maximised window stops short of the menu bar")
-        XCTAssertFalse(WindowObserver.isFullScreenTakeover(
-            CGRect(x: 188, y: 41, width: 1352, height: 1068), covering: display),
+        XCTAssertFalse(takes(CGRect(x: 0, y: 0, width: 1728, height: 1000)),
+                       "a window short of the working area leaves room")
+        XCTAssertFalse(takes(CGRect(x: 188, y: 41, width: 1352, height: 1068)),
                        "an ordinary window leaves room")
-        XCTAssertFalse(WindowObserver.isFullScreenTakeover(
-            CGRect(x: 0, y: 0, width: 864, height: 558), covering: display),
-                       "a quarter of the screen is not a takeover")
+        XCTAssertFalse(takes(CGRect(x: 0, y: 0, width: 864, height: 558)),
+                       "a quarter of the screen is not a take over")
     }
 
     /// A document window cannot hug the top edge of a display without
