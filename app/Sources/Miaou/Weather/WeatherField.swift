@@ -594,6 +594,11 @@ struct WeatherField {
     /// small clumps.
     static let roofSlideDelay: ClosedRange<CGFloat> = 3...8
     static let roofSlideColumns: ClosedRange<Int> = 4...9
+    /// Flakes a moving window may drop on top of a saturated fall: the
+    /// ambient snow fills the particle cap on its own at the hardest steps,
+    /// and without this headroom a full screen would swallow the snow a
+    /// window releases instead of letting it fall.
+    static let releaseRoom = 90
 
     /// The snow heaped on the roofs, by window. Empty until a settling
     /// season sends roofs in.
@@ -687,7 +692,10 @@ struct WeatherField {
         for (column, height) in snow.drift.enumerated() where height > 0.5 {
             let count = min(2, max(1, Int(height / 4)))
             for _ in 0..<count {
-                guard particles.count < Self.particleCap else { continue }
+                // A saturated fall owns the whole cap: the snow a moving
+                // window drops is transient, and it needs headroom above
+                // it, or a full screen makes it vanish instead of fall.
+                guard particles.count < Self.particleCap + Self.releaseRoom else { continue }
                 particles.append(Particle(
                     x: snow.x + CGFloat(column) * Self.columnWidth
                         + CGFloat.random(in: 0...Self.columnWidth, using: &random),
@@ -795,7 +803,7 @@ struct WeatherField {
             }
             for (offset, taken) in clump.enumerated() where taken > 0.4 {
                 for _ in 0..<min(2, max(1, Int(taken / 3))) {
-                    guard particles.count < Self.particleCap else { break }
+                    guard particles.count < Self.particleCap + Self.releaseRoom else { break }
                     particles.append(Particle(
                         x: snow.x + CGFloat(start + offset) * Self.columnWidth
                             + CGFloat.random(in: 0...Self.columnWidth, using: &random),

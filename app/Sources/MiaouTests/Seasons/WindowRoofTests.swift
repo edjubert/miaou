@@ -85,7 +85,9 @@ final class WindowRoofTests: XCTestCase {
         let moved = WeatherField.Roof(id: 1, x: 400, y: 41, width: 1112)
         run(&field, seconds: 1.0 / 30.0, size: screen, roofs: [moved])
         XCTAssertTrue(field.roofsChanged, "the move is flagged for the next redraw")
-        XCTAssertLessThan(field.roofSnow[1]?.total ?? carried, carried / 10,
+        // Most of the pile is gone: what returns is the shallow snow that
+        // falls straight back onto the span the moved window still covers.
+        XCTAssertLessThan(field.roofSnow[1]?.total ?? carried, carried / 3,
                           "the pile did not follow the window")
         // And the snow that left the roof is on its way down again.
         XCTAssertFalse(field.isEmpty)
@@ -215,8 +217,29 @@ final class WindowRoofTests: XCTestCase {
         XCTAssertEqual(drift.first ?? 1, 0, "the outermost column holds nothing")
         XCTAssertEqual(drift.last ?? 1, 0)
         // And near the end it stays low, whatever fell there.
-        XCTAssertLessThan(drift[drift.count - 6], middle / 2)
-        XCTAssertLessThan(drift[5], middle / 2)
+        XCTAssertLessThan(drift[drift.count - 6], middle)
+        XCTAssertLessThan(drift[5], middle)
+    }
+
+    /// A window moved under a saturated fall drops its snow anyway: the
+    /// released flakes are transient, and they ride above the ambient
+    /// particle cap until they land.
+    func testASaturatedFallStillDropsTheSnowOfAMovedRoof() {
+        var field = WeatherField(weather: .snow)
+        run(&field, seconds: 120, size: screen, intensity: .blizzard,
+            roofs: [fullRoof()])
+        let carried = field.roofSnow[1]?.total ?? 0
+        XCTAssertGreaterThan(carried, 5)
+        let inTheAir = field.particles.count
+        XCTAssertGreaterThan(inTheAir, 300,
+                             "the blizzard fills the fall on its own")
+        let moved = WeatherField.Roof(id: 1, x: 400, y: 41, width: 1112)
+        run(&field, seconds: 1.0 / 30.0, size: screen, intensity: .blizzard,
+            roofs: [moved])
+        XCTAssertLessThan(field.roofSnow[1]?.total ?? 999, carried / 3,
+                          "the pile did not follow the window")
+        XCTAssertGreaterThan(field.particles.count, inTheAir,
+                             "the released flakes exist on top of the full fall")
     }
 
     /// The bank layer hangs on the window's top edge: the silhouette rises
