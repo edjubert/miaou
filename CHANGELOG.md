@@ -12,10 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Snow on the windows**: what falls settles on the roofs of the other apps'
-  windows, winter and Christmas alike. A ledge keeps a fifth of the snow that
-  reaches it and the rest falls past; what stays piles no deeper than a hand's
-  width, sheds a small clump every few seconds, tapers down to the ends of every
-  edge and starts inside the window's rounded corners. The Stage Manager
+  windows, winter and Christmas alike. A ledge keeps four fifths of the snow
+  that reaches it and the rest falls past; what stays piles no deeper than a
+  hand's width, sheds a small clump every few seconds, tapers down to the ends
+  of every edge and starts inside the window's rounded corners. The sides of
+  the windows hold the snow too: a flake the wind pushes into a flank clings
+  to it and slides straight down until the window ends. The Stage Manager
   thumbnails and the notch companion are kept out by geometry, which the window
   server always reports, with or without the screen recording permission.
 - **Rain on the windows**: the April showers and the autumn rain hit the edges

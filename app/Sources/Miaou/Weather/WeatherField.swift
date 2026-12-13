@@ -98,6 +98,10 @@ struct Particle {
     /// A flake that slipped off a roof, or a drop falling in front of the
     /// windows. Both keep falling to the ground.
     var passesRoofs = false
+    /// The flank a flake is sliding down, its x on the screen: the wind and
+    /// the sway let go of it while the window's side holds it, and it takes
+    /// its fall back once the window ends.
+    var slidesAlong: CGFloat?
 }
 
 /// One screen's snowfall, and the drift it piles up along the bottom edge.
@@ -632,9 +636,9 @@ struct WeatherField {
     /// than a screen's bottom, and the bank must not bury the title bar.
     static let roofDrift: CGFloat = 9
     /// Share of the snow that reaches a roof and sticks there. The rest has
-    /// had its chance and falls past every roof: a roof reads as a dusty
-    /// ledge, not as a second ground.
-    static let roofRetention: CGFloat = 0.2
+    /// had its chance and falls past every roof: a roof holds most of what
+    /// lands on it, without becoming a second ground.
+    static let roofRetention: CGFloat = 0.8
     /// Seconds a roof waits between two slides, and how many columns one
     /// slide takes: snow on a window does not pile for long, it sheds in
     /// small clumps.
@@ -1049,6 +1053,34 @@ struct WeatherField {
                 particle.x = size.width + 10
             } else if particle.x > size.width + 12 {
                 particle.x = -10
+            }
+            // A flake the wind pushes into the side of a window clings to
+            // it and slides down the flank, the way snow holds on to a wall
+            // until the wall ends.
+            if weather == .snow, particle.kind == .falling, particle.slidesAlong == nil,
+               let impact = Self.rainImpact(from: before,
+                                             to: CGPoint(x: particle.x, y: particle.y),
+                                             roofs: roofs, in: size,
+                                             groundY: size.height),
+               case .flank = impact.surface {
+                particle.slidesAlong = impact.point.x
+            }
+            // While the flank holds it, the flake neither sways nor drifts:
+            // it comes straight down the side of the window, and takes its
+            // fall back once no window stands behind it.
+            if let edge = particle.slidesAlong {
+                let beside = roofs.contains { roof in
+                    guard let left = roof.left, let right = roof.right,
+                          roof.height > 0 else { return false }
+                    return (abs(left - edge) < 0.5 || abs(right - edge) < 0.5)
+                        && particle.y >= roof.y
+                        && particle.y <= roof.y + roof.height
+                }
+                if beside {
+                    particle.x = edge
+                } else {
+                    particle.slidesAlong = nil
+                }
             }
             // A petal that reaches the ground plants a flower there.
             if weather == .petals, particle.kind == .falling, particle.y >= size.height {
