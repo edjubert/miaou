@@ -23,6 +23,19 @@ struct WindowSurface: Equatable {
     static let roofInset: CGFloat = 11
 }
 
+/// True when a window covers a display end to end: the display is under
+/// a full-screen takeover, a video or a whole app, and nothing of ours
+/// belongs on top of it. A maximised window does not qualify: it stops
+/// short of the edges the full screen does not.
+extension WindowObserver {
+    static func isFullScreenTakeover(_ frame: CGRect, covering displayFrame: CGRect) -> Bool {
+        frame.minX <= displayFrame.minX + 2
+            && frame.minY <= displayFrame.minY + 2
+            && frame.maxX >= displayFrame.maxX - 2
+            && frame.maxY >= displayFrame.maxY - 2
+    }
+}
+
 /// What one poll saw: the windows standing now, and what changed since the
 /// previous one. A window that appeared counts as moved, with no previous
 /// frame to leave anything on.

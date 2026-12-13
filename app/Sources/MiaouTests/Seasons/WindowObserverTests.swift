@@ -91,6 +91,27 @@ final class WindowObserverTests: XCTestCase {
         XCTAssertFalse(WindowObserver.isStaged(staged, overlays: []))
     }
 
+    /// A full-screen window covers its display end to end: a video or a
+    /// whole app takes the display over, and the decorations stay away. A
+    /// maximised window does not: it stops short of the menu bar.
+    func testOnlyAWindowCoveringTheDisplayIsAFullScreenTakeover() {
+        let display = CGRect(x: 0, y: 0, width: 1728, height: 1117)
+        XCTAssertTrue(WindowObserver.isFullScreenTakeover(
+            CGRect(x: 0, y: 0, width: 1728, height: 1117), covering: display))
+        XCTAssertTrue(WindowObserver.isFullScreenTakeover(
+            CGRect(x: -4, y: 2, width: 1736, height: 1120), covering: display),
+                      "a shade wider still covers it")
+        XCTAssertFalse(WindowObserver.isFullScreenTakeover(
+            CGRect(x: 0, y: 41, width: 1728, height: 1076), covering: display),
+                       "a maximised window stops short of the menu bar")
+        XCTAssertFalse(WindowObserver.isFullScreenTakeover(
+            CGRect(x: 188, y: 41, width: 1352, height: 1068), covering: display),
+                       "an ordinary window leaves room")
+        XCTAssertFalse(WindowObserver.isFullScreenTakeover(
+            CGRect(x: 0, y: 0, width: 864, height: 558), covering: display),
+                       "a quarter of the screen is not a takeover")
+    }
+
     /// A document window cannot hug the top edge of a display without
     /// spanning it: the menu bar would swallow its title bar. What sits
     /// there is an overlay, and a full-screen window still spans the

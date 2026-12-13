@@ -299,20 +299,38 @@ final class SnowController {
         let moved = feet != lastFeet
         lastFeet = feet
         let pointer = NSEvent.mouseLocation
-        if observesWindows {
-            windows.poll(now: now) { [weak self] poll in
-                self?.panels.values.forEach { $0.updateRoofs(poll.standing) }
-            }
+        // The observer runs whatever the season: the full-screen takeover
+        // is watched always, the roofs only while a season uses them.
+        windows.poll(now: now) { [weak self] poll in
+            guard let self, self.observesWindows else { return }
+            self.panels.values.forEach { $0.updateRoofs(poll.standing) }
         }
+        let covered = fullScreenDisplayIDs()
         // Submit both displays' layer updates in one Core Animation transaction.
         CATransaction.begin()
         for panel in panels.values {
             let events = panel.pointerEvents(to: pointer)
             panel.tick(elapsed: elapsed,
                        obstacles: (moved ? panel.localFrames(feet) : []) + events.stroke,
-                       touch: events.touch)
+                       touch: events.touch,
+                       visible: !covered.contains(panel.display.id))
         }
         CATransaction.commit()
+    }
+
+    /// The displays under a full-screen takeover right now: a video or a
+    /// whole app covering one end to end. The decorations stand down on
+    /// those displays alone; the others keep their weather.
+    private func fullScreenDisplayIDs() -> Set<CGDirectDisplayID> {
+        guard let standing = windows.standing else { return [] }
+        var covered: Set<CGDirectDisplayID> = []
+        for panel in panels.values {
+            let takenOver = standing.contains {
+                WindowObserver.isFullScreenTakeover($0.frame, covering: panel.display.frame)
+            }
+            if takenOver { covered.insert(panel.display.id) }
+        }
+        return covered
     }
 }
 
@@ -424,7 +442,27 @@ private final class SnowPanel: NSPanel {
         snowView.spaceChanged()
     }
 
-    func tick(elapsed: TimeInterval, obstacles: [CGRect], touch: CGPoint?) {
+    /// True while a full-screen app or video covers this display: the panel
+    /// stands down, frozen, and comes back where it stood once the take
+    /// over ends.
+    private var stoodDown = false
+
+    func tick(elapsed: TimeInterval, obstacles: [CGRect], touch: CGPoint?,
+              visible: Bool) {
+        if !visible {
+            if !stoodDown {
+                stoodDown = true
+                orderOut(nil)
+            }
+            return
+        }
+        if stoodDown {
+            stoodDown = false
+            // The pointer moved while nobody watched: its last known place
+            // would dig a hole across the bank on the first tick back.
+            lastPointer = nil
+            orderFrontRegardless()
+        }
         snowView.obstacles = obstacles
         snowView.pointerTouch = touch
         snowView.advance(by: CGFloat(elapsed))

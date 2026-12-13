@@ -220,6 +220,9 @@ final class DesktopPetController {
     private var speechPresentation = DesktopPetSpeechPresentation()
     private var speechSessions = DesktopPetSpeechSessions()
     private var nextSpeechPoll: TimeInterval = 0
+    /// The other apps' windows, watched for a full-screen takeover of the
+    /// displays the cat walks on.
+    private let windows = WindowObserver()
     private var timer: Timer?
     private var previousTime: TimeInterval = 0
     /// App Nap throttles a background app's timers to nothing, which freezes
@@ -362,13 +365,21 @@ final class DesktopPetController {
         // The speech bubble has its own glass intensity, full glass by default.
         let speechGlassTransparency = defaults.object(forKey: "desktopPetSpeechGlassTransparency") as? Double ?? 0
         let message = updateSpeech(at: now)
+        // A full-screen app or video covering a display sends the cat away
+        // from that display alone: it does not walk over a film.
+        windows.poll(now: now) { _ in }
+        let standing = windows.standing ?? []
         for companion in companions.values {
+            let visible = !standing.contains {
+                WindowObserver.isFullScreenTakeover($0.frame, covering: companion.displayFrame)
+            }
             let bottomOffset = Self.bottomOffset(defaults, isBuiltIn: companion.isBuiltIn)
             companion.tick(at: now, elapsed: elapsed, pointer: pointer,
                            autonomous: autonomous, colorMode: colorMode, live: live,
                            bottomOffset: bottomOffset, speed: speed, sleepMode: sleepMode,
-                           glassTransparency: glassTransparency)
-            companion.showSpeech(message, glassTransparency: speechGlassTransparency)
+                           glassTransparency: glassTransparency, visible: visible)
+            companion.showSpeech(message, glassTransparency: speechGlassTransparency,
+                                  visible: visible)
         }
     }
 
@@ -459,6 +470,9 @@ final class DesktopPetController {
 private final class DesktopPetCompanion {
     private var display: DesktopPetDisplay
     var isBuiltIn: Bool { display.isBuiltIn }
+    /// The display the cat walks on, for whoever needs to know what covers
+    /// it.
+    var displayFrame: CGRect { display.frame }
     private var pet: BarPet
     private var sizeClass: DesktopPetSize
     private var decoration: PetDecoration
@@ -525,10 +539,26 @@ private final class DesktopPetCompanion {
         speechPanel?.close()
     }
 
+    /// True while a full-screen app or video covers the display: the cat
+    /// stands down, frozen, and comes back where it stood.
+    private var stoodDown = false
+
     func tick(at now: TimeInterval, elapsed: TimeInterval, pointer: CGPoint,
               autonomous: Bool, colorMode: ChatonColorMode, live: Bool,
               bottomOffset: CGFloat, speed: CGFloat, sleepMode: DesktopPetSleepMode,
-              glassTransparency: Double) {
+              glassTransparency: Double, visible: Bool) {
+        if !visible {
+            if !stoodDown {
+                stoodDown = true
+                panel.orderOut(nil)
+                speechPanel?.orderOut(nil)
+            }
+            return
+        }
+        if stoodDown {
+            stoodDown = false
+            panel.orderFrontRegardless()
+        }
         let area = display.walkArea
         let maxX = max(area.minX, area.maxX - panel.frame.width)
         let localPointer = CGPoint(x: pointer.x - panel.frame.minX,
@@ -559,7 +589,12 @@ private final class DesktopPetCompanion {
                      glassTransparency: glassTransparency)
     }
 
-    func showSpeech(_ message: DesktopPetMessage?, glassTransparency: Double) {
+    func showSpeech(_ message: DesktopPetMessage?, glassTransparency: Double,
+                    visible: Bool = true) {
+        if !visible {
+            speechPanel?.orderOut(nil)
+            return
+        }
         guard let message else {
             if let speechPanel, speechPanel.isVisible { speechPanel.orderOut(nil) }
             return
