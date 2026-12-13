@@ -261,7 +261,12 @@ final class SnowController {
     private func tick() {
         guard !panels.isEmpty else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        let elapsed = min(max(now - previousTime, 0), 0.1)
+        // The main thread hiccups now and then, for reasons that are not
+        // ours: a poll elsewhere, a system call, a busy neighbour. Whatever
+        // fell is better off slowed by one frame than teleported across the
+        // gap: a fast rain streak jumps several dozen points on a hundred
+        // missed milliseconds, where a snow flake's drift goes unnoticed.
+        let elapsed = min(max(now - previousTime, 0), 1 / 30)
         previousTime = now
         let feet = pets?.petFrames ?? []
         // A sleeping cat neither ploughs nor mows: its frames only count as
