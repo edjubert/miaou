@@ -1,0 +1,141 @@
+import AppKit
+import XCTest
+@testable import Miaou
+
+/// The roofs are pure data too: these tests drive `WeatherField` with
+/// synthetic window ledges, so piling, dropping and the ceilings are pinned
+/// without observing a single real window.
+final class WindowRoofTests: XCTestCase {
+    private let screen = CGSize(width: 1512, height: 982)
+
+    /// SplitMix64: deterministic, and independent of the system generator.
+    private struct Seeded: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E3779B97F4A7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+            z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+            return z ^ (z >> 31)
+        }
+    }
+
+    private func run(_ field: inout WeatherField, seconds: TimeInterval,
+                     size: CGSize, intensity: EffectStep = .snow, seed: UInt64 = 42,
+                     obstacles: [CGRect] = [], roofs: [WeatherField.Roof] = []) {
+        var random = Seeded(state: seed)
+        let step: CGFloat = 1 / 30
+        for _ in 0..<Int(seconds / Double(step)) {
+            field.advance(by: step, size: size, intensity: intensity,
+                          obstacles: obstacles, roofs: roofs, using: &random)
+        }
+    }
+
+    /// A ledge across the whole width, a little under the top of the
+    /// screen, the way a window's title bar stands.
+    private func fullRoof(id: CGWindowID = 1, y: CGFloat = 41,
+                          width: CGFloat? = nil) -> WeatherField.Roof {
+        WeatherField.Roof(id: id, x: 0, y: y, width: width ?? 1512)
+    }
+
+    /// Snow falls on a roof that spans the screen: it piles there, and only
+    /// the flakes that drift off an edge wrap around and reach the ground.
+    func testSnowPilesOnARoofInsteadOfTheGround() {
+        var field = WeatherField(weather: .snow)
+        run(&field, seconds: 30, size: screen, roofs: [fullRoof()])
+        let onRoof = field.roofSnow[1]?.total ?? 0
+        XCTAssertGreaterThan(onRoof, 100, "the snow piles on the roof")
+        let onGround = field.drift.max() ?? 0
+        XCTAssertLessThan(onGround, 3, "the ground holds no more than the dusting off the edges")
+        XCTAssertEqual(field.roofSnow.keys.map { $0 }, [1], "one roof, one pile")
+    }
+
+    /// A roof the width of the screen fills to its ceiling: the pile stops
+    /// instead of burying the whole window.
+    func testARoofFillsOnlyToItsCeiling() {
+        var field = WeatherField(weather: .snow)
+        run(&field, seconds: 120, size: screen, intensity: .blizzard,
+            roofs: [fullRoof()])
+        let deepest = field.roofSnow[1]?.drift.max() ?? 0
+        XCTAssertLessThanOrEqual(deepest, WeatherField.roofDrift,
+                                "a window's edge holds less than the screen's bottom")
+        XCTAssertGreaterThan(deepest, WeatherField.meltFloor, "and it does fill")
+    }
+
+    /// A moved window keeps none of its snow: one frame after the move, the
+    /// pile stands at zero again and the move is flagged for the view.
+    func testAMovedRoofDropsItsSnow() {
+        var field = WeatherField(weather: .snow)
+        run(&field, seconds: 30, size: screen, roofs: [fullRoof()])
+        let carried = field.roofSnow[1]?.total ?? 0
+        XCTAssertGreaterThan(carried, 100)
+        // The window slides right, carrying nothing with it.
+        let moved = WeatherField.Roof(id: 1, x: 400, y: 41, width: 1112)
+        run(&field, seconds: 1.0 / 30.0, size: screen, roofs: [moved])
+        XCTAssertTrue(field.roofsChanged, "the move is flagged for the next redraw")
+        XCTAssertLessThanOrEqual(field.roofSnow[1]?.drift.max() ?? 1, 0.3,
+                                 "the pile did not follow the window")
+        // And the snow that left the roof is on its way down again.
+        XCTAssertFalse(field.isEmpty)
+    }
+
+    /// A closed window drops the same way, and nothing is left heaped on a
+    /// window that is no longer there.
+    func testAGoneRoofDropsItsSnow() {
+        var field = WeatherField(weather: .snow)
+        run(&field, seconds: 30, size: screen, roofs: [fullRoof()])
+        XCTAssertGreaterThan(field.roofSnow[1]?.total ?? 0, 100)
+        run(&field, seconds: 1.0 / 30.0, size: screen, roofs: [])
+        XCTAssertTrue(field.roofSnow.isEmpty, "no window, no pile")
+        XCTAssertTrue(field.roofsChanged)
+    }
+
+    /// A resized window drops too: keeping the pile across a change of width
+    /// would smear it over the new edge.
+    func testAResizedRoofDropsItsSnow() {
+        var field = WeatherField(weather: .snow)
+        run(&field, seconds: 30, size: screen, roofs: [fullRoof()])
+        let carried = field.roofSnow[1]?.total ?? 0
+        XCTAssertGreaterThan(carried, 100)
+        run(&field, seconds: 1.0 / 30.0, size: screen, roofs: [fullRoof(width: 800)])
+        XCTAssertLessThan(field.roofSnow[1]?.total ?? carried, carried / 10,
+                          "the pile did not survive the resize")
+    }
+
+    /// Snow released by a roof lands on another roof below it, when one
+    /// stands in its way: the lower window catches what the upper one lost.
+    func testReleasedSnowLandsOnTheRoofBelow() {
+        var high = WeatherField.Roof(id: 1, x: 0, y: 100, width: 1512)
+        let low = WeatherField.Roof(id: 2, x: 0, y: 400, width: 1512)
+        var field = WeatherField(weather: .snow)
+        run(&field, seconds: 30, size: screen, roofs: [high])
+        XCTAssertGreaterThan(field.roofSnow[1]?.total ?? 0, 5)
+        // The high window leaves: its snow has the lower roof on its way.
+        high = WeatherField.Roof(id: 99, x: 0, y: 100, width: 1512)
+        run(&field, seconds: 60, size: screen, roofs: [high, low])
+        XCTAssertGreaterThan(field.roofSnow[2]?.total ?? 0, 1,
+                             "the lower window caught the fall")
+    }
+
+    /// A desktop change clears the roofs along with the ground: nothing is
+    /// left heaped on the old desktop's windows, and the ground starts
+    /// sinking away.
+    func testADesktopChangeClearsTheRoofsSilently() {
+        var field = WeatherField(weather: .snow)
+        run(&field, seconds: 30, size: screen, roofs: [fullRoof()])
+        XCTAssertGreaterThan(field.roofSnow[1]?.total ?? 0, 100)
+        field.dropBank()
+        XCTAssertTrue(field.roofSnow.isEmpty)
+        XCTAssertTrue(field.roofsChanged)
+        XCTAssertTrue(field.isCollapsing, "the ground bank sinks away")
+    }
+
+    /// Only the seasons whose weather settles pile anything on a roof: rain
+    /// runs off the windows and down to the edge, as it does on the ground.
+    func testRainNeverPilesOnARoof() {
+        var field = WeatherField(weather: .rain)
+        run(&field, seconds: 20, size: screen, roofs: [fullRoof()])
+        XCTAssertTrue(field.roofSnow.values.allSatisfy { $0.total < 0.1 })
+        XCTAssertTrue(field.drift.allSatisfy { $0 == 0 })
+    }
+}

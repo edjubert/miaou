@@ -276,7 +276,10 @@ struct WeatherField {
         self.drift = drift
     }
 
-    var isEmpty: Bool { particles.isEmpty && drift.allSatisfy { $0 < 0.1 } }
+    var isEmpty: Bool {
+        particles.isEmpty && drift.allSatisfy { $0 < 0.1 }
+            && roofSnow.values.allSatisfy { $0.total < 0.1 }
+    }
 
     /// Particles the step asks for on a screen of `size`. A drop is much
     /// thinner than a particle, so rain needs more of them to read as rain.
@@ -336,6 +339,7 @@ struct WeatherField {
                                                     size: CGSize,
                                                     intensity: EffectStep,
                                                     obstacles: [CGRect] = [],
+                                                    roofs: [Roof] = [],
                                                     using random: inout R) {
         let dt = min(max(elapsed, 0), 0.05)
         guard size.width > 0, size.height > 0 else { return }
@@ -377,6 +381,7 @@ struct WeatherField {
             return
         }
         fitDrift(to: size)
+        reconcile(roofs: roofs, using: &random)
         spawn(by: dt, size: size, intensity: intensity, using: &random)
         dispatch(by: dt, size: size, profile: profile, using: &random)
         // The runner of Santa's sleigh clears the bank it crosses, as the cat
@@ -387,8 +392,11 @@ struct WeatherField {
         collapse(by: dt)
         // Grass and leaves do not melt: those beds only grow while the season
         // lasts, and a desktop change still clears them. Snow keeps its slow
-        // melt.
-        if weather != .petals, weather != .leaves { melt(by: dt) }
+        // melt, on the ground and on every roof.
+        if weather != .petals, weather != .leaves {
+            melt(by: dt)
+            meltRoofs(by: dt)
+        }
     }
 
     /// The cat walks through the bank: it clears the snow under itself and
@@ -528,6 +536,139 @@ struct WeatherField {
         guard !drift.isEmpty, WeatherField.columnWidth > 0 else { return 0 }
         let index = min(drift.count - 1, max(0, Int(x / WeatherField.columnWidth)))
         return drift[index]
+    }
+
+    /// One roof the snow can pile on: a window's top edge, in this field's
+    /// own coordinates, y growing down. Nothing here knows it is a window:
+    /// the caller turns the observed surfaces into roofs, the field only
+    /// sees a ledge to land on.
+    struct Roof {
+        let id: CGWindowID
+        let x: CGFloat
+        let y: CGFloat
+        let width: CGFloat
+    }
+
+    /// The snow one roof holds: where the roof stood when the snow piled up,
+    /// and the drift along it. A window that moves, resizes or closes takes
+    /// none of it along: the snow becomes falling particles again.
+    struct RoofSnow {
+        let id: CGWindowID
+        let x: CGFloat
+        let y: CGFloat
+        let width: CGFloat
+        /// The bank along the roof, one entry per column. The field is the
+        /// only writer: the view reads what `advance` produced.
+        var drift: [CGFloat]
+
+        /// Total snow the roof carries, in points of bank.
+        var total: CGFloat { drift.reduce(0, +) }
+    }
+
+    /// Deepest drift a roof may hold, in points: a window's edge is narrower
+    /// than a screen's bottom, and the bank must not bury the title bar.
+    static let roofDrift: CGFloat = 12
+
+    /// The snow heaped on the roofs, by window. Empty until a settling
+    /// season sends roofs in.
+    private(set) var roofSnow: [CGWindowID: RoofSnow] = [:]
+    /// True on the frame a roof gave its snow back: the bank layers must
+    /// redraw at once instead of waiting for the next throttled pass.
+    private(set) var roofsChanged = false
+
+    /// The drift height at `x` on one roof, in points, zero off its span.
+    func roofDriftHeight(_ snow: RoofSnow, at x: CGFloat) -> CGFloat {
+        guard !snow.drift.isEmpty, Self.columnWidth > 0 else { return 0 }
+        let index = min(snow.drift.count - 1,
+                        max(0, Int((x - snow.x) / Self.columnWidth)))
+        return snow.drift[index]
+    }
+
+    /// Brings the roof snow in line with the roofs standing now: a roof that
+    /// moved, resized or left drops what it carried, as falling particles
+    /// wherever it stood, and the rest keeps its bank.
+    private mutating func reconcile<R: RandomNumberGenerator>(roofs: [Roof],
+                                                              using random: inout R) {
+        var kept: [CGWindowID: RoofSnow] = [:]
+        for roof in roofs {
+            guard roof.width > 0, roof.y > 0 else { continue }
+            if let snow = roofSnow[roof.id],
+               snow.x == roof.x, snow.y == roof.y, snow.width == roof.width {
+                kept[roof.id] = snow
+                continue
+            }
+            if let old = roofSnow[roof.id] { release(old, using: &random) }
+            let columns = max(1, Int(ceil(roof.width / Self.columnWidth)))
+            kept[roof.id] = RoofSnow(id: roof.id, x: roof.x, y: roof.y,
+                                     width: roof.width,
+                                     drift: Array(repeating: 0, count: columns))
+        }
+        for (id, snow) in roofSnow where kept[id] == nil {
+            release(snow, using: &random)
+        }
+        roofSnow = kept
+    }
+
+    /// Drops the snow one roof carried back into the fall, spread along the
+    /// span it lay on: it comes down again under its own weight, onto
+    /// whatever stands below, the way snow leaves a roof that slides away.
+    private mutating func release(_ snow: RoofSnow,
+                                  using random: inout some RandomNumberGenerator) {
+        let rejoinable = weather == .snow
+        for (column, height) in snow.drift.enumerated() where height > 0.5 {
+            let count = min(2, max(1, Int(height / 4)))
+            for _ in 0..<count {
+                guard rejoinable, particles.count < Self.particleCap else { continue }
+                particles.append(Particle(
+                    x: snow.x + CGFloat(column) * Self.columnWidth
+                        + CGFloat.random(in: 0...Self.columnWidth, using: &random),
+                    y: snow.y - height + CGFloat.random(in: -2...0, using: &random),
+                    radius: CGFloat.random(in: 1.2...2.6, using: &random),
+                    fallSpeed: CGFloat.random(in: 45...130, using: &random),
+                    swayPhase: CGFloat.random(in: 0...(2 * .pi), using: &random),
+                    swaySpeed: CGFloat.random(in: 1.2...3.6, using: &random),
+                    swayAmplitude: CGFloat.random(in: 4...12, using: &random),
+                    alpha: CGFloat.random(in: 0.6...0.95, using: &random)
+                ))
+            }
+        }
+        roofsChanged = true
+    }
+
+    /// Depth one roof column fills to, in points. Like the ground ceiling,
+    /// a little different from its neighbours so a saturated roof keeps a
+    /// relief instead of flattening into a bar.
+    static func roofCeiling(forColumn column: Int) -> CGFloat {
+        let relief = sin(CGFloat(column) * 0.7) * 0.6 + sin(CGFloat(column) * 0.23 + 1.7) * 0.4
+        return roofDrift * (0.85 + 0.15 * relief)
+    }
+
+    /// Deposits one particle onto a roof's drift, spread over five columns
+    /// so the snow grows in soft piles instead of spikes.
+    private mutating func buryOnRoof(_ particle: Particle, id: CGWindowID) {
+        guard var snow = roofSnow[id] else { return }
+        let index = min(snow.drift.count - 1,
+                        max(0, Int((particle.x - snow.x) / Self.columnWidth)))
+        let mass = particle.radius * 1.6
+        let weights: [CGFloat] = [0.15, 0.2, 0.3, 0.2, 0.15]
+        for (offset, weight) in weights.enumerated() {
+            let column = index + offset - 2
+            guard snow.drift.indices.contains(column) else { continue }
+            snow.drift[column] = min(Self.roofCeiling(forColumn: column),
+                                     snow.drift[column] + mass * weight)
+        }
+        roofSnow[id] = snow
+    }
+
+    /// The same slow thaw as the ground bank, for every roof.
+    private mutating func meltRoofs(by dt: CGFloat) {
+        for id in roofSnow.keys {
+            guard var snow = roofSnow[id] else { continue }
+            for index in snow.drift.indices where snow.drift[index] > Self.meltFloor {
+                snow.drift[index] = max(Self.meltFloor, snow.drift[index] - Self.meltRate * dt)
+            }
+            roofSnow[id] = snow
+        }
     }
 
     private mutating func fitDrift(to size: CGSize) {
@@ -687,9 +828,25 @@ struct WeatherField {
                 }
                 continue
             }
-            let ground = size.height - driftHeight(at: particle.x)
-            if particle.y + particle.radius >= ground {
-                bury(particle)
+            // The first surface the particle meets on its way down: a roof's
+            // snow, a roof's bare edge, or the ground. A roof whose edge the
+            // particle has already fallen past is behind the window now: it
+            // must not catch snow from below.
+            var surfaceY = size.height - driftHeight(at: particle.x)
+            var roofID: CGWindowID?
+            for snow in roofSnow.values where snow.x <= particle.x && particle.x <= snow.x + snow.width {                let top = snow.y - roofDriftHeight(snow, at: particle.x)
+                guard top >= particle.y - particle.radius else { continue }
+                if top < surfaceY {
+                    surfaceY = top
+                    roofID = snow.id
+                }
+            }
+            if particle.y + particle.radius >= surfaceY {
+                if let roofID {
+                    buryOnRoof(particle, id: roofID)
+                } else {
+                    bury(particle)
+                }
                 continue
             }
             if particle.y > size.height + 24 { continue }
@@ -748,6 +905,10 @@ struct WeatherField {
         collapseFrom = drift
         collapseLeft = Self.collapseDuration
         rows = Array(repeating: [LeafRow](), count: rows.count)
+        // The roofs belong to the old desktop's windows: none of their snow
+        // follows, and none of it falls either.
+        roofSnow = [:]
+        roofsChanged = true
     }
 
     /// Keeps the rows of a column under its ceiling: the oldest leaves are
