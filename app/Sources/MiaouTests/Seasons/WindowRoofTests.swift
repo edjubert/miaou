@@ -280,16 +280,20 @@ final class WindowRoofTests: XCTestCase {
                              "the released flakes exist on top of the full fall")
     }
 
-    /// The bank layer hangs on the window's top edge: the silhouette rises
-    /// from the edge itself, never above or below it.
-    func testARoofBankPathHangsOnTheWindowEdge() {
+    func testARoofBankPathTapersAtBothEndsOfTheWindowEdge() throws {
         let heights = [CGFloat](repeating: 4, count: 50)
-        let path = WeatherView.roofBankPath(heights: heights, columnWidth: 6,
-                                            x: 100, y: 41)
-        let box = path?.boundingBox
-        XCTAssertEqual(box?.minX, 100)
-        XCTAssertEqual(box?.maxY ?? -1, 41, accuracy: 0.001,
-                       "the pile sits on the edge, y growing down")
-        XCTAssertEqual(box?.minY ?? -1, 37, accuracy: 0.001)
+        let x: CGFloat = 100, y: CGFloat = 41, width: CGFloat = 297
+        let path = try XCTUnwrap(WeatherView.roofBankPath(
+            heights: heights, columnWidth: 6, x: x, y: y, width: width))
+        let box = path.boundingBoxOfPath
+        XCTAssertEqual(box.minX, x, accuracy: 0.001)
+        XCTAssertEqual(box.maxX, x + width, accuracy: 0.001)
+        XCTAssertEqual(box.maxY, y, accuracy: 0.001)
+        XCTAssertEqual(box.minY, y - 4, accuracy: 0.001)
+
+        XCTAssertFalse(path.contains(CGPoint(x: x + 8, y: y - 1)))
+        XCTAssertFalse(path.contains(CGPoint(x: x + width - 8, y: y - 1)))
+        XCTAssertTrue(path.contains(CGPoint(x: x + 28, y: y - 3)))
+        XCTAssertTrue(path.contains(CGPoint(x: x + width - 28, y: y - 3)))
     }
 }

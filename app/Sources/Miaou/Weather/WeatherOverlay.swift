@@ -288,11 +288,8 @@ final class SnowController {
     private func tick() {
         guard !panels.isEmpty else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        // The main thread hiccups now and then, for reasons that are not
-        // ours: a poll elsewhere, a system call, a busy neighbour. Whatever
-        // fell is better off slowed by one frame than teleported across the
-        // gap: a fast rain streak jumps several dozen points on a hundred
-        // missed milliseconds, where a snow flake's drift goes unnoticed.
+        // Cap catch-up after a late frame so fast rain does not jump
+        // across the screen when the main thread resumes.
         let elapsed = min(max(now - previousTime, 0), 1 / 30)
         previousTime = now
         let feet = pets?.petFrames ?? []
@@ -633,6 +630,21 @@ final class WeatherView: NSView {
     /// happens when the variant really changes.
     private var spriteVariants: [Int] = []
     private let bankLayer = CAShapeLayer()
+    /// The glints of sun on the bank: little stars that come and go on the
+    /// crest of the drift, the way packed snow catches the light.
+    private let glintLayer = CAShapeLayer()
+    /// One glint: where it sits on the crest, how wide it opens, how long
+    /// before it fades. It rides the crest as the bank grows and melts
+    /// around it.
+    private struct Sparkle {
+        let x: CGFloat
+        var age: CGFloat = 0
+        let life: CGFloat
+        let size: CGFloat
+        var progress: CGFloat { min(1, age / life) }
+    }
+    private var sparkles: [Sparkle] = []
+    private var sinceGlintUpdate: CGFloat = 1
     /// One bank layer per roof that holds snow, keyed by window: the layers
     /// come and go with the piles.
     private var roofLayers: [CGWindowID: CAShapeLayer] = [:]
@@ -1267,8 +1279,13 @@ final class WeatherView: NSView {
         }
         for (id, snow) in snowy {
             guard let heights = smoothedHeights(snow.drift),
-                  heights.contains(where: { $0 > 0.6 })
-            else { continue }
+                  let path = Self.roofBankPath(heights: heights,
+                                               columnWidth: WeatherField.columnWidth,
+                                               x: snow.x, y: snow.y, width: snow.width)
+            else {
+                roofLayers[id]?.path = nil
+                continue
+            }
             let shape: CAShapeLayer
             if let existing = roofLayers[id] {
                 shape = existing
@@ -1280,30 +1297,41 @@ final class WeatherView: NSView {
                 roofLayers[id] = shape
             }
             shape.fillColor = Self.snowBed
-            shape.path = Self.roofBankPath(heights: heights,
-                                           columnWidth: WeatherField.columnWidth,
-                                           x: snow.x, y: snow.y)
+            shape.path = path
         }
         field.roofsRedrawn()
     }
 
-    /// Silhouette of one roof's bank: the same crest shape as the ground
-    /// bank, hung on the window's top edge instead of the screen's bottom.
+    /// The snow thins along the last few columns and meets the roof
+    /// tangentially at both ends of its flat ledge.
     static func roofBankPath(heights: [CGFloat], columnWidth: CGFloat,
-                             x: CGFloat, y: CGFloat) -> CGPath? {
-        guard columnWidth > 0, heights.count > 1,
-              let first = heights.firstIndex(where: { $0 > 0.6 }),
-              let last = heights.lastIndex(where: { $0 > 0.6 })
+                             x: CGFloat, y: CGFloat, width: CGFloat) -> CGPath? {
+        guard columnWidth > 0, width > 0, heights.count > 1,
+              heights.contains(where: { $0 > 0.6 })
         else { return nil }
         let path = CGMutablePath()
-        path.move(to: CGPoint(x: x + CGFloat(first) * columnWidth, y: y))
-        for index in first...last {
-            path.addLine(to: CGPoint(x: x + CGFloat(index) * columnWidth,
-                                     y: y - heights[index]))
+        var previous = CGPoint(x: x, y: y)
+        path.move(to: previous)
+
+        func addCrestPoint(_ point: CGPoint) {
+            let handle = (point.x - previous.x) / 3
+            path.addCurve(to: point,
+                          control1: CGPoint(x: previous.x + handle, y: previous.y),
+                          control2: CGPoint(x: point.x - handle, y: point.y))
+            previous = point
         }
-        path.addLine(to: CGPoint(x: x + CGFloat(last + 1) * columnWidth,
-                                 y: y - heights[last]))
-        path.addLine(to: CGPoint(x: x + CGFloat(last + 1) * columnWidth, y: y))
+
+        let taperWidth = min(36, width / 3)
+        for (index, height) in heights.enumerated() {
+            let left = CGFloat(index) * columnWidth
+            guard left < width else { break }
+            // The last column can be narrower than the others.
+            let center = (left + min(left + columnWidth, width)) / 2
+            let fraction = min(1, min(center, width - center) / taperWidth)
+            let taper = fraction * fraction * (3 - 2 * fraction)
+            addCrestPoint(CGPoint(x: x + center, y: y - height * taper))
+        }
+        addCrestPoint(CGPoint(x: x + width, y: y))
         path.closeSubpath()
         return path
     }
