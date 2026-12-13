@@ -699,6 +699,12 @@ final class WeatherView: NSView {
         bankLayer.strokeColor = nil
         bankLayer.frame = bounds
         layer?.addSublayer(bankLayer)
+        // The glints draw above the bank, and under the particles in the
+        // air: they belong to the snow on the ground, not to the fall.
+        glintLayer.fillColor = CGColor(red: 1, green: 1, blue: 1, alpha: 1)
+        glintLayer.strokeColor = nil
+        glintLayer.frame = bounds
+        layer?.addSublayer(glintLayer)
         // The bands of the leaf bed, over the base.
         for colour in Self.leafBands {
             let band = CAShapeLayer()
@@ -756,6 +762,7 @@ final class WeatherView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         bankLayer.frame = bounds
+        glintLayer.frame = bounds
         roofLayers.values.forEach { $0.frame = bounds }
         leafBandLayers.forEach { $0.frame = bounds }
         stemLayer.frame = bounds
@@ -780,6 +787,8 @@ final class WeatherView: NSView {
         rippleLayers.removeAll()
         for layer in roofLayers.values { layer.removeFromSuperlayer() }
         roofLayers.removeAll()
+        sparkles.removeAll()
+        glintLayer.path = nil
         beachLayers.invalidate()
         sleighLayers.clear()
         CATransaction.begin()
@@ -814,7 +823,70 @@ final class WeatherView: NSView {
         if weather == .beach { beachLayers.draw(field.beach, in: bounds.size) }
         if weather == .halloween { halloweenLayers.draw(field.halloween, in: bounds.size) }
         if weather == .snow { sleighLayers.draw(field.sleigh, in: bounds.size) }
+        if weather == .snow { advanceSparkles(by: elapsed) }
         CATransaction.commit()
+    }
+
+    /// Glints the bank may hold at once: a full screen of snow catches the
+    /// light here and there, not everywhere.
+    static let sparkleCap = 24
+    /// How often the glints are redrawn, in seconds. Each one opens and
+    /// fades on its own clock, so the redraw only needs to keep up with the
+    /// pace at which they change.
+    static let sparkleRefresh: CGFloat = 1 / 12
+
+    /// The glints of sun on the bank: little stars that open and fade on
+    /// the crest of the drift, riding it as the bank grows and melts. A
+    /// glint needs a crest deep enough to catch the light, and it goes out
+    /// where the melt has thinned the snow under it.
+    private func advanceSparkles(by elapsed: CGFloat) {
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        for index in sparkles.indices { sparkles[index].age += elapsed }
+        sparkles.removeAll { $0.age >= $0.life }
+        sinceGlintUpdate += elapsed
+        guard sinceGlintUpdate >= Self.sparkleRefresh else { return }
+        sinceGlintUpdate = 0
+        // One glint per stretch of bank, scattered by chance rather than
+        // spread evenly: the sun does not choose regular spots.
+        let target = min(Self.sparkleCap, Int(field.drift.reduce(0, +) / 40))
+        var attempts = 0
+        while sparkles.count < target, attempts < 8 {
+            attempts += 1
+            let x = CGFloat.random(in: 0...bounds.width, using: &random)
+            guard field.driftHeight(at: x) > 3 else { continue }
+            sparkles.append(Sparkle(x: x,
+                                   life: CGFloat.random(in: 0.35...0.9, using: &random),
+                                   size: CGFloat.random(in: 2.5...5, using: &random)))
+        }
+        let path = CGMutablePath()
+        for sparkle in sparkles {
+            // The star opens to its full width then closes: a glint does not
+            // sit on the snow, it passes across it.
+            let openness = sin(.pi * sparkle.progress)
+            let size = sparkle.size * openness
+            guard size > 0.4 else { continue }
+            let crest = field.driftHeight(at: sparkle.x)
+            guard crest > 1 else { continue }
+            path.addPath(Self.sparklePath(
+                at: CGPoint(x: sparkle.x, y: bounds.height - crest - 1), size: size))
+        }
+        glintLayer.path = path
+    }
+
+    /// One glint: a four-pointed star, tips to the cardinal directions and
+    /// a deep notch between them, the shape light leaves on snow.
+    static func sparklePath(at centre: CGPoint, size: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        let notch = size * 0.3
+        for step in 0..<8 {
+            let radius = step % 2 == 0 ? size : notch
+            let angle = CGFloat(step) * .pi / 4 - .pi / 2
+            let point = CGPoint(x: centre.x + cos(angle) * radius,
+                                y: centre.y + sin(angle) * radius)
+            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        path.closeSubpath()
+        return path
     }
 
     /// The desktop changed: the bank leaves the ground at once, so the next
@@ -1007,7 +1079,11 @@ final class WeatherView: NSView {
         let bottom = bounds.height
         if weather != .beach { beachLayers.clear() }
         if weather != .halloween { halloweenLayers.clear() }
-        if weather != .snow { sleighLayers.clear() }
+        if weather != .snow {
+            sleighLayers.clear()
+            sparkles.removeAll()
+            glintLayer.path = nil
+        }
         // Only the snow settles on the roofs: every other weather takes the
         // layers down, whatever they held before the season turned.
         if weather == .snow {

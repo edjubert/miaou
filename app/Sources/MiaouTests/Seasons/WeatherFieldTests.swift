@@ -650,4 +650,16 @@ final class SnowTests: XCTestCase {
         view.weather = .snow
         XCTAssertTrue(sprites.allSatisfy { $0.superlayer == nil })
     }
+
+    /// A glint on the bank is a four-pointed star: tips to the cardinal
+    /// directions, a deep notch between them, nothing wider than its reach.
+    func testASparkleIsAFourPointedStar() {
+        let path = WeatherView.sparklePath(at: CGPoint(x: 100, y: 50), size: 4)
+        let box = path.boundingBoxOfPath
+        XCTAssertEqual(box.minX, 96, accuracy: 0.01)
+        XCTAssertEqual(box.maxX, 104, accuracy: 0.01)
+        XCTAssertEqual(box.minY, 46, accuracy: 0.01)
+        XCTAssertEqual(box.maxY, 54, accuracy: 0.01)
+        XCTAssertEqual(WeatherView.sparkleCap, 24)
+    }
 }
