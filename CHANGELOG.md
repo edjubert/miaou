@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-13
+
+### Added
+
+- **Snow on the windows**: what falls settles on the roofs of the other apps'
+  windows, winter and Christmas alike. A ledge keeps a fifth of the snow that
+  reaches it and the rest falls past; what stays piles no deeper than a hand's
+  width, sheds a small clump every few seconds, tapers down to the ends of every
+  edge and starts inside the window's rounded corners. The Stage Manager
+  thumbnails and the notch companion are kept out by geometry, which the window
+  server always reports, with or without the screen recording permission.
+- **Rain on the windows**: the April showers and the autumn rain hit the edges
+  of the other apps' windows instead of falling through them. A drop splashes
+  on the first ledge under it and is gone, and one the wind pushes across a
+  window's flank splashes on the side it crosses. The autumn leaves fall past
+  the roofs to the bed.
+- **Full-screen stand-down**: a display another app takes over, a video or a
+  whole app under its own custom full screen, hides the weather, the bank and
+  the cat on that display alone, frozen until the take over ends. A setting,
+  off by default, keeps the effects up over a full screen for whoever wants
+  the cat walking over a film.
+
+### Fixed
+
+- Fast rain no longer jumps across the screen on a late frame: whatever falls
+  advances by at most one frame's worth per tick, so a main-thread hiccup
+  slows the fall instead of teleporting it.
+- A blizzard no longer swallows the snow a moved window drops: the released
+  flakes ride in a headroom above the ambient particle cap, and the fall
+  thins back to its own quota as they land.
+
+
 ## [0.8.0] - 2026-12-12
 
 ### Added
