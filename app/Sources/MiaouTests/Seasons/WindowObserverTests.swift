@@ -73,4 +73,19 @@ final class WindowObserverTests: XCTestCase {
         XCTAssertFalse(WindowObserver.isStaged(beside, overlays: overlays))
         XCTAssertFalse(WindowObserver.isStaged(staged, overlays: []))
     }
+
+    /// A document window cannot hug the top edge of a display without
+    /// spanning it: the menu bar would swallow its title bar. What sits
+    /// there is an overlay, and a full-screen window still spans the
+    /// display, so it keeps its roof.
+    func testAWindowHuggingTheTopEdgeWithoutSpanningItIsAnOverlay() {
+        let tops = [(minY: CGFloat(0), width: CGFloat(1728))]
+        let notch = CGRect(x: 504, y: 0, width: 720, height: 620)
+        let fullscreen = CGRect(x: 0, y: 0, width: 1728, height: 1117)
+        let document = CGRect(x: 188, y: 41, width: 1352, height: 1068)
+        XCTAssertTrue(WindowObserver.isTopOverlay(notch, on: tops))
+        XCTAssertFalse(WindowObserver.isTopOverlay(fullscreen, on: tops))
+        XCTAssertFalse(WindowObserver.isTopOverlay(document, on: tops))
+        XCTAssertFalse(WindowObserver.isTopOverlay(notch, on: []))
+    }
 }

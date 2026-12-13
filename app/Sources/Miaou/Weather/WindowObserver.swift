@@ -84,12 +84,28 @@ final class WindowObserver {
     /// global coordinates. The desktop and the menu bar are excluded, and
     /// so is anything too small to carry anything on its roof: the window
     /// list is full of zero-size helper windows.
+    ///
+    /// Nothing here reads a window's title: macOS hides window names from a
+    /// process without the screen recording permission, and the exclusions
+    /// must hold without it. Both work on geometry and ownership, which the
+    /// window server always reports.
     static func read(excluding: (WindowSurface) -> Bool) -> [WindowSurface] {
         let ownPID = ProcessInfo.processInfo.processIdentifier
         // The window server measures from the top-left corner of the primary
         // display, AppKit from its bottom-left: one flip converts between
         // the two, across every display of the layout.
         let flip = CGDisplayBounds(CGMainDisplayID()).height
+        // The top edge of each display, in the window server's own
+        // coordinates, and the display's width: what tells an overlay that
+        // hugs the top of the screen from a window that merely stands there.
+        var displayCount: UInt32 = 0
+        CGGetActiveDisplayList(0, nil, &displayCount)
+        var displayIDs = [CGDirectDisplayID](repeating: 0, count: Int(displayCount))
+        CGGetActiveDisplayList(displayCount, &displayIDs, &displayCount)
+        let tops = displayIDs.map { id -> (minY: CGFloat, width: CGFloat) in
+            let bounds = CGDisplayBounds(id)
+            return (bounds.minY, bounds.width)
+        }
         guard let list = CGWindowListCopyWindowInfo(
             [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
         ) as? [[String: Any]] else { return [] }
@@ -106,20 +122,21 @@ final class WindowObserver {
                   let height = bounds["Height"] as? CGFloat,
                   width > 0, height > 0
             else { continue }
-            // Stage Manager pins a blocking overlay over each staged
-            // window: the staged thumbnails are scaled and tilted for show,
-            // so their reported frame is not a roof snow could sit on.
-            if info[kCGWindowOwnerName as String] as? String == "WindowManager",
-               info[kCGWindowName as String] as? String == "Gesture Blocking Overlay" {
-                overlays.append(CGRect(x: x, y: y, width: width, height: height))
+            let frame = CGRect(x: x, y: y, width: width, height: height)
+            // Stage Manager is run by the window manager itself: it pins a
+            // blocking window over each staged app, whatever that window is
+            // called. Anything it covers exactly is a tilted thumbnail, not
+            // a surface at the frame it reports.
+            if info[kCGWindowOwnerName as String] as? String == "WindowManager" {
+                overlays.append(frame)
                 continue
             }
-            let frame = CGRect(x: x, y: y, width: width, height: height)
             guard frame.width >= 20, frame.height >= 20 else { continue }
             candidates.append((info, frame, number))
         }
         for (info, frame, number) in candidates {
-            guard !Self.isStaged(frame, overlays: overlays) else { continue }
+            guard !Self.isStaged(frame, overlays: overlays),
+                  !Self.isTopOverlay(frame, on: tops) else { continue }
             let surface = WindowSurface(
                 id: CGWindowID(number),
                 frame: CGRect(x: frame.minX, y: flip - frame.maxY,
@@ -134,9 +151,21 @@ final class WindowObserver {
     }
 
     /// True when the window server covers this frame with a Stage Manager
-    /// blocking overlay: the window is a staged thumbnail, not a surface at
+    /// blocking window: the window is a staged thumbnail, not a surface at
     /// the frame it reports.
     static func isStaged(_ frame: CGRect, overlays: [CGRect]) -> Bool {
         overlays.contains(frame)
+    }
+
+    /// True when a window hugs the top edge of a display without spanning
+    /// it: a document window cannot sit there, the menu bar would swallow
+    /// its title bar. What sits there is an overlay, like the notch
+    /// companion, and snow on it would read as snow on the menu bar.
+    static func isTopOverlay(_ frame: CGRect,
+                             on tops: [(minY: CGFloat, width: CGFloat)]) -> Bool {
+        for top in tops where abs(frame.minY - top.minY) < 0.5 {
+            if frame.width < top.width * 0.9 { return true }
+        }
+        return false
     }
 }

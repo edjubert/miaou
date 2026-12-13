@@ -25,12 +25,11 @@ final class SnowController {
     private var previousTime: TimeInterval = 0
     /// The cat's frames at the last tick, to know whether it moved at all.
     private var lastFeet: [CGRect] = []
-    /// The other apps' windows, polled a few times per second. The notch
-    /// overlay is excluded by title: it is a companion, not a surface, and
-    /// snow on it would read as snow on the menu bar. The title needs the
-    /// screen recording permission; without it the notch simply keeps its
-    /// snow like any other window.
-    private let windows = WindowObserver(excludes: { $0.title == "Cadencr Notch" })
+    /// The other apps' windows, polled a few times per second. The staged
+    /// thumbnails and the overlays that hug the top of a screen are kept out
+    /// by geometry, not by title: window names only come with the screen
+    /// recording permission, and the exclusions must hold without it.
+    private let windows = WindowObserver()
     /// What the last poll saw standing, reused between two polls.
     private var surfaces: [WindowSurface] = []
 
