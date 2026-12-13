@@ -75,12 +75,13 @@ final class SeasonTests: XCTestCase {
         XCTAssertEqual(titles.count, Season.allCases.count)
     }
 
-    /// Only Christmas settles what falls on the roofs of the other apps'
-    /// windows today: the flag is what keeps the window detection agnostic,
-    /// so each season opts in on its own.
-    func testOnlyChristmasSettlesOnWindows() {
+    /// Winter, spring, autumn and Christmas settle what falls on the roofs
+    /// of the other apps' windows: the flag is what keeps the window
+    /// detection agnostic, so each season opts in on its own. The spring
+    /// showers and the summer beach do not, nothing of theirs settles.
+    func testTheSettlingSeasonsSettleOnWindows() {
         let settling = Season.allCases.filter { $0.effects.settlesOnWindows }
-        XCTAssertEqual(Set(settling), [.christmas])
+        XCTAssertEqual(Set(settling), [.winter, .spring, .autumn, .christmas])
     }
 
     /// The summer has its settings section, and it now wears its sunglasses:

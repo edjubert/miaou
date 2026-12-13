@@ -65,11 +65,14 @@ enum Season: String, CaseIterable, Identifiable {
     /// without pretending.
     var effects: SeasonEffects {
         switch self {
-        case .winter: return SeasonEffects(weather: .snow, accessory: .skiMask)
+        case .winter: return SeasonEffects(weather: .snow, accessory: .skiMask,
+                                            settlesOnWindows: true)
         case .aprilShowers: return SeasonEffects(weather: .rain, accessory: .umbrella)
-        case .spring: return SeasonEffects(weather: .petals, accessory: .flowers)
+        case .spring: return SeasonEffects(weather: .petals, accessory: .flowers,
+                                            settlesOnWindows: true)
         case .summer: return SeasonEffects(weather: .beach, accessory: .sunglasses)
-        case .autumn: return SeasonEffects(weather: .leaves, accessory: .none)
+        case .autumn: return SeasonEffects(weather: .leaves, accessory: .none,
+                                           settlesOnWindows: true)
         case .halloween: return SeasonEffects(weather: .halloween, accessory: .zombieCat)
         case .christmas: return SeasonEffects(weather: .snow, accessory: .santaHat,
                                               sleigh: true, settlesOnWindows: true)
