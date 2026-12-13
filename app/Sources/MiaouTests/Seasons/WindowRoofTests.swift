@@ -151,6 +151,24 @@ final class WindowRoofTests: XCTestCase {
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 })
     }
 
+    /// A roof bank tapers away at its ends: the outer columns hold nothing,
+    /// the ones before them proportionally less, and the crest comes down
+    /// in a slope instead of ending in a wall.
+    func testARoofBankTapersOffAtItsEnds() {
+        var field = WeatherField(weather: .snow)
+        run(&field, seconds: 90, size: screen, intensity: .blizzard,
+            roofs: [WeatherField.Roof(id: 1, x: 200, y: 100, width: 400)])
+        let drift = field.roofSnow[1]?.drift ?? []
+        guard drift.count > 40 else { return XCTFail("the roof built no bank") }
+        let middle = drift.max() ?? 0
+        XCTAssertGreaterThan(middle, 3, "the roof carries snow")
+        XCTAssertEqual(drift.first ?? 1, 0, "the outermost column holds nothing")
+        XCTAssertEqual(drift.last ?? 1, 0)
+        // And near the end it stays low, whatever fell there.
+        XCTAssertLessThan(drift[drift.count - 6], middle / 2)
+        XCTAssertLessThan(drift[5], middle / 2)
+    }
+
     /// The bank layer hangs on the window's top edge: the silhouette rises
     /// from the edge itself, never above or below it.
     func testARoofBankPathHangsOnTheWindowEdge() {

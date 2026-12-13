@@ -665,7 +665,10 @@ struct WeatherField {
     }
 
     /// Deposits one particle onto a roof's drift, spread over five columns
-    /// so the snow grows in soft piles instead of spikes.
+    /// so the snow grows in soft piles instead of spikes. Near the ends of
+    /// the roof, the drift is capped by its distance to the edge: the bank
+    /// tapers away in a gentle slope instead of standing square, the way
+    /// snow sloughs off the sides of a ledge.
     private mutating func buryOnRoof(_ particle: Particle, id: CGWindowID) {
         guard var snow = roofSnow[id] else { return }
         let index = min(snow.drift.count - 1,
@@ -675,10 +678,26 @@ struct WeatherField {
         for (offset, weight) in weights.enumerated() {
             let column = index + offset - 2
             guard snow.drift.indices.contains(column) else { continue }
-            snow.drift[column] = min(Self.roofCeiling(forColumn: column),
-                                     snow.drift[column] + mass * weight)
+            let grown = min(Self.roofCeiling(forColumn: column),
+                            snow.drift[column] + mass * weight)
+            snow.drift[column] = min(grown, Self.roofEdgeLimit(column: column,
+                                                                of: snow.drift.count))
         }
         roofSnow[id] = snow
+    }
+
+    /// How high the snow may stand this close to the end of a roof, in
+    /// points: half the distance to the edge, so the crest comes down over
+    /// a couple of dozen columns rather than dropping off a cliff.
+    static let roofEdgeSlope: CGFloat = 0.5
+
+    /// The height limit of one column, from how far it sits from the
+    /// nearest end of the roof: the outermost columns hold nothing, the
+    /// ones before them hold proportionally less.
+    static func roofEdgeLimit(column: Int, of columns: Int) -> CGFloat {
+        let fromLeft = CGFloat(column)
+        let fromRight = CGFloat(columns - 1 - column)
+        return min(fromLeft, fromRight) * columnWidth * roofEdgeSlope
     }
 
     /// The same slow thaw as the ground bank, for every roof.
