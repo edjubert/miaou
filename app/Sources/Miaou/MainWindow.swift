@@ -117,6 +117,7 @@ struct MainWindow: View {
     @AppStorage("snowEnabled") private var snowEnabled = false
     @AppStorage("snowIntensity") private var effectStep = EffectStep.default.rawValue
     @AppStorage("snowScreens") private var snowScreensRaw = DesktopPetScreenMode.primary.rawValue
+    @AppStorage("effectsOnFullScreen") private var effectsOnFullScreen = false
     @AppStorage("analyticsTab") private var analyticsTab: String = "daily"
     @AppStorage("language") private var languageRaw: String = "system"
     @AppStorage(UpdateChecker.automaticKey) private var checkForUpdates = true
@@ -713,6 +714,9 @@ struct MainWindow: View {
                     .pickerStyle(.segmented)
                     .id("snowScreens-\(languageRaw)")
                     .disabled(!snowEnabled)
+                    // The take over stand-down covers the cat as well: the
+                    // toggle sits with the effects, but it speaks for both.
+                    Toggle(L10n.t("season.fullscreen"), isOn: $effectsOnFullScreen)
                     Text(season.description)
                         .font(.caption)
                         .foregroundStyle(.secondary)

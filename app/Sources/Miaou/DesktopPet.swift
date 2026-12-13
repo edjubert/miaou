@@ -379,7 +379,8 @@ final class DesktopPetController {
             }
             if takenOver { detected.insert(id) }
         }
-        let covered = fullScreen.update(detected: detected, all: Set(companions.keys))
+        var covered = fullScreen.update(detected: detected, all: Set(companions.keys))
+        if SnowSettings.onFullScreen(defaults) { covered = [] }
 
         for (id, companion) in companions {
             let visible = !covered.contains(id)

@@ -80,6 +80,16 @@ final class SeasonTests: XCTestCase {
     /// the rest does nothing with what the detection sees. The flags keep
     /// the window detection agnostic: it always observes, each season
     /// decides on its own.
+    /// The decorations stand down on a display another app takes over by
+    /// default, and the setting lets them stay up instead.
+    func testTheEffectsStandDownOnAFullScreenByDefault() {
+        let suite = UserDefaults(suiteName: "miaou-tests-fullscreen")!
+        suite.removePersistentDomain(forName: "miaou-tests-fullscreen")
+        XCTAssertFalse(SnowSettings.onFullScreen(suite))
+        suite.set(true, forKey: "effectsOnFullScreen")
+        XCTAssertTrue(SnowSettings.onFullScreen(suite))
+    }
+
     func testWhichSeasonsUseTheWindows() {
         let settling = Season.allCases.filter { $0.effects.settlesOnWindows }
         XCTAssertEqual(Set(settling), [.winter, .christmas])

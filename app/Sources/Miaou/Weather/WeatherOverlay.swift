@@ -307,7 +307,7 @@ final class SnowController {
             guard let self, self.observesWindows else { return }
             self.panels.values.forEach { $0.updateRoofs(poll.standing) }
         }
-        let covered = fullScreenDisplayIDs()
+        let covered = SnowSettings.onFullScreen(defaults) ? [] : fullScreenDisplayIDs()
         // Submit both displays' layer updates in one Core Animation transaction.
         CATransaction.begin()
         for panel in panels.values {

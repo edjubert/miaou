@@ -82,6 +82,7 @@
 "season.accessoryToggle.aprilShowers" = "Hold the umbrella";
 "season.accessoryToggle.summer" = "Wear the sunglasses";
 "season.accessoryToggle.halloween" = "Be a zombie cat";
+"season.fullscreen" = "Keep the effects over a full screen";
 "season.intensity" = "Intensity";
 "season.intensity.1" = "Soft";
 "season.intensity.2" = "Light";

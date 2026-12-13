@@ -1267,4 +1267,11 @@ enum SnowSettings {
     static func screens(_ defaults: UserDefaults) -> DesktopPetScreenMode {
         DesktopPetScreenMode(rawValue: defaults.string(forKey: "snowScreens") ?? "") ?? .primary
     }
+
+    /// True when the effects stay up over a full-screen take over, the
+    /// weather and the cat alike. Off by default: a display another app
+    /// takes over reads as a film, and the decorations stand down on it.
+    static func onFullScreen(_ defaults: UserDefaults) -> Bool {
+        defaults.bool(forKey: "effectsOnFullScreen")
+    }
 }

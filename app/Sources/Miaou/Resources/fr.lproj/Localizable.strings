@@ -82,6 +82,7 @@
 "season.accessoryToggle.aprilShowers" = "Tenir le parapluie";
 "season.accessoryToggle.summer" = "Porter les lunettes de soleil";
 "season.accessoryToggle.halloween" = "Être un chat zombie";
+"season.fullscreen" = "Garder les effets par-dessus un plein écran";
 "season.intensity" = "Intensité";
 "season.intensity.1" = "Doux";
 "season.intensity.2" = "Léger";
