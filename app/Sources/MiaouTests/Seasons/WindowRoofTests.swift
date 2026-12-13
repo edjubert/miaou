@@ -153,11 +153,13 @@ final class WindowRoofTests: XCTestCase {
 
     /// The rain hits the roofs: a drop that reaches a window's edge
     /// splashes there and is gone, and nothing piles, on the windows or on
-    /// the ground.
+    /// the ground. The splash happens up at the roof, not only at the edge
+    /// of the screen.
     func testRainSplashesOnTheRoofsAndNeverPiles() {
         var field = WeatherField(weather: .rain)
         run(&field, seconds: 20, size: screen, roofs: [fullRoof()])
-        XCTAssertGreaterThan(field.motes, 0, "a drop that reaches a roof splashes")
+        let splashes = field.particles.filter { $0.kind == .mote && $0.y < 200 }
+        XCTAssertGreaterThan(splashes.count, 0, "a drop that reaches a roof splashes there")
         XCTAssertTrue(field.roofSnow.values.allSatisfy { $0.total < 0.1 })
         XCTAssertTrue(field.drift.allSatisfy { $0 == 0 })
     }
@@ -170,7 +172,8 @@ final class WindowRoofTests: XCTestCase {
         run(&field, seconds: 40, size: screen, intensity: .storm, roofs: [fullRoof()])
         XCTAssertTrue(field.roofSnow.values.allSatisfy { $0.total < 0.1 },
                       "no leaf settles on a roof")
-        XCTAssertGreaterThan(field.motes, 0, "but the drops splash on them")
+        let splashes = field.particles.filter { $0.kind == .mote && $0.y < 200 }
+        XCTAssertGreaterThan(splashes.count, 0, "but the drops splash on them")
     }
 
     /// A roof bank tapers away at its ends: the outer columns hold nothing,

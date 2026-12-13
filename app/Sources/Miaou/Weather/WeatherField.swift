@@ -924,12 +924,12 @@ struct WeatherField {
             }
             // A drop hits the roofs the way it hits the edge: it splashes
             // on the first ledge under it and is gone. The rain of the
-            // autumn falls among leaves, but a drop is a drop.
-            if particle.kind == .drop,
+            // autumn falls among leaves, but a drop is a drop, and the
+            // spring rain falls as plain streaks that are drops too.
+            if particle.kind == .drop || weather == .rain,
                let roof = roofUnder(particle),
                particle.y + particle.radius >= roof.top {
-                splash(at: CGPoint(x: particle.x, y: roof.top),
-                        drops: Self.groundSplashDrops, using: &random)
+                landings.append(CGPoint(x: particle.x, y: roof.top))
                 continue
             }
             // A particle that reaches the snow bank joins it. A drop has no bank
