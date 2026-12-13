@@ -550,8 +550,9 @@ private final class DesktopPetCompanion {
         }
         let scale = display.backingScaleFactor
         let ground = DesktopPetController.panelOffset(bottomOffset, decoration: decoration)
-        panel.setFrameOrigin(CGPoint(x: (motion.x * scale).rounded() / scale,
-                                     y: ((area.minY + ground + elevation) * scale).rounded() / scale))
+        let origin = CGPoint(x: (motion.x * scale).rounded() / scale,
+                             y: ((area.minY + ground + elevation) * scale).rounded() / scale)
+        if origin != panel.frame.origin { panel.setFrameOrigin(origin) }
         artwork.show(frame: frame, mirrored: motion.direction < 0,
                      colored: DesktopPetController.colored(mode: colorMode, live: live,
                                                            resting: motion.isResting),
@@ -560,7 +561,7 @@ private final class DesktopPetCompanion {
 
     func showSpeech(_ message: DesktopPetMessage?, glassTransparency: Double) {
         guard let message else {
-            speechPanel?.orderOut(nil)
+            if let speechPanel, speechPanel.isVisible { speechPanel.orderOut(nil) }
             return
         }
         let frame = DesktopPetSpeechView.frame(above: panel.frame, within: display.visibleFrame)
@@ -582,7 +583,7 @@ private final class DesktopPetCompanion {
             view.dotGap = metrics.gap
             view.backingScaleFactor = display.backingScaleFactor
         }
-        speechPanel?.setFrame(frame, display: false)
+        if let speechPanel, speechPanel.frame != frame { speechPanel.setFrame(frame, display: false) }
         speechView?.tailX = panel.frame.midX - frame.minX
         speechView?.show(message, glassTransparency: glassTransparency)
         if speechPanel?.isVisible == false { speechPanel?.orderFrontRegardless() }

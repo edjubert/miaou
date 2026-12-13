@@ -82,6 +82,35 @@ final class SessionActivityTests: XCTestCase {
         XCTAssertFalse(activity.applying(to: report).sessions[0].isActive)
     }
 
+    func testActivityPollPublishesSessionChangesButNotLockAge() throws {
+        let ghost = session()
+        let report = dashboard([ghost])
+        let olderLock = ActiveSessionReport(id: ghost.id, ageMs: ghost.ageMs + 2_000,
+                                            activityToken: ghost.activityToken)
+        var activity = SessionActivity()
+        activity.record(ActivityReport(generatedAtMs: 101, active: [olderLock]))
+        XCTAssertNil(activity.dashboardIfActivityChanged(report))
+        XCTAssertEqual(activity.latest?.active, [olderLock])
+
+        var renamed = olderLock
+        renamed.title = "New title"
+        renamed.titleSource = "manual"
+        activity.record(ActivityReport(generatedAtMs: 102, active: [renamed]))
+        let afterRename = try XCTUnwrap(activity.dashboardIfActivityChanged(report))
+        XCTAssertEqual(afterRename.active, [renamed])
+
+        var resumed = renamed
+        resumed.activityToken = "lease:turn-2"
+        activity.record(ActivityReport(generatedAtMs: 103, active: [resumed]))
+        let afterResume = try XCTUnwrap(activity.dashboardIfActivityChanged(afterRename))
+        XCTAssertEqual(afterResume.active, [resumed])
+
+        activity.record(ActivityReport(generatedAtMs: 104, active: []))
+        let ended = try XCTUnwrap(activity.dashboardIfActivityChanged(afterResume))
+        XCTAssertTrue(ended.active.isEmpty)
+        XCTAssertFalse(ended.sessions[0].isActive)
+    }
+
     func testForceIdleUpdatesTheWidgetAndPersistsWhileTheSessionIsAbsent() {
         let ghost = session()
         let report = dashboard([ghost])

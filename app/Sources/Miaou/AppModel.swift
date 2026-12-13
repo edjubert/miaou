@@ -87,6 +87,7 @@ final class AppModel: ObservableObject {
     private var activity = SessionActivity(forcedIdleTokens:
         UserDefaults.standard.dictionary(forKey: "forcedIdleSessions") as? [String: String] ?? [:])
     private let widgetPublisher = MiaouWidgetPublisher()
+    private let widgetWrites = DispatchQueue(label: "miaou.widget-writes", qos: .utility)
 
     /// Watcher on Vibe's active-session lock directory, so a session
     /// starting or stopping refreshes the icon immediately instead of
@@ -146,14 +147,13 @@ final class AppModel: ObservableObject {
                 switch result {
                 case .success(let report):
                     self.recordActivity(report)
-                    guard let dashboard = self.dashboard else { return }
-                    let updated = self.activity.applying(to: dashboard)
-                    if updated != dashboard {
-                        self.dashboard = updated
-                        self.publishWidget()
-                    }
+                    guard let dashboard = self.dashboard,
+                          let updated = self.activity.dashboardIfActivityChanged(dashboard) else { return }
+                    self.dashboard = updated
+                    self.publishWidget()
                 case .failure(let error):
-                    self.lastError = Self.describe(error)
+                    let message = Self.describe(error)
+                    if self.lastError != message { self.lastError = message }
                 }
             }
         }
@@ -196,8 +196,12 @@ final class AppModel: ObservableObject {
 
     func publishWidget() {
         guard let dashboard else { return }
-        widgetPublisher.publish(dashboard,
-                                language: UserDefaults.standard.string(forKey: "language") ?? "system")
+        let language = UserDefaults.standard.string(forKey: "language") ?? "system"
+        // Keep writes and timeline reload decisions ordered without making
+        // the main run loop wait for the shared container's filesystem.
+        widgetWrites.async { [widgetPublisher] in
+            widgetPublisher.publish(dashboard, language: language)
+        }
     }
 
     /// Short label in the menu bar for the selected display mode.

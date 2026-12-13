@@ -142,15 +142,38 @@ struct SessionActivity {
     }
 
     func applying(to dashboard: DashboardReport) -> DashboardReport {
-        var updated = dashboard
+        applying(visibleSessions(in: dashboard), to: dashboard)
+    }
+
+    func dashboardIfActivityChanged(_ dashboard: DashboardReport) -> DashboardReport? {
+        let active = visibleSessions(in: dashboard)
+        // The lock age increases on every status poll. Only changes a user
+        // can see or act on should publish the dashboard again.
+        guard !active.elementsEqual(dashboard.active, by: {
+            $0.id == $1.id && $0.title == $1.title && $0.titleSource == $1.titleSource
+                && $0.activityToken == $1.activityToken
+        }) else { return nil }
+        return applying(active, to: dashboard)
+    }
+
+    private func visibleSessions(in dashboard: DashboardReport) -> [ActiveSessionReport] {
+        let sessions: [ActiveSessionReport]
         if let latest, latest.generatedAtMs >= dashboard.generatedAtMs {
-            updated.active = latest.active
+            sessions = latest.active
+        } else {
+            sessions = dashboard.active
         }
-        updated.active.removeAll { session in
-            guard let token = session.activityToken else { return false }
-            return forcedIdleTokens[session.id] == token
+        guard !forcedIdleTokens.isEmpty else { return sessions }
+        return sessions.filter { session in
+            guard let token = session.activityToken else { return true }
+            return forcedIdleTokens[session.id] != token
         }
-        let ids = Set(updated.active.map(\.id))
+    }
+
+    private func applying(_ active: [ActiveSessionReport], to dashboard: DashboardReport) -> DashboardReport {
+        var updated = dashboard
+        updated.active = active
+        let ids = Set(active.map(\.id))
         for index in updated.sessions.indices {
             updated.sessions[index].active = ids.contains(updated.sessions[index].sessionId)
         }
