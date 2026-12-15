@@ -856,13 +856,24 @@ struct MainWindow: View {
                 .foregroundStyle(.secondary)
             lastCheckLine
         case .done(.available(_, let release)):
-            HStack(spacing: 8) {
-                Text(L10n.t("update.available", release.version))
-                    .font(.caption)
-                Button(L10n.t("update.download")) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text(L10n.t("update.available", release.version))
+                        .font(.caption)
+                    Button(L10n.t("update.install")) { updates.installUpdate() }
+                        .font(.caption)
+                        .disabled(updates.install.isRunning)
+                    if updates.install.isRunning {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                }
+                installStatus(release)
+                Button(L10n.t("update.release_page")) {
                     NSWorkspace.shared.open(release.url)
                 }
-                .font(.caption)
+                .buttonStyle(.link)
+                .font(.caption2)
             }
             lastCheckLine
         case .done(.unknown(let installed)):
@@ -873,6 +884,23 @@ struct MainWindow: View {
             Text(L10n.t("update.failed", failureText(failure)))
                 .font(.caption)
                 .foregroundStyle(.red)
+        }
+    }
+
+    /// Only a running or failed install needs a word here: the button and
+    /// the version line say the rest.
+    @ViewBuilder private func installStatus(_ release: UpdateRelease) -> some View {
+        switch updates.install {
+        case .running:
+            Text(L10n.t("update.installing", release.version))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        case .failed(let failure):
+            Text(L10n.t("update.install.failed", failure.message))
+                .font(.caption2)
+                .foregroundStyle(.red)
+        case .idle:
+            EmptyView()
         }
     }
 

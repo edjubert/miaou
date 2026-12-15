@@ -74,11 +74,23 @@ at most once a day. This is the app's only outbound request: one
 unauthenticated GET of public data, no credentials and no usage data.
 
 **Settings → Updates** (Mises à jour) turns the automatic check off, checks
-on demand and shows the last check time. When a newer release exists, the
-menu window announces it above the footer, and both places open the GitHub
-release page: Miaou does not update itself. A failed attempt is not recorded,
-so the next launch retries instead of waiting a day. Builds with no version
-to compare (`swift run` reports `dev`) skip the check.
+on demand and shows the last check time. A failed check is not recorded, so
+the next launch retries instead of waiting a day. Builds with no version to
+compare (`swift run` reports `dev`) skip the check.
+
+When a newer release exists, the menu window announces it above the footer and
+both places offer **Install the update**. One click downloads the release
+archive in the background, checks it against the release's `SHA256SUMS`, and
+verifies the signature of the extracted bundle before anything is replaced.
+The swap itself runs after the app quits, from a small script: the previous
+`Miaou.app` is moved aside, the new one copied in, and the app reopened, with
+the old bundle restored if the copy fails. What the script did lands in
+`~/Library/Logs/Miaou/update.log`.
+
+Miaou only replaces itself from a bundle it may rewrite: `~/Applications` or
+an equivalent writable folder. Running from `swift run`, a disk image, a
+read-only folder or a quarantined translocation path falls back to the
+release page, which stays one click away in both places.
 
 ## Desktop cat (experimental)
 

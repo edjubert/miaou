@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Combine
 
@@ -7,8 +8,11 @@ struct UpdateRelease: Equatable {
     let tag: String
     /// Tag without its "v", e.g. "0.7.0": what the UI shows.
     let version: String
-    /// Release page, opened by the download action.
+    /// Release page, opened when the app cannot replace itself.
     let url: URL
+    /// The app archive published with the release. Nil when the release
+    /// carries none: the UI falls back to the release page.
+    var archiveURL: URL? = nil
 }
 
 /// Conclusion of one check. The installed version travels with it so the
@@ -82,9 +86,15 @@ enum UpdateFeed {
 
     /// Decode `GET /repos/edjubert/miaou/releases/latest`.
     static func release(fromJSON data: Data) throws -> UpdateRelease {
+        struct Asset: Decodable {
+            let name: String
+            let browserDownloadUrl: String
+        }
         struct Payload: Decodable {
             let tagName: String
             let htmlUrl: String?
+            /// Releases published by hand may carry no asset at all.
+            let assets: [Asset]?
         }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
@@ -93,9 +103,16 @@ enum UpdateFeed {
               let page = payload.htmlUrl.flatMap(URL.init(string:)) else {
             throw UpdateFailure.malformedPayload
         }
+        let version = UpdateCheck.displayVersion(payload.tagName)
+        let assets = payload.assets ?? []
+        // The archive named for this version first: a release that also
+        // keeps an older one around must not hand it over.
+        let archive = assets.first { $0.name == UpdateCheck.appArchiveName(version: version) }
+            ?? assets.first { UpdateCheck.isAppArchive($0.name) }
         return UpdateRelease(tag: payload.tagName,
-                             version: UpdateCheck.displayVersion(payload.tagName),
-                             url: page)
+                             version: version,
+                             url: page,
+                             archiveURL: archive.flatMap { URL(string: $0.browserDownloadUrl) })
     }
 }
 
@@ -112,6 +129,18 @@ enum UpdateCheck {
             text.removeFirst()
         }
         return text
+    }
+
+    /// "Miaou-0.9.2-macos-arm64.zip": the name `make app` gives the archive
+    /// published with a release.
+    static func appArchiveName(version: String) -> String {
+        "Miaou-\(version)-macos-arm64.zip"
+    }
+
+    /// Any app archive, whatever version its name carries: the bundle
+    /// inside is checked against the release before it is installed.
+    static func isAppArchive(_ name: String) -> Bool {
+        name.hasPrefix("Miaou-") && name.hasSuffix("-macos-arm64.zip")
     }
 
     /// Installed version from the bundle plist, stamped by `make app` from
@@ -148,6 +177,17 @@ final class UpdateChecker: ObservableObject {
         case failed(UpdateFailure)
     }
 
+    /// Where the one-click install stands: nothing, working, or what went
+    /// wrong. A finished install never comes back, the app quits and
+    /// relaunches instead.
+    enum Install: Equatable {
+        case idle
+        case running
+        case failed(UpdateInstallFailure)
+
+        var isRunning: Bool { self == .running }
+    }
+
     /// User defaults key shared with the settings toggle.
     static let automaticKey = "checkForUpdates"
 
@@ -155,18 +195,28 @@ final class UpdateChecker: ObservableObject {
     /// Last check that produced a comparison, persisted across launches
     /// so an automatic check does not run on every start.
     @Published private(set) var lastCheck: Date?
+    @Published private(set) var install: Install = .idle
 
     private let defaults: UserDefaults
     private let installedVersion: () -> String
+    private let terminate: () -> Void
+    private let installer: (UpdateRelease,
+                            @escaping (Result<Void, UpdateInstallFailure>) -> Void) -> Void
 
     private enum Keys {
         static let lastCheck = "lastUpdateCheck"
     }
 
     init(defaults: UserDefaults = .standard,
-         installedVersion: @escaping () -> String = { UpdateCheck.installedVersion() }) {
+         installedVersion: @escaping () -> String = { UpdateCheck.installedVersion() },
+         terminate: @escaping () -> Void = { NSApplication.shared.terminate(nil) },
+         install: @escaping (UpdateRelease,
+                             @escaping (Result<Void, UpdateInstallFailure>) -> Void) -> Void
+             = { release, completion in UpdateInstaller.install(release: release, completion: completion) }) {
         self.defaults = defaults
         self.installedVersion = installedVersion
+        self.terminate = terminate
+        self.installer = install
         self.lastCheck = defaults.object(forKey: Keys.lastCheck) as? Date
     }
 
@@ -176,6 +226,43 @@ final class UpdateChecker: ObservableObject {
     var available: UpdateRelease? {
         if case .done(.available(_, let release)) = state { return release }
         return nil
+    }
+
+    /// One click from the settings or the menu: the archive comes down in
+    /// the background, then the app replaces itself and relaunches.
+    func installUpdate() {
+        guard let release = available else { return }
+        runInstall(release)
+    }
+
+    /// Split from `installUpdate` so a test can run the state machine
+    /// without a check in front of it.
+    func runInstall(_ release: UpdateRelease) {
+        guard !install.isRunning else { return }
+        install = .running
+        installer(release) { [weak self] result in
+            self?.onMain {
+                guard let self else { return }
+                switch result {
+                case .success:
+                    // The state stays running: the app is about to quit and
+                    // the script takes over from there.
+                    self.terminate()
+                case .failure(let failure):
+                    self.install = .failed(failure)
+                }
+            }
+        }
+    }
+
+    /// Network callbacks arrive off the main thread, a synchronous test
+    /// completion arrives on it.
+    private func onMain(_ work: @escaping () -> Void) {
+        if Thread.isMainThread {
+            work()
+        } else {
+            DispatchQueue.main.async(execute: work)
+        }
     }
 
     /// Automatic checks are opt-out and off in development builds, which

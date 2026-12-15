@@ -199,14 +199,26 @@
 "update.checking" = "Vérification…";
 "update.up_to_date" = "Miaou %@ est à jour.";
 "update.available" = "Version %@ disponible.";
-"update.download" = "Télécharger";
+"update.install" = "Installer la mise à jour";
+"update.install.panel" = "Installer %@";
+"update.installing" = "Installation de Miaou %@…";
+"update.install.failed" = "Échec de la mise à jour : %@";
+"update.release_page" = "Page de la version";
+"update.install.failure.no_archive" = "cette version n'a pas d'archive de l'app";
+"update.install.failure.download" = "téléchargement : %@";
+"update.install.failure.checksum" = "le téléchargement ne correspond pas à sa somme de contrôle";
+"update.install.failure.unpack" = "archive : %@";
+"update.install.failure.bundle" = "l'archive ne contient pas Miaou";
+"update.install.failure.signature" = "signature : %@";
+"update.install.failure.not_replaceable" = "Miaou ne peut pas se remplacer dans %@";
+"update.install.failure.script" = "installateur : %@";
 "update.dev" = "Version de développement (%@) : rien à comparer.";
 "update.last_check" = "Dernière vérification : %@";
 "update.never" = "Jamais vérifié.";
 "update.failed" = "Vérification impossible : %@";
 "update.failure.http" = "GitHub a répondu HTTP %d.";
 "update.failure.payload" = "Réponse inattendue de GitHub.";
-"update.footnote" = "Une requête vers l'API publique des versions GitHub. Aucun identifiant, aucune donnée d'usage.";
+"update.footnote" = "Une requête vers l'API publique des versions GitHub, puis l'archive de la version quand vous demandez la mise à jour. Aucun identifiant, aucune donnée d'usage.";
 
 /* Desktop widget */
 "widget.description" = "Coût du mois, budget et activité locale de Mistral Vibe.";

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **One-click update**: the update banner now installs what it announces.
+  One click downloads the release archive in the background, checks it
+  against the release's `SHA256SUMS` and against the signature of the
+  extracted bundle, then replaces `Miaou.app` and relaunches once the app
+  quits. The previous bundle comes back if the copy fails, and
+  `~/Library/Logs/Miaou/update.log` says what happened. A build that cannot
+  rewrite its own bundle (`swift run`, a disk image, a read-only folder)
+  falls back to the release page.
+
 ## [0.10.0] - 2026-12-21
 
 ### Added

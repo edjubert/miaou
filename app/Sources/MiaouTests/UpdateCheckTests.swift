@@ -138,4 +138,51 @@ final class UpdateCheckTests: XCTestCase {
         XCTAssertEqual(checker.state, .done(.unknown(installed: "dev")))
         XCTAssertFalse(checker.isChecking)
     }
+
+    // MARK: - Installing
+
+    private func makeChecker(terminate: @escaping () -> Void = {},
+                             install: @escaping (UpdateRelease,
+                                                 @escaping (Result<Void, UpdateInstallFailure>) -> Void) -> Void)
+        -> UpdateChecker {
+        UpdateChecker(defaults: defaults, installedVersion: { "0.6.9" },
+                      terminate: terminate, install: install)
+    }
+
+    func testInstallFetchesTheArchiveThenRelaunches() {
+        var asked: UpdateRelease?
+        var terminated = false
+        let checker = makeChecker(terminate: { terminated = true },
+                                  install: { release, completion in
+                                      asked = release
+                                      completion(.success(()))
+                                  })
+        checker.runInstall(release())
+        XCTAssertEqual(asked, release())
+        XCTAssertTrue(terminated)
+        XCTAssertEqual(checker.install, .running)
+    }
+
+    func testAnInstallFailureIsKeptForTheUI() {
+        let checker = makeChecker(install: { _, completion in completion(.failure(.checksum)) })
+        checker.runInstall(release())
+        XCTAssertEqual(checker.install, .failed(.checksum))
+    }
+
+    func testASecondClickDoesNotStartASecondInstall() {
+        var calls = 0
+        let checker = makeChecker(install: { _, _ in calls += 1 })
+        checker.runInstall(release())
+        checker.runInstall(release())
+        XCTAssertEqual(calls, 1)
+        XCTAssertEqual(checker.install, .running)
+    }
+
+    func testInstallUpdateWaitsForAnAvailableRelease() {
+        var calls = 0
+        let checker = makeChecker(install: { _, _ in calls += 1 })
+        checker.installUpdate()
+        XCTAssertEqual(calls, 0)
+        XCTAssertEqual(checker.install, .idle)
+    }
 }

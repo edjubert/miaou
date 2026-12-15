@@ -311,12 +311,32 @@ struct MenuContent: View {
                 .font(.caption)
             }
             if let release = updates.available {
-                Button {
-                    NSWorkspace.shared.open(release.url)
-                } label: {
-                    Label(L10n.t("update.available", release.version), systemImage: "arrow.down.circle")
+                switch updates.install {
+                case .running:
+                    HStack(spacing: 6) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text(L10n.t("update.installing", release.version))
+                    }
+                    .font(.caption)
+                case .failed(let failure):
+                    Text(L10n.t("update.install.failed", failure.message))
+                        .font(.caption2)
+                        .foregroundStyle(.red)
+                    Button(L10n.t("update.release_page")) {
+                        NSWorkspace.shared.open(release.url)
+                    }
+                    .buttonStyle(.link)
+                    .font(.caption2)
+                case .idle:
+                    Button {
+                        updates.installUpdate()
+                    } label: {
+                        Label(L10n.t("update.install.panel", release.version),
+                              systemImage: "arrow.down.circle")
+                    }
+                    .font(.caption)
                 }
-                .font(.caption)
             }
             Divider()
             HStack {
