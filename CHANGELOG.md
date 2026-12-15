@@ -16,6 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   model, the exact split of a day on hover, and a table with requests,
   tokens, cost and share, switchable between requests and tokens.
 
+### Fixed
+
+- The weather no longer stays frozen after a screen wake. Pausing the overlay
+  on screen sleep leaves its windows showing their last frame, and the wake
+  notification was the only way back to a running driver: when it did not
+  arrive, nothing moved again until the app was relaunched. The overlay now
+  checks that frames keep landing and arms the driver again, never while the
+  display is asleep. Relaunching Miaou restores a frozen overlay meanwhile.
+
 ## [0.9.0] - 2026-12-13
 
 ### Added

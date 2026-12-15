@@ -23,6 +23,10 @@ final class SnowController {
     /// App Nap throttles the display link to nothing, which freezes the snow.
     private var activity: NSObjectProtocol?
     private var previousTime: TimeInterval = 0
+    /// Time of the last frame, to notice a driver that stopped delivering.
+    private var lastTick = ProcessInfo.processInfo.systemUptime
+    /// Checks that the overlay is still driven, whatever the notifications did.
+    private var driverWatchdog: Timer?
     /// The cat's frames at the last tick, to know whether it moved at all.
     private var lastFeet: [CGRect] = []
     /// The other apps' windows, polled a few times per second. The staged
@@ -82,11 +86,20 @@ final class SnowController {
         .receive(on: RunLoop.main)
         .sink { [weak self] _ in self?.applySpaceChange() }
         .store(in: &observations)
+        // Sleep and wake notifications are the only path back to a running
+        // driver, and one that never arrives leaves the panels showing their
+        // last frame: weather that stays frozen for good. Do not rely on them.
+        driverWatchdog = Timer.scheduledTimer(withTimeInterval: Self.driverCheckInterval,
+                                              repeats: true) { [weak self] _ in
+            self?.verifyDriver()
+        }
         updateSettings()
     }
 
     func stop() {
         removePanels()
+        driverWatchdog?.invalidate()
+        driverWatchdog = nil
         observations.removeAll()
     }
 
@@ -231,6 +244,33 @@ final class SnowController {
         updateSettings()
     }
 
+    /// Re-arm the driver when no frame landed for longer than a link gets to
+    /// prove itself, so a missed wake notification cannot freeze the weather.
+    private func verifyDriver() {
+        guard !panels.isEmpty else { return }
+        // A sleeping display is meant to have no driver at all.
+        let awake = panels.keys.contains { CGDisplayIsAsleep($0) == 0 }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard Self.driverIsStalled(lastTick: lastTick, now: now,
+                                   screensAwake: awake, hasPanels: true) else { return }
+        if displayLink != nil {
+            fallBackToTimer()
+            return
+        }
+        // A timer that exists but no longer fires.
+        timer?.invalidate()
+        timer = nil
+        previousTime = now
+        resumeDriver()
+    }
+
+    /// Whether frames stopped while the overlay is still on screen and the
+    /// display is awake.
+    static func driverIsStalled(lastTick: TimeInterval, now: TimeInterval,
+                                screensAwake: Bool, hasPanels: Bool) -> Bool {
+        hasPanels && screensAwake && now - lastTick > driverStallDelay
+    }
+
     /// No frame from the display link: keep the snow moving on a timer, and
     /// try the link again later rather than downgrading for good.
     private func fallBackToTimer() {
@@ -286,10 +326,16 @@ final class SnowController {
     /// long to wait before trying again.
     static let linkWatchdogDelay: TimeInterval = 1.5
     static let linkRetryInterval: TimeInterval = 15
+    /// How long without a frame counts as a stalled driver, and how often the
+    /// overlay checks that it is still driven. The check must not race with
+    /// `linkWatchdogDelay`.
+    static let driverStallDelay: TimeInterval = 3
+    static let driverCheckInterval: TimeInterval = 2
 
     private func tick() {
         guard !panels.isEmpty else { return }
         let now = ProcessInfo.processInfo.systemUptime
+        lastTick = now
         // Cap catch-up after a late frame so fast rain does not jump
         // across the screen when the main thread resumes.
         let elapsed = min(max(now - previousTime, 0), 1 / 30)
