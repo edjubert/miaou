@@ -4,14 +4,21 @@ import Combine
 enum DesktopPetScreenMode: String, CaseIterable {
     case primary
     case builtIn = "built-in"
-    case both
+    case all
 
     var label: String {
         switch self {
         case .primary: return L10n.t("desktopPet.screen.primary")
         case .builtIn: return L10n.t("desktopPet.screen.builtIn")
-        case .both: return L10n.t("desktopPet.screen.both")
+        case .all: return L10n.t("desktopPet.screen.all")
         }
+    }
+
+    /// Reads the stored choice. The picker wrote `both` before the option
+    /// grew to every display: it keeps its multi-screen meaning.
+    static func stored(_ raw: String?) -> DesktopPetScreenMode {
+        guard let raw, !raw.isEmpty else { return .primary }
+        return Self(rawValue: raw) ?? (raw == "both" ? .all : .primary)
     }
 
     func displays(from available: [DesktopPetDisplay],
@@ -23,7 +30,7 @@ enum DesktopPetScreenMode: String, CaseIterable {
         switch self {
         case .primary: return [primary]
         case .builtIn: return [builtIn]
-        case .both: return primary.id == builtIn.id ? [primary] : [primary, builtIn]
+        case .all: return available
         }
     }
 }
@@ -304,9 +311,7 @@ final class DesktopPetController {
         let selectedSize = DesktopPetSize(
             rawValue: defaults.string(forKey: "desktopPetSize") ?? ""
         ) ?? .medium
-        let mode = DesktopPetScreenMode(
-            rawValue: defaults.string(forKey: "desktopPetScreens") ?? ""
-        ) ?? .primary
+        let mode = DesktopPetScreenMode.stored(defaults.string(forKey: "desktopPetScreens"))
         // NSScreen.main follows keyboard focus; CGMainDisplayID identifies
         // the primary display chosen in macOS display settings.
         let displays = mode.displays(from: DesktopPetDisplay.available, primaryID: CGMainDisplayID())

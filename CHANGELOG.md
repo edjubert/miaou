@@ -16,6 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   model, the exact split of a day on hover, and a table with requests,
   tokens, cost and share, switchable between requests and tokens.
 
+### Changed
+
+- **Every screen**: the screen option of the desktop cat and of the seasonal
+  effects widens from Both to All. All puts one companion and one overlay on
+  every connected display, in the order the system reports them, and a
+  display plugged in later joins on its own. A stored Both keeps its
+  multi-screen choice.
+
 ## [0.9.0] - 2026-12-13
 
 ### Added
