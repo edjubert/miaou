@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Per-model breakdown**: the new `miaou models` command and the
+  dashboard's `models` / `daily_models` fields report usage per model,
+  merging the alias, canonical and versioned names of the same model. The
+  app gains a **Modèles** tab: a 30-day grid of stacked squares colored by
+  model, the exact split of a day on hover, and a table with requests,
+  tokens, cost and share, switchable between requests and tokens.
+
 ## [0.7.1] - 2026-12-09
 
 ### Fixed

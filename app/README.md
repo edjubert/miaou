@@ -315,7 +315,13 @@ Milestone 2: menu bar app consuming the single `miaou dashboard`
 JSON endpoint. Bar shows the envelope percentage (tokens fallback) plus a
 live-session dot; the window shows budget progress, today's usage, a
 14-day token sparkline (Swift Charts), top-5 projects and quick commands.
-Usage refreshes every 60 s and on menu open. Running tasks are checked every
+The window's fourth tab, **Modèles**, breaks the last 30 days down per
+model: a grid of stacked squares colored by model (the busiest day fills
+the column), the exact split of a day on hover, and a table with requests,
+tokens, cost and share. A segmented picker switches the grid between
+requests and tokens. Colors cover the five biggest models of the period;
+the rest merges into a gray "Autres (n)" row. Usage refreshes every 60 s
+and on menu open. Running tasks are checked every
 two seconds through `miaou status --json`, including ACP tasks whose lock
 files remain present between prompts. The CLI binary is looked up in
 the app bundle first (embedded by `make app`), then `~/.cargo/bin` and

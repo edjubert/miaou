@@ -68,6 +68,7 @@ miaou today                # today's totals
 miaou daily [--days N]     # per-day breakdown
 miaou monthly [--months N] # per-month breakdown (each month starts at zero)
 miaou projects             # per-project breakdown (session cwd basename)
+miaou models [--days N]    # per-model breakdown (alias and canonical names merged)
 miaou plan                 # plan type from Vibe's whoami cache
 miaou budget [--init]      # month-to-date usage vs plan budget
 miaou sessions             # per-session breakdown
@@ -96,6 +97,29 @@ journal compaction and session pruning.
 With no price declared for the model, the cost column shows `-` and tokens
 remain the source of truth. Plan-based usage (e.g. Vibe Pro) is not billed per
 token anyway.
+
+## Per-model breakdown
+
+`miaou models` totals each model over the selected period. A completion can
+be labelled three ways: the alias active at the time (`Le Chonk`), the
+canonical name (`mistral-large-4`) or the versioned name Vibe's runtime state
+reports (`mistral-large-4-0-3`). All three land in one bucket, resolved
+through Vibe's `[[models]]` declarations and grouped by canonical name.
+
+- Vibe declares one entry per provider, so the same model served through the
+  plan and through the API is one row. Cost stays exact: each completion is
+  priced with its own entry before aggregation.
+- A label matching no declaration falls back to a normalized form of itself
+  (`GLM-5.3` and `glm-5-3` share a bucket); the raw label is kept for display.
+- Completions with no recoverable model aggregate under `unknown`; the app
+  localizes that bucket as "Unattributed".
+- The display label is the shortest declared alias that is not the name
+  itself, so the local provider aliases do not rename a model.
+
+`miaou dashboard --json` carries the same data: `models` (period totals) and
+`daily_models` (one entry per day, biggest consumer first, empty days kept).
+Both use a rolling 30-day window, unlike the rest of the dashboard which
+resets with the plan month.
 
 ## Plan information
 
