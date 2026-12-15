@@ -96,7 +96,7 @@
 "desktopPet.screen" = "Écran";
 "desktopPet.screen.primary" = "Principal";
 "desktopPet.screen.builtIn" = "Intégré";
-"desktopPet.screen.both" = "Les deux";
+"desktopPet.screen.all" = "Tous";
 "desktopPet.size" = "Taille";
 "desktopPet.pet" = "Chat";
 /* Snow */

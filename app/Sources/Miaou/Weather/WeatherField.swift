@@ -1265,7 +1265,7 @@ enum SnowSettings {
     }
 
     static func screens(_ defaults: UserDefaults) -> DesktopPetScreenMode {
-        DesktopPetScreenMode(rawValue: defaults.string(forKey: "snowScreens") ?? "") ?? .primary
+        DesktopPetScreenMode.stored(defaults.string(forKey: "snowScreens"))
     }
 
     /// True when the effects stay up over a full-screen take over, the

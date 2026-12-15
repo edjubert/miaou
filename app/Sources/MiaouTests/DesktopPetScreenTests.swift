@@ -53,28 +53,45 @@ final class DesktopPetScreenTests: XCTestCase {
         XCTAssertNotEqual(external.visibleFrame.minY, external.frame.minY)
     }
 
-    func testBothIncludesOnlyPrimaryAndBuiltIn() {
-        XCTAssertEqual(DesktopPetScreenMode.both.displays(
+    func testAllTakesEveryDisplayInTheSystemOrder() {
+        XCTAssertEqual(DesktopPetScreenMode.all.displays(
             from: [otherExternal, builtIn, external], primaryID: external.id
+        ).map(\.id), [otherExternal.id, builtIn.id, external.id])
+    }
+
+    func testAllNeverRepeatsADisplay() {
+        XCTAssertEqual(DesktopPetScreenMode.all.displays(
+            from: [external, builtIn], primaryID: builtIn.id
         ).map(\.id), [external.id, builtIn.id])
     }
 
-    func testBothDoesNotDuplicateAnIntegratedPrimaryDisplay() {
-        XCTAssertEqual(DesktopPetScreenMode.both.displays(
-            from: [external, builtIn], primaryID: builtIn.id
-        ).map(\.id), [builtIn.id])
-    }
-
     func testUnavailableBuiltInFallsBackToPrimaryWithoutDuplicatingIt() {
-        for mode in DesktopPetScreenMode.allCases {
+        for mode in [DesktopPetScreenMode.primary, .builtIn] {
             XCTAssertEqual(mode.displays(
                 from: [otherExternal, external], primaryID: external.id
             ).map(\.id), [external.id])
         }
     }
 
+    func testAllKeepsEveryDisplayWhenThereIsNoBuiltIn() {
+        XCTAssertEqual(DesktopPetScreenMode.all.displays(
+            from: [otherExternal, external], primaryID: external.id
+        ).map(\.id), [otherExternal.id, external.id])
+    }
+
+    func testStoredChoicesKeepTheFormerBothValueOnEveryScreen() {
+        XCTAssertEqual(DesktopPetScreenMode.stored("all"), .all)
+        XCTAssertEqual(DesktopPetScreenMode.stored("built-in"), .builtIn)
+        XCTAssertEqual(DesktopPetScreenMode.stored("primary"), .primary)
+        // What the picker wrote before the option widened to every display.
+        XCTAssertEqual(DesktopPetScreenMode.stored("both"), .all)
+        XCTAssertEqual(DesktopPetScreenMode.stored("bogus"), .primary)
+        XCTAssertEqual(DesktopPetScreenMode.stored(""), .primary)
+        XCTAssertEqual(DesktopPetScreenMode.stored(nil), .primary)
+    }
+
     func testDisconnectingAndReconnectingDisplaysResolvesTheSamePreference() {
-        let mode = DesktopPetScreenMode.both
+        let mode = DesktopPetScreenMode.all
         XCTAssertEqual(mode.displays(from: [external, builtIn], primaryID: external.id)
             .map(\.id), [external.id, builtIn.id])
         XCTAssertEqual(mode.displays(from: [builtIn], primaryID: builtIn.id)
@@ -82,7 +99,7 @@ final class DesktopPetScreenTests: XCTestCase {
         XCTAssertEqual(mode.displays(from: [external, builtIn], primaryID: external.id)
             .map(\.id), [external.id, builtIn.id])
         XCTAssertEqual(mode.displays(from: [external, builtIn], primaryID: builtIn.id)
-            .map(\.id), [builtIn.id])
+            .map(\.id), [external.id, builtIn.id])
     }
 
     func testScreenTransitionsHandleAnEmptyOrTemporarilyMissingPrimary() {

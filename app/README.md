@@ -88,14 +88,13 @@ gray and asleep along the bottom of the selected screen. It stays visible when t
 main window closes, and clicks pass through it.
 
 **Screen** offers **Primary** (the macOS primary display, default), **Built-in**
-(the Mac's integrated display), and **Both**. Both shows one companion on each
-of those displays; if they are the same display, only one cat appears.
-When the built-in display is unavailable, the cat falls back to the primary
-display. Selection applies live and persists across launches. Connecting,
-disconnecting or rearranging displays updates the companions automatically.
-Each cat has its own path, direction and random resting pauses. With both
-displays selected, initial positions and directions are chosen independently.
-Hovering one cat does not affect the other. Speech
+(the Mac's integrated display), and **All**, which puts one companion on every
+connected display. When the built-in display is unavailable, the cat falls back
+to the primary display. Selection applies live and persists across launches.
+Connecting, disconnecting or rearranging displays updates the companions
+automatically. Each cat has its own path, direction and random resting pauses.
+With several displays selected, initial positions and directions are chosen
+independently. Hovering one cat does not affect the other. Speech
 bubbles appear together on the selected displays for the same five seconds.
 
 **Size** offers S (140 points wide), M (200 points) and L (280 points).
@@ -204,7 +203,7 @@ Enable **Settings → Season → Show the season's effect across the screen**. O
 click-through window per selected screen draws the snowfall above the other
 apps: nothing takes focus, no click is intercepted, and the menu bar, the Dock
 and the system UI keep working. **Screen** offers the same Primary, Built-in and
-Both choices as the desktop cat.
+All choices as the desktop cat.
 
 **Intensity** runs from 1 to 5, after CadencR's season mode: 1 is a handful of
 flakes, 3 the reference snowfall, 5 a wind-driven blizzard. Each step adds
