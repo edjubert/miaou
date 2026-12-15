@@ -1,6 +1,7 @@
 //! Aggregation of usage events.
 
 use crate::dates::{local_ym, local_ymd};
+use crate::models::ModelIdentity;
 use crate::{SessionUsage, UsageEvent};
 use chrono::{DateTime, Local, TimeZone};
 
@@ -192,6 +193,99 @@ pub struct SessionRow {
     pub started_ms: Option<u64>,
     #[serde(flatten)]
     pub totals: Totals,
+}
+
+/// One model's consumption over a set of events.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ModelRow {
+    /// Grouping key, shared by every spelling of the same model.
+    pub key: String,
+    /// Display label: Vibe's alias when the config declares the model,
+    /// else the label the journal held. Empty when no model was recorded.
+    pub label: String,
+    #[serde(flatten)]
+    pub totals: Totals,
+}
+
+/// One day of per-model consumption, for the model heatmap.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct DayModelsRow {
+    pub day: String,
+    /// Biggest consumer first; empty for a day without usage.
+    pub models: Vec<ModelRow>,
+}
+
+/// Accumulator keyed by model identity.
+#[derive(Default)]
+struct ModelRows {
+    rows: std::collections::HashMap<String, ModelRow>,
+}
+
+impl ModelRows {
+    fn add(&mut self, event: &UsageEvent, identity: &ModelIdentity) {
+        let row = self.rows.entry(identity.key.clone()).or_insert_with(|| ModelRow {
+            key: identity.key.clone(),
+            label: identity.label.clone(),
+            totals: Totals::default(),
+        });
+        row.totals.add_event(event);
+    }
+
+    /// Biggest consumer first, then by requests, then by key so the order
+    /// never depends on the hash map.
+    fn sorted(self) -> Vec<ModelRow> {
+        let mut rows: Vec<ModelRow> = self.rows.into_values().collect();
+        rows.sort_by(|a, b| {
+            b.totals
+                .total_tokens
+                .cmp(&a.totals.total_tokens)
+                .then_with(|| b.totals.requests.cmp(&a.totals.requests))
+                .then_with(|| a.key.cmp(&b.key))
+        });
+        rows
+    }
+}
+
+/// Per-model totals, biggest first. `identity` maps a journal label to its
+/// bucket (see `models::identity`), so the alias, canonical and versioned
+/// names of one model share a row.
+pub fn aggregate_by_model(
+    sessions: &[SessionUsage],
+    identity: impl Fn(Option<&str>) -> ModelIdentity,
+) -> Vec<ModelRow> {
+    let mut rows = ModelRows::default();
+    for event in sessions.iter().flat_map(|s| &s.events) {
+        rows.add(event, &identity(event.model.as_deref()));
+    }
+    rows.sorted()
+}
+
+/// Per-day per-model totals over an explicit day axis (oldest first). Days
+/// without usage come back with an empty model list, so the caller always
+/// gets one row per requested day and can draw a continuous grid.
+pub fn aggregate_daily_by_model(
+    sessions: &[SessionUsage],
+    days: &[String],
+    identity: impl Fn(Option<&str>) -> ModelIdentity,
+) -> Vec<DayModelsRow> {
+    let wanted: std::collections::HashSet<&str> = days.iter().map(String::as_str).collect();
+    let mut by_day: std::collections::BTreeMap<String, ModelRows> = Default::default();
+    for event in sessions.iter().flat_map(|s| &s.events) {
+        let day = local_ymd(event.timestamp_ms);
+        if !wanted.contains(day.as_str()) {
+            continue;
+        }
+        by_day
+            .entry(day)
+            .or_default()
+            .add(event, &identity(event.model.as_deref()));
+    }
+    days.iter()
+        .map(|day| DayModelsRow {
+            day: day.clone(),
+            models: by_day.remove(day).map(ModelRows::sorted).unwrap_or_default(),
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -432,5 +526,80 @@ mod tests {
         assert_eq!(rows[0].title.as_deref(), Some("My title"));
         assert_eq!(rows[0].title_source.as_deref(), Some("manual"));
         assert!(!rows[0].active);
+    }
+
+    /// Two labels of one model, plus an unlabelled completion.
+    fn model_event(ts: u64, model: Option<&str>, input: u64, cost: f64) -> UsageEvent {
+        UsageEvent {
+            model: model.map(str::to_owned),
+            estimated_cost: Some(cost),
+            ..event(ts, input, 0)
+        }
+    }
+
+    fn identity(raw: Option<&str>) -> ModelIdentity {
+        match raw {
+            Some("Le Chonk") | Some("mistral-large-4") => ModelIdentity {
+                key: "le-chonk".into(),
+                label: "Le Chonk".into(),
+            },
+            Some(other) => ModelIdentity { key: other.into(), label: other.into() },
+            None => ModelIdentity { key: "unknown".into(), label: String::new() },
+        }
+    }
+
+    #[test]
+    fn model_rows_group_every_spelling_and_sort_by_tokens() {
+        let s = session(
+            "s",
+            Some("/p"),
+            0,
+            vec![
+                model_event(0, Some("Le Chonk"), 100, 1.0),
+                model_event(0, Some("mistral-large-4"), 300, 2.0),
+                model_event(0, Some("GLM-5.3"), 50, 0.5),
+                model_event(0, None, 10, 0.25),
+            ],
+        );
+        let rows = aggregate_by_model(&[s], identity);
+        assert_eq!(rows.len(), 3);
+        // Biggest consumer first: the two Le Chonk labels merged.
+        assert_eq!(rows[0].key, "le-chonk");
+        assert_eq!(rows[0].label, "Le Chonk");
+        assert_eq!(rows[0].totals.requests, 2);
+        assert_eq!(rows[0].totals.total_tokens, 400);
+        assert!((rows[0].totals.cost_usd.unwrap() - 3.0).abs() < 1e-9);
+        assert_eq!(rows[1].key, "GLM-5.3");
+        // Unattributed usage keeps an empty label: the UI localizes it.
+        assert_eq!(rows[2].key, "unknown");
+        assert_eq!(rows[2].label, "");
+        assert_eq!(rows[2].totals.requests, 1);
+    }
+
+    #[test]
+    fn daily_model_rows_follow_the_day_axis() {
+        let today = local_ymd(0); // epoch: a real date, used as the axis day
+        let s = session(
+            "s",
+            Some("/p"),
+            0,
+            vec![
+                model_event(0, Some("Le Chonk"), 100, 1.0),
+                model_event(0, Some("GLM-5.3"), 20, 0.2),
+                // Outside the requested axis: must not appear.
+                model_event(86_400_000, Some("GLM-5.3"), 999, 9.0),
+            ],
+        );
+        let days = vec![today.clone(), "1999-01-01".to_string()];
+        let rows = aggregate_daily_by_model(&[s], &days, identity);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].day, today);
+        assert_eq!(rows[0].models.len(), 2);
+        assert_eq!(rows[0].models[0].key, "le-chonk");
+        assert_eq!(rows[0].models[0].totals.total_tokens, 100);
+        assert_eq!(rows[0].models[1].key, "GLM-5.3");
+        // A day without usage keeps its slot with an empty stack.
+        assert_eq!(rows[1].day, "1999-01-01");
+        assert!(rows[1].models.is_empty());
     }
 }
