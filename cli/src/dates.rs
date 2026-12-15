@@ -44,6 +44,26 @@ pub fn local_ym(ms: u64) -> String {
         .unwrap_or_default()
 }
 
+/// Local dates of the last `days` days, oldest first, ending with the day of
+/// `now_ms`. Used as the axis of the rolling windows (the model heatmap).
+pub fn last_days(now_ms: u64, days: usize) -> Vec<String> {
+    let Some(today) = chrono::Local::now()
+        .timezone()
+        .timestamp_millis_opt(now_ms as i64)
+        .single()
+        .map(|d| d.date_naive())
+    else {
+        return Vec::new();
+    };
+    (0..days)
+        .rev()
+        .filter_map(|back| {
+            let day = today.checked_sub_days(chrono::Days::new(back as u64))?;
+            Some(day.format("%Y-%m-%d").to_string())
+        })
+        .collect()
+}
+
 /// UTC calendar month of an epoch-ms timestamp, `YYYY-MM`. The Mistral
 /// Console reports usage in UTC.
 pub fn utc_ym(ms: u64) -> String {
@@ -122,6 +142,20 @@ mod tests {
         assert_eq!(local_ymd(ms), "2026-09-28");
         assert_eq!(local_ymd(ms + 86_400_000 - 1), "2026-09-28");
         assert_eq!(local_time(ms), "2026-09-28 00:00:00");
+    }
+
+    #[test]
+    fn last_days_is_a_contiguous_axis_ending_today() {
+        let ms = start_of("2026-09-28") + 12 * 3_600_000;
+        let days = last_days(ms, 30);
+        assert_eq!(days.len(), 30);
+        assert_eq!(days[29], "2026-09-28");
+        assert_eq!(days[0], "2026-08-30");
+        // Oldest first, one day apart, no gap and no duplicate.
+        for pair in days.windows(2) {
+            assert_eq!(parse_local_date_end(&pair[0]), parse_local_date_start(&pair[1]));
+        }
+        assert!(last_days(ms, 0).is_empty());
     }
 
     #[test]

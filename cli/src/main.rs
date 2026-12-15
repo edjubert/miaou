@@ -77,6 +77,12 @@ enum Command {
     },
     /// Per-project breakdown.
     Projects,
+    /// Per-model breakdown (alias, canonical and versioned names merged).
+    Models {
+        /// Number of recent days to show (default: all).
+        #[arg(long)]
+        days: Option<usize>,
+    },
     /// Combined JSON snapshot for menu bar / bar widget consumers.
     Dashboard,
     /// Running tasks only, without scanning usage history.
@@ -171,6 +177,8 @@ fn main() {
         sessions.retain(|s| !s.events.is_empty());
         sessions
     };
+    // One bucket per model, whatever label the journal recorded.
+    let model_identity = |raw: Option<&str>| miaou::models::identity(raw, &vibe_config);
 
     match cli.command {
         Command::Status => {
@@ -309,6 +317,23 @@ fn main() {
             );
 
             let daily = miaou::aggregate_daily(&sessions);
+            // Per-model views cover a rolling 30-day window instead of the
+            // plan month: a month-long heatmap would start empty every
+            // month. Totals and grid share that window, so the legend
+            // always explains every square.
+            let window_days = miaou::dates::last_days(now_ms, 30);
+            let window_start = window_days
+                .first()
+                .and_then(|day| miaou::dates::parse_local_date_start(day))
+                .unwrap_or(0);
+            let mut recent = all_sessions.clone();
+            for session in &mut recent {
+                session.events.retain(|e| e.timestamp_ms >= window_start);
+            }
+            recent.retain(|s| !s.events.is_empty());
+            let models = miaou::aggregate_by_model(&recent, &model_identity);
+            let daily_models =
+                miaou::aggregate_daily_by_model(&recent, &window_days, &model_identity);
             // Full monthly history in the dashboard; only the current month
             // row is floored to the anchored month-to-date figure.
             let mut monthly = miaou::aggregate_monthly(&all_sessions);
@@ -349,6 +374,8 @@ fn main() {
                     "budget": budget,
                     "anchor": anchor,
                     "daily": daily,
+                    "daily_models": daily_models,
+                    "models": models,
                     "monthly": monthly,
                     "projects": projects,
                     "sessions": session_rows,
@@ -629,6 +656,49 @@ fn main() {
                 println!("{:<w$} sessions  requests     input   cached    output     total      cost  remote  worktree", "project");
                 for row in &rows {
                     print_project_row(row, w, &currency);
+                }
+            }
+        }
+        Command::Models { days } => {
+            let mut sessions = render();
+            if let Some(n) = days {
+                let axis = miaou::dates::last_days(now_ms(), n);
+                let start = axis
+                    .first()
+                    .and_then(|day| miaou::dates::parse_local_date_start(day))
+                    .unwrap_or(0);
+                for session in &mut sessions {
+                    session.events.retain(|e| e.timestamp_ms >= start);
+                }
+                sessions.retain(|s| !s.events.is_empty());
+            }
+            let rows = miaou::aggregate_by_model(&sessions, &model_identity);
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&rows).unwrap());
+            } else {
+                let w = rows.iter().map(model_label).map(str::len).max().unwrap_or(0).max(5);
+                let grand: u64 = rows.iter().map(|r| r.totals.total_tokens).sum();
+                println!(
+                    "{:<w$} {:>8} {:>9} {:>8} {:>8} {:>9} {:>10} {:>6}",
+                    "model", "requests", "input", "cached", "output", "total", "cost", "share"
+                );
+                for row in &rows {
+                    let share = if grand == 0 {
+                        0.0
+                    } else {
+                        row.totals.total_tokens as f64 / grand as f64 * 100.0
+                    };
+                    println!(
+                        "{:<w$} {:>8} {:>9} {:>8} {:>8} {:>9} {:>10} {:>5.1}%",
+                        model_label(row),
+                        row.totals.requests,
+                        row.totals.input_tokens,
+                        row.totals.cached_input_tokens,
+                        row.totals.output_tokens,
+                        row.totals.total_tokens,
+                        cost_str(row.totals.cost_usd, &currency),
+                        share,
+                    );
                 }
             }
         }
@@ -972,4 +1042,9 @@ fn project_key_width(header_len: usize, rows: &[miaou::ProjectRow]) -> usize {
 
 fn cost_str(cost: Option<f64>, currency: &str) -> String {
     cost.map(|c| format!("{c:.4} {currency}")).unwrap_or_else(|| "-".to_string())
+}
+
+/// Display label of a model row: older completions carry no model.
+fn model_label(row: &miaou::ModelRow) -> &str {
+    if row.label.is_empty() { "unknown" } else { &row.label }
 }

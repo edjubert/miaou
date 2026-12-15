@@ -262,6 +262,7 @@ struct MainWindow: View {
                 Text(L10n.t("tab.daily")).tag("daily")
                 Text(L10n.t("tab.monthly")).tag("monthly")
                 Text(L10n.t("tab.sessions")).tag("sessions")
+                Text(L10n.t("tab.models")).tag("models")
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -273,6 +274,8 @@ struct MainWindow: View {
                     monthlyTable(dashboard)
                 case "sessions":
                     sessionsTable(dashboard)
+                case "models":
+                    ModelsTabView(dashboard: dashboard)
                 default:
                     ScrollView {
                         DailyChartView(days: dashboard.daily.suffix(14), height: 260)

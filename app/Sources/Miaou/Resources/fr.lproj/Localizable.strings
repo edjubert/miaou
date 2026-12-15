@@ -16,6 +16,7 @@
 "metric.active" = "Sessions actives";
 "metric.active.sub" = "en cours";
 "metric.projects.sub" = "%@ tokens ce mois-ci";
+"col.model" = "Modèle";
 "col.month" = "Mois";
 "col.session" = "Session";
 "col.project" = "Projet";
@@ -149,6 +150,14 @@
 "tab.daily" = "Jours";
 "tab.monthly" = "Mois";
 "tab.sessions" = "Sessions";
+"tab.models" = "Modèles";
+"models.chart.title" = "Part par modèle sur les 30 derniers jours";
+"models.metric.requests" = "Requêtes";
+"models.metric.tokens" = "Tokens";
+"models.other" = "Autres (%d)";
+"models.unknown" = "Non attribué";
+"models.empty" = "Aucune consommation à détailler pour l'instant.";
+"models.day.empty" = "Aucune consommation";
 "projects.headline" = "Projets (part des tokens du mois)";
 "row.req_tok" = "%d req, %@ tok";
 

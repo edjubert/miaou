@@ -16,6 +16,7 @@
 "metric.active" = "Active sessions";
 "metric.active.sub" = "running now";
 "metric.projects.sub" = "%@ tokens this month";
+"col.model" = "Model";
 "col.month" = "Month";
 "col.session" = "Session";
 "col.project" = "Project";
@@ -149,6 +150,14 @@
 "tab.daily" = "Days";
 "tab.monthly" = "Months";
 "tab.sessions" = "Sessions";
+"tab.models" = "Models";
+"models.chart.title" = "Share per model over the last 30 days";
+"models.metric.requests" = "Requests";
+"models.metric.tokens" = "Tokens";
+"models.other" = "Other (%d)";
+"models.unknown" = "Unattributed";
+"models.empty" = "No usage to break down yet.";
+"models.day.empty" = "No usage";
 "projects.headline" = "Projects (share of month tokens)";
 "row.req_tok" = "%d req, %@ tok";
 

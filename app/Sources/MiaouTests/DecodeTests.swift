@@ -119,6 +119,43 @@ final class DecodeTests: XCTestCase {
         XCTAssertNil(report.activeModel)
     }
 
+    /// Per-model fields arrive with the CLI that reports them: labels, the
+    /// per-day grid, and rows that carry no cost estimate.
+    func testDashboardDecodesPerModelFields() throws {
+        var withModels = sample
+        withModels["models"] = [[
+            "key": "mistral-large-4", "label": "Le Chonk", "requests": 12,
+            "input_tokens": 1200, "output_tokens": 30,
+            "cached_input_tokens": 1100, "total_tokens": 1230,
+            "cost_usd": 0.4,
+        ] as [String: Any]]
+        withModels["daily_models"] = [[
+            "day": "2026-09-28",
+            "models": [[
+                "key": "mistral-large-4", "label": "Le Chonk", "requests": 2,
+                "input_tokens": 200, "output_tokens": 5,
+                "cached_input_tokens": 150, "total_tokens": 205,
+            ] as [String: Any]],
+        ] as [String: Any]]
+        let data = try JSONSerialization.data(withJSONObject: withModels)
+        let report = try decoder.decode(DashboardReport.self, from: data)
+        XCTAssertEqual(report.modelRows.map(\.key), ["mistral-large-4"])
+        XCTAssertEqual(report.modelRows[0].label, "Le Chonk")
+        XCTAssertEqual(report.modelRows[0].totalTokens, 1230)
+        XCTAssertEqual(report.modelRows[0].costUsd, 0.4)
+        XCTAssertEqual(report.modelDays.count, 1)
+        XCTAssertEqual(report.modelDays[0].models[0].requests, 2)
+        XCTAssertNil(report.modelDays[0].models[0].costUsd)
+    }
+
+    /// An older CLI does not emit the model fields: the views stay empty.
+    func testDashboardDecodesWithoutModelFields() throws {
+        let data = try JSONSerialization.data(withJSONObject: sample)
+        let report = try decoder.decode(DashboardReport.self, from: data)
+        XCTAssertTrue(report.modelRows.isEmpty)
+        XCTAssertTrue(report.modelDays.isEmpty)
+    }
+
     func testEffectiveUsdRespectsOverageFlag() throws {
         let withOverage = BudgetReport(monthlyUsd: 255.0, overageUsd: 50.0,
                                       overageAllowed: true, monthlyTokens: nil)

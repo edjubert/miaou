@@ -29,6 +29,31 @@ struct PeriodRow: Codable, Equatable, Identifiable {
     var worktrees: [String]? = nil
 }
 
+/// One model's usage over the dashboard's rolling window. `label` is the
+/// alias Vibe declares for the model, empty when the CLI could not
+/// attribute the completions.
+struct ModelRowReport: Codable, Equatable, Identifiable {
+    let key: String
+    let label: String
+    let requests: Int
+    let inputTokens: Int
+    let outputTokens: Int
+    let cachedInputTokens: Int
+    let totalTokens: Int
+    let costUsd: Double?
+
+    var id: String { key }
+}
+
+/// One day of per-model usage, for the model heatmap.
+struct DayModelsReport: Codable, Equatable, Identifiable {
+    let day: String
+    /// Biggest consumer first; empty for a day without usage.
+    let models: [ModelRowReport]
+
+    var id: String { day }
+}
+
 struct SessionRow: Codable, Equatable, Identifiable {
     let sessionId: String
     let shortId: String
@@ -220,6 +245,13 @@ struct DashboardReport: Codable, Equatable {
     let projects: [PeriodRow]
     var sessions: [SessionRow]
     var active: [ActiveSessionReport]
+    /// Per-model totals and per-day grid, over the same rolling 30-day
+    /// window. Nil when the CLI is too old to report them.
+    var models: [ModelRowReport]? = nil
+    var dailyModels: [DayModelsReport]? = nil
+
+    var modelRows: [ModelRowReport] { models ?? [] }
+    var modelDays: [DayModelsReport] { dailyModels ?? [] }
 
     var liveSessions: [ActiveSessionReport] {
         // The CLI checks the held lease and the explicit turn state.
