@@ -16,6 +16,7 @@
 "metric.active" = "Active sessions";
 "metric.active.sub" = "running now";
 "metric.projects.sub" = "%@ tokens this month";
+"col.model" = "Model";
 "col.month" = "Month";
 "col.session" = "Session";
 "col.project" = "Project";
