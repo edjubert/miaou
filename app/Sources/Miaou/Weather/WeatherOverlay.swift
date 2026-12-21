@@ -359,7 +359,8 @@ final class SnowController {
         for panel in panels.values {
             let events = panel.pointerEvents(to: pointer)
             panel.tick(elapsed: elapsed,
-                       obstacles: (moved ? panel.localFrames(feet) : []) + events.stroke,
+                       obstacles: moved ? panel.localFrames(feet) : [],
+                       pointerObstacles: events.stroke,
                        touch: events.touch,
                        visible: !covered.contains(panel.display.id))
         }
@@ -395,6 +396,8 @@ private final class SnowPanel: NSPanel {
         snowView = WeatherView(frame: CGRect(origin: .zero, size: display.frame.size),
                             intensity: intensity, weather: weather, bedHeight: bedHeight)
         snowView.sleighOnSpaceChange = sleigh
+        snowView.statsScale = SnowStats.scale(for: display.id,
+                                              frameWidthPoints: Double(display.frame.width))
         super.init(contentRect: display.frame, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
         identifier = NSUserInterfaceItemIdentifier("miaou-snow-\(display.id)")
@@ -429,6 +432,8 @@ private final class SnowPanel: NSPanel {
         snowView.weather = weather
         snowView.bedHeight = bedHeight
         snowView.sleighOnSpaceChange = sleigh
+        snowView.statsScale = SnowStats.scale(for: display.id,
+                                              frameWidthPoints: Double(display.frame.width))
         guard frame != display.frame else { return }
         setFrame(display.frame, display: false)
         snowView.frame = CGRect(origin: .zero, size: display.frame.size)
@@ -501,8 +506,8 @@ private final class SnowPanel: NSPanel {
     /// over ends.
     private var stoodDown = false
 
-    func tick(elapsed: TimeInterval, obstacles: [CGRect], touch: CGPoint?,
-              visible: Bool) {
+    func tick(elapsed: TimeInterval, obstacles: [CGRect], pointerObstacles: [CGRect],
+              touch: CGPoint?, visible: Bool) {
         if !visible {
             if !stoodDown {
                 stoodDown = true
@@ -518,6 +523,7 @@ private final class SnowPanel: NSPanel {
             orderFrontRegardless()
         }
         snowView.obstacles = obstacles
+        snowView.pointerObstacles = pointerObstacles
         snowView.pointerTouch = touch
         snowView.advance(by: CGFloat(elapsed))
     }
@@ -539,6 +545,14 @@ final class WeatherView: NSView {
     }
     /// Footprints the snow is cleared from, in view coordinates: the cat.
     var obstacles: [CGRect] = []
+    /// The stroke the pointer drew since the last frame, in view
+    /// coordinates. Kept apart from the cat's footprints so the counters
+    /// know who cleared what.
+    var pointerObstacles: [CGRect] = []
+    /// Real meters one point of bank is worth on this screen, calibrated on
+    /// the display's physical width by the panel that owns the view. The
+    /// fallback reads one point as one millimeter.
+    var statsScale: Double = SnowStats.fallbackMetersPerPoint
     /// Window edges in view coordinates, for snow banks and rain impacts.
     var roofs: [WeatherField.Roof] = []
     /// Where the pointer touched the ground since the last frame, in view
@@ -759,6 +773,10 @@ final class WeatherView: NSView {
     private var particleLayers: [CALayer] = []
     private var rippleLayers: [CALayer] = []
     private var sinceBankUpdate: CGFloat = 1
+    /// Seconds between two flushes of the snow counters to the store: the
+    /// field counts every frame, the store is written far less often.
+    private static let statsFlushInterval: CGFloat = 2
+    private var sinceStatsFlush: CGFloat = 0
 
     init(frame: CGRect, intensity: EffectStep, weather: Weather = .snow,
          bedHeight: CGFloat = WeatherField.deepestDrift) {
@@ -825,6 +843,15 @@ final class WeatherView: NSView {
 
     required init?(coder: NSCoder) { return nil }
 
+    /// A panel that closes takes its uncounted snow with it: persist what
+    /// the field accumulated since the last flush.
+    deinit { flushStats() }
+
+    /// Writes what the field counted since the last flush to the store.
+    private func flushStats() {
+        SnowStatsStore.shared.add(field.collectStats(), scale: statsScale)
+    }
+
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { return false }
 
@@ -849,6 +876,7 @@ final class WeatherView: NSView {
 
     /// Throws the particles away and starts the new weather on a clean field.
     private func reset() {
+        flushStats()
         field = WeatherField(weather: weather, bedHeight: bedHeight)
         for sprite in particleLayers { sprite.removeFromSuperlayer() }
         particleLayers.removeAll()
@@ -871,7 +899,13 @@ final class WeatherView: NSView {
         }
         pointerTouch = nil
         field.advance(by: elapsed, size: bounds.size, intensity: intensity,
-                      obstacles: obstacles, roofs: roofs, using: &random)
+                      obstacles: obstacles, pointerObstacles: pointerObstacles,
+                      roofs: roofs, using: &random)
+        sinceStatsFlush += elapsed
+        if sinceStatsFlush >= Self.statsFlushInterval {
+            sinceStatsFlush = 0
+            flushStats()
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         syncParticleLayers()

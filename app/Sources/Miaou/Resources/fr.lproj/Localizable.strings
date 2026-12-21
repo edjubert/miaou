@@ -105,6 +105,12 @@
 "desktopPet.pet" = "Chat";
 /* Snow */
 "snow.headline" = "Neige";
+"snow.stats.cat" = "Déneigé par le chat";
+"snow.stats.pointer" = "Déneigé par la souris";
+"snow.stats.auto" = "Nettoyage automatique";
+"snow.stats.auto.hint" = "La fonte, les changements de bureau et le traîneau du Père Noël comptent dans le nettoyage automatique.";
+"snow.stats.fallen" = "Neige tombée";
+"snow.stats.reset" = "Réinitialiser les compteurs";
 /* Seasons */
 
 "desktopPet.speech" = "Afficher le dernier message dans une bulle";

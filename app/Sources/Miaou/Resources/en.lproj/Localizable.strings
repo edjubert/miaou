@@ -105,6 +105,12 @@
 "desktopPet.pet" = "Pet";
 /* Snow */
 "snow.headline" = "Snow";
+"snow.stats.cat" = "Plowed by the cat";
+"snow.stats.pointer" = "Plowed by the pointer";
+"snow.stats.auto" = "Automatic clearing";
+"snow.stats.auto.hint" = "The thaw, desktop switches and Santa's sleigh count as automatic clearing.";
+"snow.stats.fallen" = "Snow fallen";
+"snow.stats.reset" = "Reset the counters";
 /* Seasons */
 
 "desktopPet.speech" = "Show the last message in a speech bubble";

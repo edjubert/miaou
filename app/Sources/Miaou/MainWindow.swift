@@ -118,6 +118,14 @@ struct MainWindow: View {
     @AppStorage("snowIntensity") private var effectStep = EffectStep.default.rawValue
     @AppStorage("snowScreens") private var snowScreensRaw = DesktopPetScreenMode.primary.rawValue
     @AppStorage("effectsOnFullScreen") private var effectsOnFullScreen = false
+    // The snow counters, in real units as each screen converted them.
+    // State fed by the store, not @AppStorage: the store writes a file and
+    // posts its own notification, so the animation loop never touches
+    // UserDefaults.
+    @State private var snowStatCatMeters = 0.0
+    @State private var snowStatPointerMeters = 0.0
+    @State private var snowStatAutoMeters = 0.0
+    @State private var snowStatFallenCm = 0.0
     @AppStorage("analyticsTab") private var analyticsTab: String = "daily"
     @AppStorage("language") private var languageRaw: String = "system"
     @AppStorage(UpdateChecker.automaticKey) private var checkForUpdates = true
@@ -208,7 +216,13 @@ struct MainWindow: View {
         }
         .frame(minWidth: 560, minHeight: 480)
         .background(MainWindowMarker())
-        .onAppear { model.refresh() }
+        .onAppear {
+            model.refresh()
+            reloadSnowStats()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: SnowStatsStore.didChange)) { _ in
+            reloadSnowStats()
+        }
         .onChange(of: languageRaw) { _ in model.publishWidget() }
     }
 
@@ -721,6 +735,25 @@ struct MainWindow: View {
                     Text(season.description)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    // The counters only speak about snow: the other seasons
+                    // keep their section to themselves.
+                    if season.effects.weather == .snow {
+                        snowStatRow(L10n.t("snow.stats.cat"),
+                                    value: snowStatCatMeters, unit: "m")
+                        snowStatRow(L10n.t("snow.stats.pointer"),
+                                    value: snowStatPointerMeters, unit: "m")
+                        snowStatRow(L10n.t("snow.stats.auto"),
+                                    value: snowStatAutoMeters, unit: "m")
+                        snowStatRow(L10n.t("snow.stats.fallen"),
+                                    value: snowStatFallenCm, unit: "cm", decimals: 1)
+                        Button(L10n.t("snow.stats.reset")) {
+                            SnowStatsStore.shared.reset()
+                        }
+                        .font(.caption)
+                        Text(L10n.t("snow.stats.auto.hint"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             Section(L10n.t("update.headline")) {
@@ -749,6 +782,31 @@ struct MainWindow: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// Pulls the counters from the store into the state, on appear and on
+    /// every store notification.
+    private func reloadSnowStats() {
+        let totals = SnowStatsStore.shared.totals
+        snowStatCatMeters = totals.catMeters
+        snowStatPointerMeters = totals.pointerMeters
+        snowStatAutoMeters = totals.autoMeters
+        snowStatFallenCm = totals.fallenCm
+    }
+
+    /// One snow counter row: the label on the left, the value and its unit
+    /// on the right, in the same shape as the slider headers above.
+    private func snowStatRow(_ label: String, value: Double, unit: String,
+                             decimals: Int = 2) -> some View {
+        HStack {
+            Text(label)
+            Spacer()
+            Text(value,
+                 format: .number.precision(.fractionLength(decimals...decimals)).locale(L10n.locale))
+                .monospacedDigit()
+            Text(unit)
+                .foregroundStyle(.secondary)
+        }
     }
 
     private func resetSettings() {

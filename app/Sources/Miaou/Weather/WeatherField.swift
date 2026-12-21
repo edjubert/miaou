@@ -100,6 +100,21 @@ struct Particle {
     var passesRoofs = false
 }
 
+/// Who clears the bank: the cat walking through it, the pointer wiping it,
+/// or the weather itself (the slow thaw, a desktop switch sinking the bank,
+/// Santa's sleigh). The counters credit what each one removes.
+enum SnowCleaner {
+    case cat
+    case pointer
+    case automatic
+}
+
+/// One pass over the bank: what crosses it, and who does the clearing.
+struct Sweep {
+    let rect: CGRect
+    let cleaner: SnowCleaner
+}
+
 /// One screen's snowfall, and the drift it piles up along the bottom edge.
 /// Pure: the view only draws what `advance` produced, so the whole motion
 /// is testable without a window.
@@ -219,6 +234,53 @@ struct WeatherField {
     /// Santa's sleigh, while it crosses the snow after a desktop switch at
     /// Christmas.
     private(set) var sleigh: Sleigh?
+
+    // MARK: Snow counters
+
+    /// Bank width cleared since the last `collectStats()`, in points, by
+    /// who cleared it. A column counts its width times the share of its
+    /// snow the sweep took, so crossing a screen counts its width. The
+    /// view converts the points to real meters at its screen's own scale.
+    private(set) var clearedByCat: CGFloat = 0
+    private(set) var clearedByPointer: CGFloat = 0
+    private(set) var clearedAutomatically: CGFloat = 0
+    /// Snow mass that landed since the last `collectStats()`, on the
+    /// ground and on the roofs: points of depth summed over the columns.
+    /// `collectStats` averages it over the bank's columns.
+    private(set) var fallen: CGFloat = 0
+
+    /// Hands the accumulated counters to the caller and zeroes them, so the
+    /// view can persist them without counting twice. The fallen mass is
+    /// averaged over the bank's columns: a forecast reads centimeters of
+    /// snow per square meter, not the sum over every column of the screen.
+    mutating func collectStats() -> SnowStats.Delta {
+        let columns = max(1, CGFloat(drift.count))
+        let delta = SnowStats.Delta(cat: clearedByCat, pointer: clearedByPointer,
+                                    automatic: clearedAutomatically,
+                                    fallen: fallen / columns)
+        clearedByCat = 0
+        clearedByPointer = 0
+        clearedAutomatically = 0
+        fallen = 0
+        return delta
+    }
+
+    /// Credits cleared bank width to one cleaner. Only snow is counted:
+    /// the leaf bed and the grass owe nothing to these counters.
+    private mutating func credit(_ width: CGFloat, to cleaner: SnowCleaner) {
+        guard weather == .snow, width > 0 else { return }
+        switch cleaner {
+        case .cat: clearedByCat += width
+        case .pointer: clearedByPointer += width
+        case .automatic: clearedAutomatically += width
+        }
+    }
+
+    /// Credits landed snow height to the fallen counter.
+    private mutating func creditFallen(_ height: CGFloat) {
+        guard weather == .snow, height > 0 else { return }
+        fallen += height
+    }
 
     init(weather: Weather = .snow, bedHeight: CGFloat = WeatherField.deepestDrift) {
         self.weather = weather
@@ -351,6 +413,7 @@ struct WeatherField {
                                                     size: CGSize,
                                                     intensity: EffectStep,
                                                     obstacles: [CGRect] = [],
+                                                    pointerObstacles: [CGRect] = [],
                                                     roofs: [Roof] = [],
                                                     using random: inout R) {
         // A late callback is most apparent on fast rain streaks. Limit how
@@ -387,7 +450,7 @@ struct WeatherField {
             for index in cut.indices { cut[index] = min(1, cut[index] + dt / Self.regrowRamp) }
             spawn(by: dt, size: size, intensity: intensity, using: &random)
             dispatch(by: dt, size: size, profile: intensity.profile, roofs: roofs, using: &random)
-            mow(obstacles: obstacles, size: size, using: &random)
+            mow(obstacles: obstacles + pointerObstacles, size: size, using: &random)
             return
         }
         // Rain uses the window edges directly. Only snow needs roof banks.
@@ -401,10 +464,14 @@ struct WeatherField {
         spawn(by: dt, size: size, intensity: intensity, using: &random)
         dispatch(by: dt, size: size, profile: profile, roofs: roofs, using: &random)
         // The runner of Santa's sleigh clears the bank it crosses, as the cat
-        // does, the same way and in the same spray.
-        var crossing = obstacles
-        if let swept = advanceSleigh(by: dt, size: size) { crossing.append(swept) }
-        clear(obstacles: crossing, size: size, using: &random)
+        // does, the same way and in the same spray. Each sweep keeps its own
+        // cleaner, so the counters know who removed what.
+        var sweeps = obstacles.map { Sweep(rect: $0, cleaner: .cat) }
+        sweeps.append(contentsOf: pointerObstacles.map { Sweep(rect: $0, cleaner: .pointer) })
+        if let swept = advanceSleigh(by: dt, size: size) {
+            sweeps.append(Sweep(rect: swept, cleaner: .automatic))
+        }
+        clear(sweeps, size: size, using: &random)
         collapse(by: dt)
         // Grass and leaves do not melt: those beds only grow while the season
         // lasts, and a desktop change still clears them. Snow keeps its slow
@@ -419,11 +486,12 @@ struct WeatherField {
 
     /// The cat walks through the bank: it clears the snow under itself and
     /// leaves a slope on each side, so the trail reads as shoved aside.
-    private mutating func clear(obstacles: [CGRect], size: CGSize,
+    private mutating func clear(_ sweeps: [Sweep], size: CGSize,
                                 using random: inout some RandomNumberGenerator) {
-        guard !obstacles.isEmpty, !drift.isEmpty else { return }
+        guard !sweeps.isEmpty, !drift.isEmpty else { return }
         var liftLeft = Self.motesPerSweep
-        for obstacle in obstacles {
+        for sweep in sweeps {
+            let obstacle = sweep.rect
             // Only a footprint that reaches the bottom edge ploughs the bank.
             guard obstacle.maxY > size.height - Self.trailReach else { continue }
             for column in drift.indices {
@@ -431,8 +499,14 @@ struct WeatherField {
                 let outside = max(obstacle.minX - x, x - obstacle.maxX, 0)
                 guard outside < Self.trailRamp else { continue }
                 let factor = min(1, outside / Self.trailRamp)
-                let removed = drift[column] * (1 - factor)
+                let before = drift[column]
+                let removed = before * (1 - factor)
                 drift[column] *= factor
+                // The column counts its width times the share of its snow
+                // the sweep took: full under the body, a slope at the flanks.
+                if before > 0 {
+                    credit(Self.columnWidth * removed / before, to: sweep.cleaner)
+                }
                 // The leaf bed is its rows: a paw takes the top ones, the way
                 // it takes the top of the heap.
                 if weather == .leaves {
@@ -822,15 +896,19 @@ struct WeatherField {
         let mass = particle.radius * (weather == .petals ? 4
                                        : weather == .leaves ? 2.4 : 1.6)
         let weights: [CGFloat] = [0.15, 0.2, 0.3, 0.2, 0.15]
+        var deposited: CGFloat = 0
         for (offset, weight) in weights.enumerated() {
             let column = index + offset - 2
             guard snow.drift.indices.contains(column) else { continue }
+            let before = snow.drift[column]
             let grown = min(Self.roofCeiling(forColumn: column),
-                            snow.drift[column] + mass * weight)
+                            before + mass * weight)
             snow.drift[column] = min(grown, Self.roofEdgeLimit(column: column,
                                                                 of: snow.drift.count))
+            deposited += snow.drift[column] - before
         }
         roofSnow[id] = snow
+        creditFallen(deposited)
     }
 
     /// How high the snow may stand this close to the end of a roof, in
@@ -852,7 +930,10 @@ struct WeatherField {
         for id in roofSnow.keys {
             guard var snow = roofSnow[id] else { continue }
             for index in snow.drift.indices where snow.drift[index] > Self.meltFloor {
-                snow.drift[index] = max(Self.meltFloor, snow.drift[index] - Self.meltRate * dt)
+                let before = snow.drift[index]
+                snow.drift[index] = max(Self.meltFloor, before - Self.meltRate * dt)
+                credit(Self.columnWidth * (before - snow.drift[index]) / before,
+                       to: .automatic)
             }
             roofSnow[id] = snow
         }
@@ -1119,8 +1200,10 @@ struct WeatherField {
         for (offset, weight) in weights.enumerated() {
             let column = index + offset - 2
             guard drift.indices.contains(column) else { continue }
+            let before = drift[column]
             drift[column] = min(ceiling(forColumn: column),
-                                drift[column] + mass * weight)
+                                before + mass * weight)
+            creditFallen(drift[column] - before)
         }
     }
 
@@ -1220,7 +1303,11 @@ struct WeatherField {
             let start = collapseFrom.indices.contains(column) ? collapseFrom[column] : 0
             // Snow that landed during the collapse rides on top of it.
             let landed = max(0, drift[column] - start)
+            let before = drift[column]
             drift[column] = start * factor + landed
+            if before > 0 {
+                credit(Self.columnWidth * (before - drift[column]) / before, to: .automatic)
+            }
         }
         if collapseLeft == 0 { collapseFrom = [] }
     }
@@ -1238,7 +1325,9 @@ struct WeatherField {
     /// Slow thaw of the bank, in points per second, down to a dusting.
     mutating func melt(by dt: CGFloat) {
         for index in drift.indices where drift[index] > Self.meltFloor {
-            drift[index] = max(Self.meltFloor, drift[index] - Self.meltRate * dt)
+            let before = drift[index]
+            drift[index] = max(Self.meltFloor, before - Self.meltRate * dt)
+            credit(Self.columnWidth * (before - drift[index]) / before, to: .automatic)
         }
     }
 }
