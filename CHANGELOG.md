@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-21
+
+### Added
+
+- **Nemochonk pet**: a third desktop pet alongside the chaton and the
+  chonk, a solid clownfish body with the petit chat's head, a dark front
+  dorsal fin, an orange rear dorsal fin, an anal fin and a big rounded
+  tail with a black margin that wags. On the desktop the fish undulates
+  vertically instead of bouncing on its paws, wider and slower than the
+  cats, with a lazier tail cadence.
+- **Snow counters**: the season settings count the bank width the cat,
+  the pointer and the automatic cleaning (the thaw, a desktop switch,
+  Santa's sleigh) clear, and the average depth of new snow, read like a
+  forecast in centimeters per square meter. Each screen converts its
+  points at its own physical width, falling back to one millimeter per
+  point, and a reset button zeroes the counters. Totals persist in
+  `~/.config/miaou/snow-stats.json`.
+
+### Changed
+
+- **Dropdown pickers**: the settings pickers become dropdowns, with
+  readable labels for the pet size and the season intensity.
+
+### Fixed
+
+- **Stuttering snow**: the cat and the snow each polled the window server
+  five times a second, and the animation's Core Animation commits queued
+  behind them on the connection lock, which a sample of the running app
+  showed eating a fifth of the main thread's time. One shared observer
+  now polls every half second on a utility queue.
+- The widget target sources in `build-app.py`, and a floating point drift
+  between the glass backdrop and the dot outline.
+
 ## [0.9.1] - 2026-12-15
 
 ### Added
