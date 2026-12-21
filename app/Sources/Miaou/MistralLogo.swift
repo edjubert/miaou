@@ -10,6 +10,8 @@ enum BarIconStyle: String, CaseIterable, Identifiable {
     case chaton
     /// The Chonk glyph (the big cat Vibe shows for the "Le Chonk" model).
     case chonk
+    /// The Nemochonk glyph: a clownfish body with a cat's head.
+    case nemochonk
     /// No glyph at all: the menu bar keeps its text only.
     case none
 
@@ -107,32 +109,28 @@ enum MistralLogo {
 enum MistralIcon {
     static let barSize: CGFloat = 16
 
-    /// The pets are wide: their bar images are not square. The chaton
-    /// window crop is 23 x 11 cells, the chonk's is 25 x 11, at 6 px each.
-    static let chatonBarPoints = NSSize(width: barSize * 23 / 11, height: barSize)
-    private static let chatonBarPixels = CGSize(width: 138, height: 66)
-    static let chonkBarPoints = NSSize(
-        width: barSize * Chonk.barWindow.width / Chonk.barWindow.height,
-        height: barSize
-    )
-    private static let chonkBarPixels = CGSize(
-        width: Chonk.barWindow.width * 6,
-        height: Chonk.barWindow.height * 6
-    )
+    /// The pets are wide: their bar images are not square. Each pet's window
+    /// crop sets the aspect ratio, at 6 px per cell.
+    static func barPoints(for pet: BarPet) -> NSSize {
+        NSSize(width: barSize * pet.barWindow.width / pet.barWindow.height, height: barSize)
+    }
+
+    static func barPixels(for pet: BarPet) -> CGSize {
+        CGSize(width: pet.barWindow.width * 6, height: pet.barWindow.height * 6)
+    }
+
     private static let logoPixels: Int = 64
 
-    /// Full-width banner of the menu window header: the pet at the
-    /// window width, with 2x backing to stay crisp.
-    private static let bannerPoints = NSSize(width: 287.5, height: 137.5)
-    private static let bannerPixels = CGSize(width: 575, height: 275)
-    private static let chonkBannerPoints = NSSize(
-        width: 287.5,
-        height: 287.5 * Chonk.barWindow.height / Chonk.barWindow.width
-    )
-    private static let chonkBannerPixels = CGSize(
-        width: chonkBannerPoints.width * 2,
-        height: chonkBannerPoints.height * 2
-    )
+    /// Full-width banner of the menu window header: the pet at the window
+    /// width, with 2x backing to stay crisp.
+    static func bannerPoints(for pet: BarPet) -> NSSize {
+        NSSize(width: 287.5, height: 287.5 * pet.barWindow.height / pet.barWindow.width)
+    }
+
+    static func bannerPixels(for pet: BarPet) -> CGSize {
+        let points = bannerPoints(for: pet)
+        return CGSize(width: points.width * 2, height: points.height * 2)
+    }
 
     private static var cache: [String: NSImage] = [:]
 
@@ -150,17 +148,12 @@ enum MistralIcon {
             image = rasterize(pixels: CGSize(width: pixels, height: pixels), points: NSSize(width: barSize, height: barSize)) { context in
                 MistralLogo.draw(in: context, size: CGFloat(pixels), palette: palette)
             }
-        case .chaton:
-            let palette = palette(live: live, mode: colorMode)
-            let pixels = chatonBarPixels
-            image = rasterize(pixels: pixels, points: chatonBarPoints) { context in
-                Chaton.drawBar(frame: frame, in: context, pixels: pixels, palette: palette)
-            }
-        case .chonk:
-            let palette = palette(live: live, mode: colorMode)
-            let pixels = chonkBarPixels
-            image = rasterize(pixels: pixels, points: chonkBarPoints) { context in
-                Chonk.drawBar(frame: frame, in: context, pixels: pixels, palette: palette)
+        case .chaton, .chonk, .nemochonk:
+            let pet = BarPet(rawValue: style.rawValue)!
+            let palette = palette(live: live, mode: colorMode, pet: pet)
+            let pixels = barPixels(for: pet)
+            image = rasterize(pixels: pixels, points: barPoints(for: pet)) { context in
+                pet.drawBar(frame: frame, in: context, pixels: pixels, palette: palette)
             }
         case .none:
             // The label hides the image for this style; an empty one keeps
@@ -173,24 +166,18 @@ enum MistralIcon {
     }
 
     /// Glyph palette for the selected color mode.
-    static func palette(live: Bool, mode: ChatonColorMode) -> [NSColor] {
-        switch mode {
-        case .color: return MistralLogo.brand
-        case .grayscale: return MistralLogo.grayscale
-        case .session: return live ? MistralLogo.brand : MistralLogo.grayscale
-        }
+    static func palette(live: Bool, mode: ChatonColorMode, pet: BarPet = .chaton) -> [NSColor] {
+        let colored = mode == .color || (mode == .session && live)
+        return pet.palette(colored: colored, zombie: false)
     }
 
     /// The animated banner of the menu window header.
     static func bannerImage(frame: Int, pet: BarPet = .chaton, colorMode: ChatonColorMode = .session) -> NSImage {
         let key = "banner-\(pet.rawValue)-\(frame)-\(colorMode.rawValue)"
         if let cached = cache[key] { return cached }
-        let (points, pixels): (NSSize, CGSize)
-        switch pet {
-        case .chaton: (points, pixels) = (bannerPoints, bannerPixels)
-        case .chonk: (points, pixels) = (chonkBannerPoints, chonkBannerPixels)
-        }
-        let palette = palette(live: true, mode: colorMode)
+        let points = bannerPoints(for: pet)
+        let pixels = bannerPixels(for: pet)
+        let palette = palette(live: true, mode: colorMode, pet: pet)
         let image = rasterize(pixels: pixels, points: points) { context in
             pet.drawBanner(frame: frame, in: context, pixels: pixels, palette: palette)
         }

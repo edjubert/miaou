@@ -35,8 +35,9 @@ protocol PetGlyph {
     /// Crop of the square used by the menu bar and banner variants.
     static var barWindow: CGRect { get }
 
-    /// Top row of the head when the pet holds it up: the optional Santa
-    /// hat hangs above it.
+    /// Top row of the pose: a rising decoration's crop starts half a cell
+    /// above it, and the bare crop equals the bar crop only when this is the
+    /// pose's top row. For the cats it is the head's top row.
     static var crownTop: Int { get }
 
     /// Columns the head spans, used to centre that hat.
@@ -45,6 +46,19 @@ protocol PetGlyph {
     /// Columns of the torso, between the tail and the head: the winter jumper
     /// covers them and leaves both ends of the cat bare.
     static var bodyColumns: ClosedRange<Int> { get }
+
+    /// The pet's tones in its colour mode. The cats take the brand ramp; a
+    /// pet with its own colours appends them after the ramp.
+    static func palette(colored: Bool, zombie: Bool) -> [NSColor]
+
+    /// The tone of one cell, as an index into `palette(colored:zombie:)`.
+    /// The cats colour by row; the nemochonk colours by part.
+    static func tone(for cell: (col: Int, row: Int)) -> Int
+
+    /// Cells whose presence means the pet is awake. The walk cycle keeps only
+    /// the frames holding all of them: raised ears for the cats, open eyes
+    /// for the nemochonk.
+    static var awakeCells: [(col: Int, row: Int)] { get }
 }
 
 /// A protocol extension cannot store properties; the shared CIContext
@@ -54,6 +68,21 @@ enum PetRenderCache {
 }
 
 extension PetGlyph {
+    /// The brand ramp, or the zombie one on Halloween.
+    static func palette(colored: Bool, zombie: Bool) -> [NSColor] {
+        zombie ? MistralLogo.zombie : (colored ? MistralLogo.brand : MistralLogo.grayscale)
+    }
+
+    /// The cats take their colour from the row: gold at the top, red at the
+    /// bottom of the grid.
+    static func tone(for cell: (col: Int, row: Int)) -> Int {
+        min(4, cell.row * 5 / gridH)
+    }
+
+    /// No awake cells by default: a glyph that declares none walks on every
+    /// frame but the departure pose.
+    static var awakeCells: [(col: Int, row: Int)] { [] }
+
     /// All states of the animation, state 0 being the reference pose.
     /// The cycle is periodic on states 1...N: after the last state, the
     /// first transition leads back to the second one. State 0 is only the
@@ -191,7 +220,7 @@ extension PetGlyph {
     /// non-antialiased drawing never merges adjacent dots. `window`
     /// overrides the crop, for the taller Santa hat variant.
     static func dotRects(frame: Int, size: CGSize, scale: CGFloat = 0,
-                         window: CGRect? = nil) -> [(rect: CGRect, row: Int)] {
+                         window: CGRect? = nil) -> [(rect: CGRect, tone: Int)] {
         let index = min(max(frame, 0), frames.count - 1)
         return dotRects(cells: frames[index], size: size, minimumGap: 1, scale: scale,
                         window: window ?? barWindow)
@@ -230,15 +259,20 @@ extension PetGlyph {
                                 offsetX: offsetX, offsetY: offsetY,
                                 window: window ?? barWindow)
                 .insetBy(dx: inset, dy: inset)
+            // Each extension fills the gap toward a neighbour while keeping
+            // the far edge bit-exact, so the backdrop's bounding box stays
+            // exactly the dots' box.
             if keys.contains(key((c.col + 1, c.row))) { rect.size.width += inset }
             if keys.contains(key((c.col - 1, c.row))) {
+                let maxX = rect.maxX
                 rect.origin.x -= inset
-                rect.size.width += inset
+                rect.size.width = maxX - rect.origin.x
             }
             if keys.contains(key((c.col, c.row + 1))) { rect.size.height += inset }
             if keys.contains(key((c.col, c.row - 1))) {
+                let maxY = rect.maxY
                 rect.origin.y -= inset
-                rect.size.height += inset
+                rect.size.height = maxY - rect.origin.y
             }
             return rect
         }
@@ -246,13 +280,13 @@ extension PetGlyph {
 
     /// All possible dots have stable identities and positions; only
     /// their opacity changes when WidgetKit advances to another pose.
-    static func dotSlots(size: CGSize) -> [(id: Int, rect: CGRect, row: Int)] {
+    static func dotSlots(size: CGSize) -> [(id: Int, rect: CGRect, tone: Int)] {
         let animationCells = Set(frames.flatMap { $0.map(key) }).sorted().map {
             (col: $0 / 32, row: $0 % 32)
         }
         return zip(animationCells, dotRects(cells: animationCells, size: size, minimumGap: 1,
                                             window: barWindow)).map {
-            (key($0.0), $0.1.rect, $0.1.row)
+            (key($0.0), $0.1.rect, $0.1.tone)
         }
     }
 
@@ -300,7 +334,7 @@ extension PetGlyph {
                                  size: CGSize,
                                  minimumGap: CGFloat = 0,
                                  scale: CGFloat = 0,
-                                 window: CGRect) -> [(rect: CGRect, row: Int)] {
+                                 window: CGRect) -> [(rect: CGRect, tone: Int)] {
         let (cell, offsetX, offsetY) = grid(size: size, scale: scale, window: window)
         let inset = dotGap(cell: cell, minimumGap: minimumGap, scale: scale) / 2
         return cells.map { c in
@@ -308,7 +342,7 @@ extension PetGlyph {
                                 offsetX: offsetX, offsetY: offsetY,
                                 window: window)
                 .insetBy(dx: inset, dy: inset)
-            return (rect, c.row)
+            return (rect, tone(for: c))
         }
     }
 
@@ -402,17 +436,19 @@ extension PetGlyph {
             let x = (marginX + CGFloat(c.col - minCol) - window.minX) * cell + inset
             let top = (marginY + CGFloat(c.row - minRow) - window.minY) * cell + inset
             let rect = CGRect(x: x, y: height - top - dot, width: dot, height: dot)
-            context.setFillColor(palette[min(4, c.row * 5 / gridH)].cgColor)
+            context.setFillColor(palette[tone(for: c)].cgColor)
             context.fill(rect)
         }
     }
 }
 
-/// The animated pet glyphs: the petit chat, and the chonk that Vibe shows
-/// when the active model is "Le Chonk".
+/// The animated pet glyphs: the petit chat, the chonk that Vibe shows when
+/// the active model is "Le Chonk", and the nemochonk, a clownfish body with
+/// a cat's head.
 enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
     case chaton
     case chonk
+    case nemochonk
 
     var id: String { rawValue }
 
@@ -420,16 +456,27 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .chaton: return Chaton.transitions.count + 1
         case .chonk: return Chonk.transitions.count + 1
+        case .nemochonk: return Nemochonk.transitions.count + 1
+        }
+    }
+
+    /// All states of the animation, state 0 being the reference pose.
+    var frames: [[(col: Int, row: Int)]] {
+        switch self {
+        case .chaton: return Chaton.frames
+        case .chonk: return Chonk.frames
+        case .nemochonk: return Nemochonk.frames
         }
     }
 
     /// The pose the pet freezes on when it does not move: head down, eyes
     /// closed for the chaton; for the chonk the reference lying pose, on
-    /// which its cycle closes.
+    /// which its cycle closes; for the nemochonk a blink.
     var restFrame: Int {
         switch self {
         case .chaton: return 14
         case .chonk: return frameCount - 1
+        case .nemochonk: return Nemochonk.restFrame
         }
     }
 
@@ -445,6 +492,7 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .chaton: return Chaton.barWindow
         case .chonk: return Chonk.barWindow
+        case .nemochonk: return Nemochonk.barWindow
         }
     }
 
@@ -452,6 +500,7 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .chaton: return Chaton.gridH
         case .chonk: return Chonk.gridH
+        case .nemochonk: return Nemochonk.gridH
         }
     }
 
@@ -460,6 +509,7 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .chaton: return Chaton.crownTop
         case .chonk: return Chonk.crownTop
+        case .nemochonk: return Nemochonk.crownTop
         }
     }
 
@@ -468,6 +518,7 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .chaton: return Chaton.crownColumns
         case .chonk: return Chonk.crownColumns
+        case .nemochonk: return Nemochonk.crownColumns
         }
     }
 
@@ -476,6 +527,7 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .chaton: return Chaton.bodyColumns
         case .chonk: return Chonk.bodyColumns
+        case .nemochonk: return Nemochonk.bodyColumns
         }
     }
 
@@ -484,6 +536,26 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .chaton: return Chaton.wrapsFace
         case .chonk: return Chonk.wrapsFace
+        case .nemochonk: return Nemochonk.wrapsFace
+        }
+    }
+
+    /// The pet's tones in its colour mode: the brand ramp for the cats, the
+    /// ramp plus the clownfish tones for the nemochonk.
+    func palette(colored: Bool, zombie: Bool) -> [NSColor] {
+        switch self {
+        case .chaton: return Chaton.palette(colored: colored, zombie: zombie)
+        case .chonk: return Chonk.palette(colored: colored, zombie: zombie)
+        case .nemochonk: return Nemochonk.palette(colored: colored, zombie: zombie)
+        }
+    }
+
+    /// The tone of one cell, as an index into `palette(colored:zombie:)`.
+    func tone(for cell: (col: Int, row: Int)) -> Int {
+        switch self {
+        case .chaton: return Chaton.tone(for: cell)
+        case .chonk: return Chonk.tone(for: cell)
+        case .nemochonk: return Nemochonk.tone(for: cell)
         }
     }
 
@@ -492,6 +564,47 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .chaton: return Chaton.cells
         case .chonk: return Chonk.cells
+        case .nemochonk: return Nemochonk.cells
+        }
+    }
+
+    /// Cells whose presence means the pet is awake: raised ears for the cats,
+    /// open eyes for the nemochonk.
+    var awakeCells: [(col: Int, row: Int)] {
+        switch self {
+        case .chaton: return Chaton.awakeCells
+        case .chonk: return Chonk.awakeCells
+        case .nemochonk: return Nemochonk.awakeCells
+        }
+    }
+
+    /// Frames the walk cycle may use: the ones holding every awake cell.
+    var walkingFrames: [Int] {
+        let awake = Set(awakeCells.map { $0.col * 32 + $0.row })
+        let states = frames
+        return states.indices.filter { index in
+            index > 0 && awake.isSubset(of: Set(states[index].map { $0.col * 32 + $0.row }))
+        }
+    }
+
+    /// Vertical bob while moving, in points above the screen edge. The cats
+    /// bounce on their paws with a quick absolute sine; the fish undulates
+    /// as it swims, wider and far slower, never below the edge.
+    func bobOffset(at time: TimeInterval) -> CGFloat {
+        switch self {
+        case .chaton, .chonk:
+            return CGFloat(abs(sin(time * .pi / 0.48))) * 1.5
+        case .nemochonk:
+            return CGFloat(1 + sin(time * 2 * .pi / 2.4)) * 2
+        }
+    }
+
+    /// Seconds between two frames of the walk cycle: the fish wags its tail
+    /// lazily while it glides.
+    var walkFrameInterval: TimeInterval {
+        switch self {
+        case .chaton, .chonk: return PetAnimation.frameInterval
+        case .nemochonk: return PetAnimation.frameInterval * 3
         }
     }
 
@@ -514,18 +627,23 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
                                 wrapsFace: wrapsFace)
     }
 
+    /// The silhouette of a pose: its cells plus the empty cells they enclose.
+    func silhouette(for cells: [(col: Int, row: Int)]) -> [(col: Int, row: Int)] {
+        switch self {
+        case .chaton: return Chaton.silhouette(cells)
+        case .chonk: return Chonk.silhouette(cells)
+        case .nemochonk: return Nemochonk.silhouette(cells)
+        }
+    }
+
     /// Cells of a decoration for one pose: the anchor places it, the
     /// silhouette lets a knit cover the body itself, and the pose's own cells
     /// stay visible where the knit runs along the face.
     func decorationDots(for cells: [(col: Int, row: Int)],
                         decoration: PetDecoration) -> [DecorationDot] {
-        let body: [(col: Int, row: Int)]
-        switch self {
-        case .chaton: body = Chaton.silhouette(cells)
-        case .chonk: body = Chonk.silhouette(cells)
-        }
         let solid = Set(cells.map { $0.col * 32 + $0.row })
-        return decoration.dots(anchor: decorationAnchor(for: cells), body: body, solid: solid)
+        return decoration.dots(anchor: decorationAnchor(for: cells),
+                               body: silhouette(for: cells), solid: solid)
     }
 
     /// The bar crop grown to fit a decoration.
@@ -533,6 +651,7 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .chaton: return Chaton.window(for: decoration)
         case .chonk: return Chonk.window(for: decoration)
+        case .nemochonk: return Nemochonk.window(for: decoration)
         }
     }
 
@@ -541,6 +660,7 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .chaton: return Chaton.hatWindow
         case .chonk: return Chonk.hatWindow
+        case .nemochonk: return Nemochonk.hatWindow
         }
     }
 
@@ -551,21 +671,42 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .chaton: return Chaton.cellRects(cells, size: size, scale: scale, window: window)
         case .chonk: return Chonk.cellRects(cells, size: size, scale: scale, window: window)
+        case .nemochonk: return Nemochonk.cellRects(cells, size: size, scale: scale, window: window)
+        }
+    }
+
+    /// Dot rectangles of one frame, each with the tone it takes.
+    func dotRects(frame: Int, size: CGSize, scale: CGFloat = 0,
+                  window: CGRect? = nil) -> [(rect: CGRect, tone: Int)] {
+        switch self {
+        case .chaton: return Chaton.dotRects(frame: frame, size: size, scale: scale, window: window)
+        case .chonk: return Chonk.dotRects(frame: frame, size: size, scale: scale, window: window)
+        case .nemochonk: return Nemochonk.dotRects(frame: frame, size: size, scale: scale,
+                                                   window: window)
+        }
+    }
+
+    /// The glass backdrop of one frame, on the same grid as its dots.
+    func glassRects(frame: Int, size: CGSize, scale: CGFloat = 0,
+                    window: CGRect? = nil) -> [CGRect] {
+        switch self {
+        case .chaton: return Chaton.glassRects(frame: frame, size: size, scale: scale, window: window)
+        case .chonk: return Chonk.glassRects(frame: frame, size: size, scale: scale, window: window)
+        case .nemochonk: return Nemochonk.glassRects(frame: frame, size: size, scale: scale,
+                                                     window: window)
         }
     }
 
     func visibleDots(frame: Int) -> Set<Int> {
         let index = min(max(frame, 0), frameCount - 1)
-        switch self {
-        case .chaton: return Set(Chaton.frames[index].map(Chaton.key))
-        case .chonk: return Set(Chonk.frames[index].map(Chonk.key))
-        }
+        return Set(frames[index].map { $0.col * 32 + $0.row })
     }
 
-    func dotSlots(size: CGSize) -> [(id: Int, rect: CGRect, row: Int)] {
+    func dotSlots(size: CGSize) -> [(id: Int, rect: CGRect, tone: Int)] {
         switch self {
         case .chaton: return Chaton.dotSlots(size: size)
         case .chonk: return Chonk.dotSlots(size: size)
+        case .nemochonk: return Nemochonk.dotSlots(size: size)
         }
     }
 
@@ -573,6 +714,7 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .chaton: return Chaton.dotMetrics(size: size, scale: scale)
         case .chonk: return Chonk.dotMetrics(size: size, scale: scale)
+        case .nemochonk: return Nemochonk.dotMetrics(size: size, scale: scale)
         }
     }
 
@@ -580,6 +722,8 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .chaton: Chaton.drawBar(frame: frame, in: context, pixels: pixels, palette: palette)
         case .chonk: Chonk.drawBar(frame: frame, in: context, pixels: pixels, palette: palette)
+        case .nemochonk: Nemochonk.drawBar(frame: frame, in: context, pixels: pixels,
+                                           palette: palette)
         }
     }
 
@@ -587,6 +731,8 @@ enum BarPet: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .chaton: Chaton.drawBanner(frame: frame, in: context, pixels: pixels, palette: palette)
         case .chonk: Chonk.drawBanner(frame: frame, in: context, pixels: pixels, palette: palette)
+        case .nemochonk: Nemochonk.drawBanner(frame: frame, in: context, pixels: pixels,
+                                              palette: palette)
         }
     }
 }

@@ -91,7 +91,8 @@ final class ChonkTests: XCTestCase {
                     XCTAssertEqual(byID[Chonk.key(cell)], dot.rect,
                                    "Changing pose must keep each dot fixed.")
                     XCTAssertTrue(CGRect(origin: .zero, size: size).contains(dot.rect))
-                    XCTAssertTrue((0..<BarPet.chonk.gridHeight).contains(dot.row))
+                    XCTAssertTrue((0..<Chonk.palette(colored: true, zombie: false).count)
+                        .contains(dot.tone))
                 }
             }
         }

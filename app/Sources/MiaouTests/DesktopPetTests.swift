@@ -27,6 +27,30 @@ final class DesktopPetTests: XCTestCase {
         defaults.removeObject(forKey: "desktopPetSpeed")
     }
 
+    /// A fish does not bounce on its paws: it undulates wider and slower
+    /// than the cats, and wags its tail lazily while it moves.
+    func testTheFishUndulatesInsteadOfBouncing() {
+        XCTAssertEqual(BarPet.chaton.walkFrameInterval, PetAnimation.frameInterval)
+        XCTAssertEqual(BarPet.chonk.walkFrameInterval, PetAnimation.frameInterval)
+        XCTAssertEqual(BarPet.nemochonk.walkFrameInterval,
+                       PetAnimation.frameInterval * 3, accuracy: 0.001)
+        // The cats keep their quick paw bounce, peaking at 1.5 points.
+        XCTAssertEqual(BarPet.chaton.bobOffset(at: 0.24), 1.5, accuracy: 0.001)
+        // The fish undulates between the screen edge and four points up over
+        // one long period, never sinking below the edge.
+        var fishMin = CGFloat.greatestFiniteMagnitude
+        var fishMax = -fishMin
+        for step in 0..<240 {
+            let offset = BarPet.nemochonk.bobOffset(at: TimeInterval(step) * 0.01)
+            fishMin = min(fishMin, offset)
+            fishMax = max(fishMax, offset)
+        }
+        XCTAssertEqual(fishMin, 0, accuracy: 0.01)
+        XCTAssertEqual(fishMax, 4, accuracy: 0.01)
+        XCTAssertGreaterThan(BarPet.nemochonk.bobOffset(at: 0.6),
+                             BarPet.chaton.bobOffset(at: 0.6))
+    }
+
     func testMotionSpeedChangesTheDistanceWalkedPerTick() {
         var slow = DesktopPetMotion()
         slow.place(at: 100)

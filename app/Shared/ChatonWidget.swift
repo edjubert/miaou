@@ -37,6 +37,8 @@ extension BarPet: AppEnum {
                 "iconStyle.chaton", defaultValue: "Chaton")),
             .chonk: DisplayRepresentation(title: LocalizedStringResource(
                 "iconStyle.chonk", defaultValue: "Le Chonk")),
+            .nemochonk: DisplayRepresentation(title: LocalizedStringResource(
+                "iconStyle.nemochonk", defaultValue: "Nemochonk")),
         ]
     }
 }
@@ -165,14 +167,14 @@ struct PetGlyphView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let palette: [Color] = MistralIcon.palette(live: live, mode: colorMode)
+            let palette: [Color] = MistralIcon.palette(live: live, mode: colorMode, pet: pet)
                 .map(Color.init(nsColor:))
             let visible = pet.visibleDots(frame: frame)
             let dots = pet.dotSlots(size: geometry.size)
             ZStack(alignment: .topLeading) {
-                ForEach(0..<5) { band in
+                ForEach(0..<palette.count, id: \.self) { band in
                     PetDotBand(rects: dots.filter {
-                        visible.contains($0.id) && min(4, $0.row * 5 / pet.gridHeight) == band
+                        visible.contains($0.id) && $0.tone == band
                     }.map(\.rect))
                     .fill(palette[band])
                     .contentTransition(.identity)
@@ -213,7 +215,7 @@ struct MiaouChatonWidgetView: View {
                 Color(nsColor: .windowBackgroundColor)
             }
             .widgetURL(URL(string: "miaou://dashboard"))
-            .accessibilityLabel(L10n.t(entry.pet == .chonk ? "widget.chonk.label" : "widget.chaton.label",
+            .accessibilityLabel(L10n.t("widget.pet.label.\(entry.pet.rawValue)",
                                        language: entry.language))
     }
 }
@@ -227,7 +229,8 @@ struct MiaouChatonWidget: Widget {
         .configurationDisplayName(LocalizedStringResource(
             "widget.chaton.name", defaultValue: "Chaton"))
         .description(LocalizedStringResource(
-            "widget.chaton.description", defaultValue: "The animated Chaton or Le Chonk."))
+            "widget.chaton.description",
+            defaultValue: "The animated Chaton, Le Chonk or Nemochonk."))
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
     }

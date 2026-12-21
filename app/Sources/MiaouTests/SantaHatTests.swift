@@ -137,9 +137,7 @@ final class SantaHatTests: XCTestCase {
     }
 
     private func frameCells(_ pet: BarPet, frame: Int) -> [(col: Int, row: Int)] {
-        switch pet {
-        case .chaton: return Chaton.frames[min(max(frame, 0), Chaton.frames.count - 1)]
-        case .chonk: return Chonk.frames[min(max(frame, 0), Chonk.frames.count - 1)]
-        }
+        let frames = pet.frames
+        return frames[min(max(frame, 0), frames.count - 1)]
     }
 }

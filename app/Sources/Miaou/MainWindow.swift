@@ -456,7 +456,7 @@ struct MainWindow: View {
                         Text(mode.label).tag(mode.rawValue)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
                 .id("barMode-\(languageRaw)")
                 .disabled(!showInMenuBar)
                 // The icon style covers "no icon": no separate switch.
@@ -481,7 +481,7 @@ struct MainWindow: View {
                     Text(L10n.t("language.french")).tag("fr")
                     Text(L10n.t("language.english")).tag("en")
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
                 if let loginError {
                     Text(loginError).foregroundStyle(.red)
                 }
@@ -492,14 +492,14 @@ struct MainWindow: View {
                         Text(style.label).tag(style.rawValue)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
                 .id("iconStyle-\(languageRaw)")
                 Picker(L10n.t("colorMode.picker"), selection: $chatonColorRaw) {
                     ForEach(ChatonColorMode.allCases) { mode in
                         Text(mode.label).tag(mode.rawValue)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
                 .id("colorMode-\(languageRaw)")
                 // When the menu bar pet animates: always, or only while a
                 // Vibe session is live. Only meaningful with a pet icon.
@@ -508,9 +508,9 @@ struct MainWindow: View {
                         Text(mode.label).tag(mode.rawValue)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
                 .id("barAnimation-\(languageRaw)")
-                .disabled(barIcon != .chaton && barIcon != .chonk)
+                .disabled(barIcon == .logo || barIcon == .none)
             }
             Section(L10n.t("desktopPet.headline")) {
                 Toggle(L10n.t("desktopPet.toggle"), isOn: $desktopPetEnabled)
@@ -519,15 +519,15 @@ struct MainWindow: View {
                         Text(mode.label).tag(mode.rawValue)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
                 .id("desktopPetScreens-\(languageRaw)")
                 .disabled(!desktopPetEnabled)
                 Picker(L10n.t("desktopPet.size"), selection: $desktopPetSizeRaw) {
                     ForEach(DesktopPetSize.allCases, id: \.rawValue) { size in
-                        Text(size.rawValue).tag(size.rawValue)
+                        Text(size.label).tag(size.rawValue)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
                 .id("desktopPetSize-\(languageRaw)")
                 .disabled(!desktopPetEnabled)
                 Picker(L10n.t("desktopPet.pet"), selection: $desktopPetPetRaw) {
@@ -535,7 +535,7 @@ struct MainWindow: View {
                         Text(pet.label).tag(pet.rawValue)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
                 .id("desktopPetPet-\(languageRaw)")
                 .disabled(!desktopPetEnabled)
                 if let accessory = season.accessoryToggle {
@@ -547,7 +547,7 @@ struct MainWindow: View {
                         Text(mode.label).tag(mode.rawValue)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
                 .id("desktopPetAnimation-\(languageRaw)")
                 .disabled(!desktopPetEnabled)
                 Picker(L10n.t("desktopPet.sleepMode"), selection: $desktopPetSleepModeRaw) {
@@ -555,7 +555,7 @@ struct MainWindow: View {
                         Text(mode.label).tag(mode.rawValue)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
                 .id("desktopPetSleepMode-\(languageRaw)")
                 .disabled(!desktopPetEnabled)
                 Picker(L10n.t("colorMode.picker"), selection: $desktopPetColorModeRaw) {
@@ -563,7 +563,7 @@ struct MainWindow: View {
                         Text(mode.label).tag(mode.rawValue)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
                 .id("desktopPetColorMode-\(languageRaw)")
                 .disabled(!desktopPetEnabled)
                 Toggle(L10n.t("desktopPet.speech"), isOn: $desktopPetSpeechEnabled)
@@ -701,12 +701,10 @@ struct MainWindow: View {
                     Toggle(season.toggle, isOn: $snowEnabled)
                     Picker(L10n.t("season.intensity"), selection: $effectStep) {
                         ForEach(EffectStep.allCases) { step in
-                            Text("\(step.rawValue)")
-                                .tag(step.rawValue)
-                                .accessibilityLabel(step.label)
+                            Text(step.label).tag(step.rawValue)
                         }
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.menu)
                     .id("snowIntensity-\(languageRaw)")
                     .disabled(!snowEnabled)
                     Picker(L10n.t("desktopPet.screen"), selection: $snowScreensRaw) {
@@ -714,7 +712,7 @@ struct MainWindow: View {
                             Text(mode.label).tag(mode.rawValue)
                         }
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.menu)
                     .id("snowScreens-\(languageRaw)")
                     .disabled(!snowEnabled)
                     // The take over stand-down covers the cat as well: the

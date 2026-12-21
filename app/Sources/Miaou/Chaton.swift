@@ -118,6 +118,10 @@ enum Chaton: PetGlyph {
     static let bodyColumns = 9...12
     static let wrapsFace = false
 
+    /// The ear tips: while both are drawn the cat holds its head up, and the
+    /// walk cycle keeps only the frames that hold them.
+    static let awakeCells: [(col: Int, row: Int)] = [(15, 1), (19, 1)]
+
     /// Menu bar and banner window: the band of the square around the
     /// pose, cropped to half a cell above and below it and one on the
     /// right, none on the left where the tail sweep reaches col 0.

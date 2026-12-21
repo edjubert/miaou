@@ -392,10 +392,8 @@ final class DesktopPetSpeechTests: XCTestCase {
                 let dimensions = size.dimensions(for: pet)
                 for scale in [CGFloat(0), 1, 2] {
                     let metrics = pet.dotMetrics(size: dimensions, scale: scale)
-                    // The cat's own dots use the same cell and gap.
-                    let catDots = pet == .chaton
-                        ? Chaton.dotRects(frame: 0, size: dimensions, scale: scale)
-                        : Chonk.dotRects(frame: 0, size: dimensions, scale: scale)
+                    // The pet's own dots use the same cell and gap.
+                    let catDots = pet.dotRects(frame: 0, size: dimensions, scale: scale)
                     for dot in catDots {
                         XCTAssertEqual(dot.rect.width, metrics.cell - metrics.gap, accuracy: 0.001)
                     }

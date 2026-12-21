@@ -83,7 +83,7 @@ to compare (`swift run` reports `dev`) skip the check.
 ## Desktop cat (experimental)
 
 Enable **Settings → Desktop cat → Show the cat along the bottom of the screen**.
-The companion follows the selected Chaton/Le Chonk icon style and rests
+The companion follows the selected pet (Chaton, Le Chonk or Nemochonk) and rests
 gray and asleep along the bottom of the selected screen. It stays visible when the
 main window closes, and clicks pass through it.
 
@@ -288,7 +288,7 @@ Miaou and refreshes its data. The widget follows the app's language setting
 and currency configuration.
 
 A second widget, **Chaton**, only shows the animated cat in small and medium
-formats. Choose **Chaton** or **Le Chonk** in its **Cat** setting. Existing
+formats. Choose **Chaton**, **Le Chonk** or **Nemochonk** in its **Cat** setting. Existing
 widgets keep Chaton by default. Its configuration offers two animation modes:
 **Always** loops the animation forever, **When a session is active** animates
 while a Vibe session is live (same activity signal as the green dot above) and freezes the cat on
@@ -297,7 +297,7 @@ colors while active, grayscale when idle), **Always in color**, and
 **Grayscale**, independently of the animation mode. By session remains the
 default for existing widgets. The widget shares the menu banner's animation clock:
 poses advance every 0.16 s and pause for 40 s to 2 min on each cat's rest pose
-(the sleeping Chaton or the lying Chonk). WidgetKit
+(the sleeping Chaton, the lying Chonk or the blinking Nemochonk). WidgetKit
 receives 15 minutes of pose changes ahead of time, without crossfades between
 poses. Refreshing the widget or reopening the menu preserves the current
 pose and the remaining pause.
@@ -343,11 +343,25 @@ envelope) or **Les deux** (`€68.75 (27%)`). The choice persists in
 `UserDefaults` (key `barMode`). Without cost estimation, all modes fall
 back to month tokens. A `•` suffix marks live sessions.
 
-The icon picker offers **Logo**, **Chaton**, **Le Chonk** and **Aucune**. The
+The icon picker offers **Logo**, **Chaton**, **Le Chonk**, **Nemochonk** and
+**Aucune**. The
 last one keeps the numbers only, with no glyph. Picking it replaces the older
 "show icon" switch, and installs that still carry that switch off read as
 **Aucune**. A bar set to no text keeps a logo, so the item never becomes an
 invisible click target.
+
+**Nemochonk** is a third pet: a clownfish body with a cat's head, drawn on the
+same dot lattice as the other two. The body is solid clownfish orange, crossed
+by two white bands capped in black. A dark front dorsal fin rises behind the
+head, notched off from the orange rear dorsal fin edged in black, and an anal
+fin mirrors it under the rear belly. The tail is a big rounded paddle with a
+black rear margin that wags up and down. The head is the petit chat's own,
+transcribed cell for cell and sitting one row lower, its left edge overlapping
+the body's front wall: same ears, same eyes, same nose, same ramp. Its cycle swings the
+tail through three poses and blinks once per loop; it rests on the blink, eyes
+closed. Its colours are not the row ramp: the head cells take the ramp and the
+body takes three clownfish tones appended after it, which desaturate in
+grayscale like the rest.
 
 The UI ships in English and French. It follows the system language by
 default; the segmented language picker in the settings forces

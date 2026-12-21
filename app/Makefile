@@ -18,7 +18,7 @@ dev:
 
 icon:
 	mkdir -p .build
-	swiftc scripts/icon/main.swift Sources/Miaou/MistralLogo.swift Sources/Miaou/PetGlyph.swift Sources/Miaou/SantaHat.swift Sources/Miaou/Chaton.swift Sources/Miaou/Chonk.swift -o .build/icongen
+	swiftc scripts/icon/main.swift Sources/Miaou/MistralLogo.swift Sources/Miaou/PetGlyph.swift Sources/Miaou/SantaHat.swift Sources/Miaou/Chaton.swift Sources/Miaou/Chonk.swift Sources/Miaou/Nemochonk.swift Sources/Miaou/Decoration.swift Sources/Miaou/Umbrella.swift Sources/Miaou/FlowerCrown.swift Sources/Miaou/Sunglasses.swift -o .build/icongen
 	.build/icongen Resources/AppIcon.icns
 
 app:

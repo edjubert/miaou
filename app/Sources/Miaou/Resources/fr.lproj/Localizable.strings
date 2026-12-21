@@ -48,6 +48,7 @@
 "iconStyle.logo" = "Logo";
 "iconStyle.chaton" = "Chaton";
 "iconStyle.chonk" = "Le Chonk";
+"iconStyle.nemochonk" = "Nemochonk";
 "iconStyle.none" = "Aucune";
 "colorMode.session" = "Session";
 "colorMode.color" = "Toujours";
@@ -98,6 +99,9 @@
 "desktopPet.screen.builtIn" = "Intégré";
 "desktopPet.screen.all" = "Tous";
 "desktopPet.size" = "Taille";
+"desktopPet.size.small" = "Petit";
+"desktopPet.size.medium" = "Moyen";
+"desktopPet.size.large" = "Grand";
 "desktopPet.pet" = "Chat";
 /* Snow */
 "snow.headline" = "Neige";
@@ -214,7 +218,10 @@
 
 /* Chaton widget */
 "widget.chaton.name" = "Chaton";
-"widget.chaton.description" = "Le Chaton ou Le Chonk animé.";
+"widget.chaton.description" = "Le Chaton, Le Chonk ou le Nemochonk animé.";
+"widget.pet.label.chaton" = "Le chat animé de Miaou";
+"widget.pet.label.chonk" = "Le Chonk animé";
+"widget.pet.label.nemochonk" = "Le Nemochonk animé";
 "widget.chaton.pet" = "Chat";
 "widget.chaton.color" = "Couleurs";
 "widget.chaton.color.session" = "Selon la session";
@@ -223,5 +230,3 @@
 "widget.chaton.mode" = "Animation";
 "widget.chaton.mode.always" = "Toujours";
 "widget.chaton.mode.session" = "Quand une session est active";
-"widget.chaton.label" = "Le chat animé de Miaou";
-"widget.chonk.label" = "Le Chonk animé";

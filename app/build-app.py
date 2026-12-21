@@ -66,7 +66,7 @@ def project(identity, team):
         APP / "Sources/Miaou" / name for name in [
             "L10n.swift", "MistralLogo.swift", "PetGlyph.swift", "SantaHat.swift",
             "Umbrella.swift", "FlowerCrown.swift", "Sunglasses.swift", "Decoration.swift",
-            "Chaton.swift", "Chonk.swift"]]
+            "Chaton.swift", "Chonk.swift", "Nemochonk.swift"]]
     references = {
         path: obj("PBXFileReference", lastKnownFileType="sourcecode.swift",
                   path=str(path), sourceTree="<absolute>")

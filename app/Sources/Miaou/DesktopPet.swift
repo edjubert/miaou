@@ -78,6 +78,14 @@ enum DesktopPetSize: String, CaseIterable {
         }
     }
 
+    var label: String {
+        switch self {
+        case .small: return L10n.t("desktopPet.size.small")
+        case .medium: return L10n.t("desktopPet.size.medium")
+        case .large: return L10n.t("desktopPet.size.large")
+        }
+    }
+
     /// Height follows the pet's proportions, with the extra headroom the
     /// decoration needs when it is on.
     func dimensions(for pet: BarPet, decoration: PetDecoration = .none) -> CGSize {
@@ -593,7 +601,7 @@ private final class DesktopPetCompanion {
         } else {
             frame = artwork.walkFrame(at: now)
             if !motion.isHopping {
-                elevation += CGFloat(abs(sin(now * .pi / 0.48))) * 1.5
+                elevation += pet.bobOffset(at: now)
             }
         }
         let scale = display.backingScaleFactor
@@ -695,7 +703,7 @@ enum DesktopPetGlass {
 /// the colored dots and glass mask change at the pet's 0.16 s cadence.
 final class DesktopPetView: NSView {
     private struct Pose {
-        let dots: [(rect: CGRect, row: Int)]
+        let dots: [(rect: CGRect, tone: Int)]
         let decoration: [(rect: CGRect, tone: DecorationTone)]
         let glass: CGPath
     }
@@ -717,7 +725,7 @@ final class DesktopPetView: NSView {
         self.pet = pet
         self.selected = selected
         self.zombie = zombie
-        let frames = pet == .chonk ? Chonk.frames : Chaton.frames
+        let frames = pet.frames
         // A decoration hangs above the crown and under the paws, so its crop
         // grows on both sides and the cat keeps its dot size.
         let window = pet.window(for: selected)
@@ -730,14 +738,12 @@ final class DesktopPetView: NSView {
             CGRect(x: rect.minX, y: pixelHeight - rect.maxY, width: rect.width, height: rect.height)
         }
         poses = frames.indices.map { index in
-            let geometry = pet == .chonk
-                ? Chonk.dotRects(frame: index, size: size, scale: backingScaleFactor, window: window)
-                : Chaton.dotRects(frame: index, size: size, scale: backingScaleFactor, window: window)
+            let geometry = pet.dotRects(frame: index, size: size,
+                                        scale: backingScaleFactor, window: window)
             // Glass backdrop on the same snapped grid as the dots, clipped
             // to the dot outline so it never sticks out past the pet.
-            let glass = pet == .chonk
-                ? Chonk.glassRects(frame: index, size: size, scale: backingScaleFactor, window: window)
-                : Chaton.glassRects(frame: index, size: size, scale: backingScaleFactor, window: window)
+            let glass = pet.glassRects(frame: index, size: size,
+                                       scale: backingScaleFactor, window: window)
             let path = CGMutablePath()
             for rect in glass {
                 path.addRect(native(rect))
@@ -749,19 +755,14 @@ final class DesktopPetView: NSView {
             let decorationRects = pet.cellRects(decorationDots.map { (col: $0.col, row: $0.row) },
                                                 size: size, scale: backingScaleFactor,
                                                 window: window)
-            return Pose(dots: geometry.map { (native($0.rect), $0.row) },
+            return Pose(dots: geometry.map { (native($0.rect), $0.tone) },
                         decoration: zip(decorationRects, decorationDots).map {
                             (native($0), $1.tone)
                         },
                         glass: path)
         }
-        // Raised ears distinguish awake head poses in both recorded grids.
-        let ears = pet == .chonk ? [Chonk.key((17, 0)), Chonk.key((21, 0))]
-                                : [Chaton.key((15, 1)), Chaton.key((19, 1))]
-        walking = frames.indices.filter { index in
-            let keys = Set(frames[index].map { $0.col * 32 + $0.row })
-            return index > 0 && Set(ears).isSubset(of: keys)
-        }
+        // Awake poses only: raised ears for the cats, open eyes for the fish.
+        walking = pet.walkingFrames
         let dotView = DesktopPetDots()
         dots = dotView
         glass = DesktopPetGlass.makeView()
@@ -774,7 +775,7 @@ final class DesktopPetView: NSView {
         glass.layer?.mask = mask
         dots.frame = bounds
         dots.autoresizingMask = [.width, .height]
-        dots.gridHeight = pet.gridHeight
+        dots.pet = pet
         addSubview(glass)
         // Keep colored dots outside the glass view so hiding the backdrop
         // never makes the outline disappear.
@@ -785,7 +786,7 @@ final class DesktopPetView: NSView {
 
     func walkFrame(at time: TimeInterval) -> Int {
         guard !walking.isEmpty else { return pet.restFrame }
-        return walking[Int(time / PetAnimation.frameInterval) % walking.count]
+        return walking[Int(time / pet.walkFrameInterval) % walking.count]
     }
 
     func containsPet(at point: CGPoint) -> Bool {
@@ -815,10 +816,10 @@ final class DesktopPetView: NSView {
 }
 
 private final class DesktopPetDots: NSView {
-    var dots: [(rect: CGRect, row: Int)] = []
+    var dots: [(rect: CGRect, tone: Int)] = []
     var decoration: [(rect: CGRect, tone: DecorationTone)] = []
     var paint: PetDecoration = .none
-    var gridHeight = 10
+    var pet: BarPet = .chaton
     var mirrored = false
     var colored = false {
         didSet {
@@ -841,10 +842,9 @@ private final class DesktopPetDots: NSView {
             context.translateBy(x: bounds.width, y: 0)
             context.scaleBy(x: -1, y: 1)
         }
-        let palette = zombie ? MistralLogo.zombie
-            : (colored ? MistralLogo.brand : MistralLogo.grayscale)
+        let palette = pet.palette(colored: colored, zombie: zombie)
         for dot in dots {
-            context.setFillColor(palette[min(4, dot.row * 5 / gridHeight)].cgColor)
+            context.setFillColor(palette[dot.tone].cgColor)
             context.fill(dot.rect)
         }
         // A decoration keeps its own two tones, gray with a gray cat.

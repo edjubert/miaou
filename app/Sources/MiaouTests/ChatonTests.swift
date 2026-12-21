@@ -63,7 +63,8 @@ final class ChatonTests: XCTestCase {
             for dot in dots {
                 XCTAssertTrue(CGRect(origin: .zero, size: size).contains(dot.rect),
                               "frame \(frame) dot out of bounds: \(dot.rect)")
-                XCTAssertTrue((0..<Chaton.gridH).contains(dot.row))
+                XCTAssertTrue((0..<Chaton.palette(colored: true, zombie: false).count)
+                    .contains(dot.tone))
                 // Dots are 85% of a cell, never larger.
                 let cell = min(size.width / Chaton.barWindow.width,
                                size.height / Chaton.barWindow.height)
@@ -78,9 +79,8 @@ final class ChatonTests: XCTestCase {
 
     func testSmallDotRectsKeepAVisibleGapBetweenDots() {
         func dotRects(_ pet: BarPet, frame: Int, size: CGSize, scale: CGFloat)
-            -> [(rect: CGRect, row: Int)] {
-            pet == .chaton ? Chaton.dotRects(frame: frame, size: size, scale: scale)
-                           : Chonk.dotRects(frame: frame, size: size, scale: scale)
+            -> [(rect: CGRect, tone: Int)] {
+            pet.dotRects(frame: frame, size: size, scale: scale)
         }
         for pet in BarPet.allCases {
             // Desktop cat size S: 140 pt wide.
@@ -88,8 +88,8 @@ final class ChatonTests: XCTestCase {
                               height: 140 * pet.barWindow.height / pet.barWindow.width)
             let cell = min(size.width / pet.barWindow.width,
                            size.height / pet.barWindow.height)
-            XCTAssertLessThan(cell * 0.15, 1,
-                              "premise: the 15% gap is sub-point at size S")
+            XCTAssertLessThanOrEqual(cell * 0.15, 1,
+                                      "premise: the 15% gap stays at or below the point minimum at size S")
             let frameCount = pet == .chaton ? Chaton.frames.count : Chonk.frames.count
             // Without a backing scale, dots keep at least 1 pt; with one,
             // the grid snaps to device pixels and the gap is at least two
@@ -133,14 +133,11 @@ final class ChatonTests: XCTestCase {
             for w in [CGFloat(140), 200, 280] {
                 let size = CGSize(width: w, height: w * pet.barWindow.height / pet.barWindow.width)
                 for scale in [CGFloat(0), 1, 2] {
-                    let frameCount = pet == .chaton ? Chaton.frames.count : Chonk.frames.count
-                    for frame in [0, pet.restFrame, frameCount - 1] {
-                        let dots = pet == .chaton
-                            ? Chaton.dotRects(frame: frame, size: size, scale: scale)
-                            : Chonk.dotRects(frame: frame, size: size, scale: scale)
-                        let glass = pet == .chaton
-                            ? Chaton.glassRects(frame: frame, size: size, scale: scale)
-                            : Chonk.glassRects(frame: frame, size: size, scale: scale)
+                    let frames = pet.frames
+                    for frame in [0, pet.restFrame, frames.count - 1] {
+                        let cells = frames[frame]
+                        let dots = pet.dotRects(frame: frame, size: size, scale: scale)
+                        let glass = pet.glassRects(frame: frame, size: size, scale: scale)
                         let dotBox = dots.reduce(CGRect.null) { $0.union($1.rect) }
                         let glassBox = glass.reduce(CGRect.null) { $0.union($1) }
                         XCTAssertTrue(glassBox.contains(dotBox),
@@ -156,17 +153,20 @@ final class ChatonTests: XCTestCase {
                         let rawCell = min(size.width / pet.barWindow.width,
                                           size.height / pet.barWindow.height)
                         let cell = scale > 0 ? floor(rawCell * scale) / scale : rawCell
-                        let byRow = Dictionary(grouping: dots, by: { $0.row })
-                        for rowDots in byRow.values {
-                            let sorted = rowDots.sorted { $0.rect.minX < $1.rect.minX }
+                        // The frame's cells zip with the dots, so the row of
+                        // each dot comes from its cell.
+                        let byRow = Dictionary(grouping: zip(cells, dots).map { ($0.0.row, $0.1.rect) },
+                                               by: { $0.0 })
+                        for (row, rowDots) in byRow {
+                            let sorted = rowDots.map { $0.1 }.sorted { $0.minX < $1.minX }
                             for adjacent in zip(sorted, sorted.dropFirst()) {
-                                guard abs(adjacent.1.rect.minX - adjacent.0.rect.minX - cell) < 0.01
+                                guard abs(adjacent.1.minX - adjacent.0.minX - cell) < 0.01
                                 else { continue }
-                                let gap = adjacent.1.rect.minX - adjacent.0.rect.maxX
-                                let gapPoint = CGPoint(x: adjacent.0.rect.maxX + gap / 4,
-                                                       y: adjacent.0.rect.midY)
+                                let gap = adjacent.1.minX - adjacent.0.maxX
+                                let gapPoint = CGPoint(x: adjacent.0.maxX + gap / 4,
+                                                       y: adjacent.0.midY)
                                 XCTAssertTrue(glass.contains { $0.contains(gapPoint) },
-                                              "gap not filled in row \(rowDots[0].row)")
+                                              "gap not filled in row \(row)")
                             }
                         }
                     }

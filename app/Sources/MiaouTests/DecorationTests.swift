@@ -6,24 +6,16 @@ import XCTest
 /// sure nothing lands outside it.
 final class DecorationTests: XCTestCase {
     private func frameCells(_ pet: BarPet, frame: Int) -> [(col: Int, row: Int)] {
-        switch pet {
-        case .chaton: return Chaton.frames[min(max(frame, 0), Chaton.frames.count - 1)]
-        case .chonk: return Chonk.frames[min(max(frame, 0), Chonk.frames.count - 1)]
-        }
+        let frames = pet.frames
+        return frames[min(max(frame, 0), frames.count - 1)]
     }
 
     private func frames(_ pet: BarPet) -> [[(col: Int, row: Int)]] {
-        switch pet {
-        case .chaton: return Chaton.frames
-        case .chonk: return Chonk.frames
-        }
+        pet.frames
     }
 
     private func silhouette(_ pet: BarPet, frame: Int) -> [(col: Int, row: Int)] {
-        switch pet {
-        case .chaton: return Chaton.silhouettes[min(max(frame, 0), Chaton.frames.count - 1)]
-        case .chonk: return Chonk.silhouettes[min(max(frame, 0), Chonk.frames.count - 1)]
-        }
+        pet.silhouette(for: frameCells(pet, frame: frame))
     }
 
     func testTheHatOnlyGrowsTheCropUpward() {
@@ -206,9 +198,10 @@ final class DecorationTests: XCTestCase {
     func testTheBodyColumnsSitBetweenTailAndHead() {
         XCTAssertEqual(BarPet.chaton.bodyColumns, 9...12)
         XCTAssertEqual(BarPet.chonk.bodyColumns, 7...15)
+        XCTAssertEqual(BarPet.nemochonk.bodyColumns, 4...10)
         // Highest column the tail reaches, over every tail pose of the
         // animation the glyph is transcribed from.
-        let tailEnd: [BarPet: Int] = [.chaton: 8, .chonk: 6]
+        let tailEnd: [BarPet: Int] = [.chaton: 8, .chonk: 6, .nemochonk: 3]
         for pet in BarPet.allCases {
             XCTAssertEqual(pet.bodyColumns.upperBound, pet.crownColumns.lowerBound - 1,
                            "the pull stops short of the face's columns")
@@ -217,16 +210,18 @@ final class DecorationTests: XCTestCase {
         }
         XCTAssertTrue(BarPet.chonk.wrapsFace)
         XCTAssertFalse(BarPet.chaton.wrapsFace)
+        XCTAssertFalse(BarPet.nemochonk.wrapsFace)
     }
 
     /// The widest run on the reference pose's bottom row sets the stance.
     func testTheStanceComesFromTheRestPose() {
+        let standing: [BarPet: ClosedRange<Int>] = [.chaton: 9...20, .chonk: 7...22,
+                                                    .nemochonk: 5...8]
         for pet in BarPet.allCases {
-            let standing = pet == .chonk ? 7...22 : 9...20
             for frame in 0..<frames(pet).count {
                 let anchor = pet.decorationAnchor(for: frameCells(pet, frame: frame))
-                XCTAssertEqual(anchor.feetLeft, standing.lowerBound)
-                XCTAssertEqual(anchor.feetRight, standing.upperBound)
+                XCTAssertEqual(anchor.feetLeft, standing[pet]!.lowerBound)
+                XCTAssertEqual(anchor.feetRight, standing[pet]!.upperBound)
             }
         }
     }

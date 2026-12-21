@@ -136,4 +136,8 @@ enum Chonk: PetGlyph {
     /// edge, and the pull keeps its dots.
     static let bodyColumns = 7...15
     static let wrapsFace = true
+
+    /// The ear tips: while both are drawn the cat holds its head up, and the
+    /// walk cycle keeps only the frames that hold them.
+    static let awakeCells: [(col: Int, row: Int)] = [(17, 0), (21, 0)]
 }

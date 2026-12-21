@@ -89,6 +89,7 @@ struct BarLabel: View {
         switch style {
         case .logo, .none: return nil
         case .chonk: return .chonk
+        case .nemochonk: return .nemochonk
         case .chaton: return model.isChonkModel ? .chonk : .chaton
         }
     }
@@ -227,6 +228,7 @@ extension BarIconStyle {
         case .logo: return L10n.t("iconStyle.logo")
         case .chaton: return L10n.t("iconStyle.chaton")
         case .chonk: return L10n.t("iconStyle.chonk")
+        case .nemochonk: return L10n.t("iconStyle.nemochonk")
         case .none: return L10n.t("iconStyle.none")
         }
     }
@@ -237,6 +239,7 @@ extension BarPet {
         switch self {
         case .chaton: return L10n.t("iconStyle.chaton")
         case .chonk: return L10n.t("iconStyle.chonk")
+        case .nemochonk: return L10n.t("iconStyle.nemochonk")
         }
     }
 }
