@@ -29,17 +29,26 @@ final class SnowController {
     private var driverWatchdog: Timer?
     /// The cat's frames at the last tick, to know whether it moved at all.
     private var lastFeet: [CGRect] = []
-    /// The other apps' windows, polled a few times per second. The staged
-    /// thumbnails and the overlays that hug the top of a screen are kept out
-    /// by geometry, not by title: window names only come with the screen
-    /// recording permission, and the exclusions must hold without it.
-    private let windows = WindowObserver()
+    /// The other apps' windows, polled twice per second and shared with the
+    /// cat's controller (see MiaouApp): one observer means one window server
+    /// round trip per poll. The staged thumbnails and the overlays that hug
+    /// the top of a screen are kept out by geometry, not by title: window
+    /// names only come with the screen recording permission, and the
+    /// exclusions must hold without it.
+    private let windows: WindowObserver
     /// The full-screen takeover, smoothed so it does not flash.
     private var fullScreen = FullScreenWatch()
     private var observesWindows = false
 
-    init(pets: DesktopPetController? = nil) {
+    init(pets: DesktopPetController? = nil, windows: WindowObserver = WindowObserver()) {
         self.pets = pets
+        self.windows = windows
+        // The roofs follow the windows the shared observer sees. The cat
+        // reads the same snapshot for its full-screen stand-down.
+        windows.subscribe { [weak self] poll in
+            guard let self, self.observesWindows else { return }
+            self.panels.values.forEach { $0.updateRoofs(poll.standing) }
+        }
     }
 
     /// Reduced motion wins over the setting: a full screen of drifting
@@ -349,10 +358,7 @@ final class SnowController {
         let pointer = NSEvent.mouseLocation
         // The observer runs whatever the season: the full-screen takeover
         // is watched always, the roofs only while a season uses them.
-        windows.poll(now: now) { [weak self] poll in
-            guard let self, self.observesWindows else { return }
-            self.panels.values.forEach { $0.updateRoofs(poll.standing) }
-        }
+        windows.poll(now: now)
         let covered = SnowSettings.onFullScreen(defaults) ? [] : fullScreenDisplayIDs()
         // Submit both displays' layer updates in one Core Animation transaction.
         CATransaction.begin()

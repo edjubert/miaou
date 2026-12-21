@@ -16,11 +16,12 @@ final class WindowObserverTests: XCTestCase {
             XCTAssertFalse(Thread.isMainThread)
             return [window]
         }
-        observer.poll(now: 1) { poll in
+        observer.subscribe { poll in
             XCTAssertTrue(Thread.isMainThread)
             XCTAssertEqual(poll.standing, [window])
             published.fulfill()
         }
+        observer.poll(now: 1)
         XCTAssertNil(observer.standing)
         wait(for: [published], timeout: 1)
         XCTAssertEqual(observer.standing, [window])

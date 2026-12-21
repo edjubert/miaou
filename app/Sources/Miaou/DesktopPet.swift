@@ -236,8 +236,9 @@ final class DesktopPetController {
     private var speechSessions = DesktopPetSpeechSessions()
     private var nextSpeechPoll: TimeInterval = 0
     /// The other apps' windows, watched for a full-screen takeover of the
-    /// displays the cat walks on.
-    private let windows = WindowObserver()
+    /// displays the cat walks on. Shared with the snow controller (see
+    /// MiaouApp): one observer means one window server round trip per poll.
+    private let windows: WindowObserver
     /// The full-screen takeover, smoothed so it does not flash.
     private var fullScreen = FullScreenWatch()
     private var timer: Timer?
@@ -246,6 +247,10 @@ final class DesktopPetController {
     /// a decoration that is supposed to move. An activity assertion keeps the
     /// app out of it while a companion exists.
     private var activity: NSObjectProtocol?
+
+    init(windows: WindowObserver = WindowObserver()) {
+        self.windows = windows
+    }
 
     func start() {
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
@@ -382,7 +387,7 @@ final class DesktopPetController {
         let message = updateSpeech(at: now)
         // A full-screen app or video covering a display sends the cat away
         // from that display alone: it does not walk over a film.
-        windows.poll(now: now) { _ in }
+        windows.poll(now: now)
         let standing = windows.standing ?? []
         var detected: Set<CGDirectDisplayID> = []
         for (id, companion) in companions {

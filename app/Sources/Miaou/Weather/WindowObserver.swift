@@ -110,20 +110,35 @@ enum WindowDiff {
 /// Keeps one window-server read in flight while the overlay uses the last
 /// snapshot. The public methods and change callbacks run on the main queue.
 final class WindowObserver {
-    static let pollInterval: TimeInterval = 0.2
+    /// One read every half second. The window server round trip holds the
+    /// connection lock that the animation's Core Animation commits need,
+    /// and a sample of the running app showed the main thread queued
+    /// behind the pollers for a fifth of its time: that is what stuttered
+    /// the snow. Half a second still lets a roof follow a dragged window
+    /// closely, and the decorations share one observer (see MiaouApp), so
+    /// a poll costs one round trip instead of one per client.
+    static let pollInterval: TimeInterval = 0.5
 
     private(set) var standing: [WindowSurface]?
-    private let reader = DispatchQueue(label: "miaou.window-observer", qos: .userInitiated)
+    /// Utility, not user initiated: a read parses a whole window list, and
+    /// that parsing must not compete with the animation's frames.
+    private let reader = DispatchQueue(label: "miaou.window-observer", qos: .utility)
     private var nextPoll: TimeInterval = 0
     private var isReading = false
     private var generation = 0
     private let read: () -> [WindowSurface]?
+    /// Everyone who wants the changes, notified on the main queue.
+    private var subscribers: [(WindowPoll) -> Void] = []
 
     init(read: @escaping () -> [WindowSurface]? = WindowObserver.read) {
         self.read = read
     }
 
-    func poll(now: TimeInterval, onChange: @escaping (WindowPoll) -> Void) {
+    func subscribe(_ onChange: @escaping (WindowPoll) -> Void) {
+        subscribers.append(onChange)
+    }
+
+    func poll(now: TimeInterval) {
         guard !isReading, now >= nextPoll else { return }
         isReading = true
         nextPoll = now + Self.pollInterval
@@ -137,7 +152,7 @@ final class WindowObserver {
                       self.standing != current else { return }
                 let changes = WindowDiff.poll(previous: self.standing ?? [], current: current)
                 self.standing = current
-                onChange(changes)
+                for subscriber in self.subscribers { subscriber(changes) }
             }
         }
     }

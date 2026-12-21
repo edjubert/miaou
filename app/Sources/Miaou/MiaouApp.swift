@@ -136,8 +136,13 @@ struct BarLabel: View {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let desktopPet = DesktopPetController()
-    private lazy var snow = SnowController(pets: desktopPet)
+    /// One window observer shared by both decorations. Two pollers meant
+    /// two window server round trips per poll, and a sample of the running
+    /// app showed the main thread queued behind them on the connection lock
+    /// for a fifth of its time: that is what stuttered the snow.
+    private let windows = WindowObserver()
+    private lazy var desktopPet = DesktopPetController(windows: windows)
+    private lazy var snow = SnowController(pets: desktopPet, windows: windows)
 
     deinit {
         UserDefaults.standard.removeObserver(self, forKeyPath: "showInDock")
