@@ -186,7 +186,7 @@ Turn **Show the cat along the bottom of the screen** off to hide the companion.
 
 The desktop decorations follow the calendar: **Season** in the settings names
 today's season, its screen effect and the accessory the cat wears. Seven windows
-are drawn: Christmas (Santa hat, snow, Santa's sleigh clearing the bank when the
+are drawn: Christmas (Santa hat, snow, optional sleigh clearing the bank when the
 desktop changes), winter (snow, goggles, ski jumper and
 skis), the April showers (rain falling in streaks, a small splash where each drop
 lands and where the pointer touches the bottom edge, an umbrella) and spring
@@ -248,17 +248,20 @@ one under the pointer, since a separate-spaces switch follows it. macOS posts
 the notification when the space has changed, not when the slide starts, so the
 sink is as early as the system allows.
 
-At Christmas the bank does not sink: Santa's sleigh crosses the screen instead,
-in from the left or the right at random, with two reindeer in harness ahead of
-it, and clears the bank under its runner as it passes, in the same spray of snow
-as the cat. The sleigh is out of the screen at both ends, and a second switch
-while it is crossing is ignored.
+In **Christmas mode**, **Show Santa's sleigh** is on by default and can be
+changed when the snow effect is enabled. On a desktop switch, the sleigh enters
+from the left or right at random, with two reindeer in harness, and clears the
+bank under its runner as it passes, in the same spray of snow as the cat. The
+sleigh starts and ends off screen, and a second desktop switch during the
+crossing is ignored. With the sleigh turned off, switching desktops sinks the
+bank as it does in winter.
 
 A full bank keeps its relief: each column has its own ceiling, a fraction
 deeper or shallower than the deepest drift, so the snow tops out in soft
 undulations instead of flattening into a bar.
 
-The option is off by default and the app runs no timer at all while it is off.
+The seasonal effect is off by default and the app runs no timer for it while it
+is off.
 Refreshes follow the display: a display link advances the snow every other
 screen refresh, so the motion stays on cadence instead of drifting with a free
 timer. Turning on the **Reduce Motion** accessibility setting stops the snow,

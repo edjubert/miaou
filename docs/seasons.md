@@ -14,7 +14,7 @@ so the southern hemisphere simply gets the northern calendar for now.
 
 | Window | Season | Screen | Cat | Drawn |
 |---|---|---|---|---|
-| Nov 1 → Dec 24 | Christmas | Snow falling and piling up; switching desktops sends Santa's sleigh across the screen, which clears the bank as it passes | Santa hat | yes |
+| Nov 1 → Dec 24 | Christmas | Snow falls and piles up. Switching desktops clears the bank, with an optional pass by Santa's sleigh | Santa hat | yes |
 | Dec 25 → Mar 19 | Winter | Snow falling and piling up | Goggles, ski jumper and skis | yes |
 | Mar 20 → Apr 30 | April showers | Rain falling in streaks, no accumulation, a small splash where each drop lands and where the pointer touches the bottom edge | Umbrella | yes |
 | May 1 → Jun 20 | Spring | Petals falling, settling into a bed of grass and flowers | Flower crown | yes |
@@ -164,16 +164,16 @@ so the southern hemisphere simply gets the northern calendar for now.
   frame, so that a wave crossing in a second and a half shimmers instead of
   strobing. `SnowController` already listens for
   `activeSpaceDidChangeNotification`: `WeatherView.spaceChanged()` sends the wave
-  in for the beach, as it drops the bank for the snow.
-- At Christmas a desktop switch does not sink the bank: Santa's sleigh crosses
-  the screen instead, in from one edge or the other at random, in two and a half
-  seconds, and clears the bank under its runner as it goes, the way the cat does
-  and in the same spray of snow. The rest of the winter keeps the sinking bank
-  and the snow-globe shake. Christmas and winter are both `Weather.snow`, so the
-  season says which it is through `SeasonEffects.sleigh`, which `SnowController`
-  hands to the view (`WeatherView.sleighOnSpaceChange`). It is a `Sleigh` (the
-  front of its runner, a heading, a pace and the height of the cat) and nothing
-  more, as the wave is a `Beach.Wave`: `SleighArt` draws everything from that.
+  in for the beach.
+- When **Show Santa's sleigh** is enabled in Christmas mode, a desktop switch
+  sends the sleigh in from one edge or the other at random. It crosses the screen
+  in two and a half seconds and clears the bank under its runner as it goes, in
+  the same spray of snow as the cat. The setting is on by default. With it off,
+  the bank sinks and the flakes shake on a desktop switch, as they do in winter.
+  `SnowController` combines `SeasonEffects.sleigh` with `SnowSettings.sleighEnabled`
+  to set `WeatherView.sleighOnSpaceChange`. A `Sleigh` stores the front of its
+  runner, its heading and pace, and the height of the cat. `SleighArt` draws it
+  from those values.
   Two reindeer in harness run ahead of the runner, the lead one with a red
   nose, Santa sits in the sleigh behind it with a sack and a stack of gifts,
   and gold dust hangs in its wake, on one layer per colour: the pale colours

@@ -1225,6 +1225,7 @@ struct WeatherField {
     /// with no spray, so nothing of the old space lingers and the change
     /// reads as an effect rather than a glitch.
     mutating func dropBank() {
+        sleigh = nil
         collapseFrom = drift
         collapseLeft = Self.collapseDuration
         rows = Array(repeating: [LeafRow](), count: rows.count)
@@ -1345,6 +1346,9 @@ enum WeatherGeometry {
 
 /// Snow settings, read from the user defaults the settings pane writes.
 enum SnowSettings {
+    static let sleighEnabledKey = "snowSleighEnabled"
+    static let defaultSleighEnabled = true
+
     static func enabled(_ defaults: UserDefaults) -> Bool {
         defaults.bool(forKey: "snowEnabled")
     }
@@ -1355,6 +1359,10 @@ enum SnowSettings {
 
     static func screens(_ defaults: UserDefaults) -> DesktopPetScreenMode {
         DesktopPetScreenMode.stored(defaults.string(forKey: "snowScreens"))
+    }
+
+    static func sleighEnabled(_ defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: sleighEnabledKey) as? Bool ?? defaultSleighEnabled
     }
 
     /// True when the effects stay up over a full-screen take over, the
