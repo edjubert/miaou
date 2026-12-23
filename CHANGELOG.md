@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-23
+
 ### Added
 
+- Hold Command over the desktop cat to keep it still. Small pointer
+  movements pet it and send hearts flying. Command-drag picks it up,
+  and releasing it above the ground lets it fall back down.
+- The Settings window shows the cat's daily love total. It resets at
+  local midnight, and a burst of hearts celebrates 10 love and every
+  multiple of 100. The cat can ask for pets once or twice a day.
 - **Christmas mode** now lets you turn off Santa's sleigh. The snow bank still
   sinks away when you switch desktops with the sleigh off.
 
