@@ -96,6 +96,9 @@ struct MainWindow: View {
     @AppStorage("desktopPetScreens") private var desktopPetScreensRaw = DesktopPetScreenMode.primary.rawValue
     @AppStorage("desktopPetSize") private var desktopPetSizeRaw = DesktopPetSize.medium.rawValue
     @AppStorage("desktopPetPet") private var desktopPetPetRaw = BarPet.chaton.rawValue
+    @AppStorage(DesktopPetLove.countKey) private var desktopPetLoveRecord = Data()
+    @AppStorage(DesktopPetReminderFrequency.storageKey) private var desktopPetReminderRaw =
+        DesktopPetReminderFrequency.daily.rawValue
     // Santa hat on the desktop cat, off by default.
     @AppStorage("desktopPetSantaHat") private var desktopPetSantaHat = false
     @AppStorage("desktopPetSpeechEnabled") private var desktopPetSpeechEnabled = false
@@ -514,6 +517,7 @@ struct MainWindow: View {
             }
             Section(L10n.t("desktopPet.headline")) {
                 Toggle(L10n.t("desktopPet.toggle"), isOn: $desktopPetEnabled)
+                desktopPetLoveSettings
                 Picker(L10n.t("desktopPet.screen"), selection: $desktopPetScreensRaw) {
                     ForEach(DesktopPetScreenMode.allCases, id: \.rawValue) { mode in
                         Text(mode.label).tag(mode.rawValue)
@@ -751,6 +755,24 @@ struct MainWindow: View {
         .formStyle(.grouped)
     }
 
+    @ViewBuilder private var desktopPetLoveSettings: some View {
+        LabeledContent(L10n.t("desktopPet.love.total")) {
+            TimelineView(.everyMinute) { context in
+                Text(DesktopPetLove.total(in: desktopPetLoveRecord, at: context.date),
+                     format: .number.locale(L10n.locale))
+                    .monospacedDigit()
+            }
+        }
+        Picker(L10n.t("desktopPet.love.reminder"), selection: $desktopPetReminderRaw) {
+            ForEach(DesktopPetReminderFrequency.allCases, id: \.rawValue) { frequency in
+                Text(L10n.t("desktopPet.love.reminder.\(frequency.rawValue)")).tag(frequency.rawValue)
+            }
+        }
+        .pickerStyle(.menu)
+        .id("desktopPetLoveReminder-\(languageRaw)")
+        .disabled(!desktopPetEnabled)
+    }
+
     private func resetSettings() {
         barModeRaw = BarMode.percent.rawValue
         barIconRaw = BarIconStyle.logo.rawValue
@@ -762,6 +784,7 @@ struct MainWindow: View {
         desktopPetScreensRaw = DesktopPetScreenMode.primary.rawValue
         desktopPetSizeRaw = DesktopPetSize.medium.rawValue
         desktopPetPetRaw = BarPet.chaton.rawValue
+        desktopPetReminderRaw = DesktopPetReminderFrequency.daily.rawValue
         desktopPetSantaHat = false
         snowEnabled = false
         effectStep = EffectStep.default.rawValue

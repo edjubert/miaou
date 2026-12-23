@@ -114,16 +114,22 @@ struct DesktopPetMotion {
     /// Default walking speed, in points per second.
     static let walkingSpeed: CGFloat = 42
     static let hopDuration: TimeInterval = 0.3
+    private static let gravity: CGFloat = 2_400
 
     /// Current walking speed, in points per second; set from the user
     /// setting before each advance.
     var speed: CGFloat = Self.walkingSpeed
 
     private struct Hop {
-        let startedAt: TimeInterval
+        var startedAt: TimeInterval
         let startX: CGFloat
         let endX: CGFloat
         let height: CGFloat
+    }
+
+    private enum Pickup {
+        case held(offset: CGPoint)
+        case falling(from: CGFloat, since: TimeInterval)
     }
 
     private(set) var x: CGFloat = 0
@@ -131,16 +137,26 @@ struct DesktopPetMotion {
     private(set) var verticalOffset: CGFloat = 0
     private(set) var isResting = true
     private var hop: Hop?
+    private var pickup: Pickup?
     private var wasHovered = false
     private var wasAutonomous = false
     private var seekNearestEdge = false
 
     var isHopping: Bool { hop != nil }
+    var isHeld: Bool {
+        if case .held = pickup { return true }
+        return false
+    }
+    var isFalling: Bool {
+        if case .falling = pickup { return true }
+        return false
+    }
 
     mutating func place(at x: CGFloat, direction: CGFloat = 1) {
         self.x = x
         self.direction = direction
         hop = nil
+        pickup = nil
         verticalOffset = 0
         isResting = true
         wasHovered = false
@@ -156,10 +172,29 @@ struct DesktopPetMotion {
         }
     }
 
+    mutating func grab(at pointer: CGPoint, origin: CGPoint, ground: CGFloat) {
+        pickup = .held(offset: CGPoint(x: pointer.x - origin.x, y: pointer.y - origin.y))
+        x = origin.x
+        verticalOffset = max(0, origin.y - ground)
+        hop = nil
+    }
+
+    mutating func drag(to pointer: CGPoint, within limits: ClosedRange<CGFloat>,
+                       ground: CGFloat, ceiling: CGFloat) {
+        guard case .held(let offset) = pickup else { return }
+        x = min(max(pointer.x - offset.x, limits.lowerBound), limits.upperBound)
+        verticalOffset = min(max(0, pointer.y - offset.y - ground), max(0, ceiling - ground))
+    }
+
+    mutating func release(at time: TimeInterval) {
+        guard isHeld else { return }
+        pickup = verticalOffset > 0 ? .falling(from: verticalOffset, since: time) : nil
+    }
+
     mutating func advance(at time: TimeInterval, elapsed: TimeInterval,
                           within limits: ClosedRange<CGFloat>, pointerOnLeft: Bool?,
                           petSize: CGSize, autonomous: Bool = false,
-                          sleepMode: DesktopPetSleepMode = .edge) {
+                          sleepMode: DesktopPetSleepMode = .edge, paused: Bool = false) {
         x = min(max(x, limits.lowerBound), limits.upperBound)
         let sessionEnded = wasAutonomous && !autonomous
         wasAutonomous = autonomous
@@ -170,6 +205,17 @@ struct DesktopPetMotion {
         let hovered = pointerOnLeft != nil
         let entered = hovered && !wasHovered
         defer { wasHovered = hovered }
+        if isHeld { return }
+        if case .falling(let height, let startedAt) = pickup {
+            let seconds = CGFloat(max(time - startedAt, 0))
+            verticalOffset = max(0, height - Self.gravity * seconds * seconds / 2)
+            if verticalOffset == 0 { pickup = nil }
+            return
+        }
+        if paused {
+            hop?.startedAt += max(elapsed, 0)
+            return
+        }
         if entered, hop == nil, let pointerOnLeft {
             direction = pointerOnLeft ? 1 : -1
             let room = direction > 0 ? limits.upperBound - x : x - limits.lowerBound
@@ -225,16 +271,42 @@ struct DesktopPetMotion {
     }
 }
 
+struct DesktopPetStroke {
+    private static let distance: CGFloat = 12
+    private static let interval: TimeInterval = 0.25
+    private var lastPoint: CGPoint?
+    private var travel: CGFloat = 0
+    private var lastHeart = -TimeInterval.infinity
+
+    mutating func update(at point: CGPoint?, time: TimeInterval) -> Bool {
+        defer { lastPoint = point }
+        guard let point, let lastPoint else {
+            travel = 0
+            return false
+        }
+        let step = hypot(point.x - lastPoint.x, point.y - lastPoint.y)
+        guard step > 0 else { return false }
+        travel = min(travel + step, Self.distance)
+        guard travel >= Self.distance, time - lastHeart >= Self.interval else { return false }
+        travel = 0
+        lastHeart = time
+        return true
+    }
+}
+
 /// A separate, non-activating window lets the pet cross the desktop
 /// without a widget background or an invisible rectangle eating clicks.
 final class DesktopPetController {
     private let defaults = UserDefaults.standard
+    private let love = DesktopPetLove(defaults: .standard)
     private var observations: Set<AnyCancellable> = []
     private var companions: [CGDirectDisplayID: DesktopPetCompanion] = [:]
     private let speechSource = DesktopPetSpeechSource()
     private var speechPresentation = DesktopPetSpeechPresentation()
     private var speechSessions = DesktopPetSpeechSessions()
     private var nextSpeechPoll: TimeInterval = 0
+    private var pettingReminder: (display: CGDirectDisplayID, expiresAt: TimeInterval)?
+    private var nextReminderPoll: TimeInterval = 0
     /// The other apps' windows, watched for a full-screen takeover of the
     /// displays the cat walks on.
     private let windows = WindowObserver()
@@ -278,6 +350,8 @@ final class DesktopPetController {
         speechPresentation.hide()
         speechSessions.reset()
         nextSpeechPoll = 0
+        pettingReminder = nil
+        nextReminderPoll = 0
     }
 
     /// The desktop pet has its own chaton/chonk choice, independent of the
@@ -362,11 +436,12 @@ final class DesktopPetController {
     private func tick() {
         guard !companions.isEmpty else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        let elapsed = min(max(now - previousTime, 0), 0.1)
+        let elapsed = max(now - previousTime, 0)
         previousTime = now
-        // Poll the pointer without capturing mouse events: clicks continue
-        // to pass through the companion to the desktop or window below.
+        // Polling also sees Command while another app has keyboard focus.
         let pointer = NSEvent.mouseLocation
+        let commandDown = NSEvent.modifierFlags.contains(.command)
+        let leftMouseDown = NSEvent.pressedMouseButtons & 1 != 0
         let animationMode = ChatonAnimationMode(
             rawValue: defaults.string(forKey: "desktopPetAnimation") ?? ""
         ) ?? .session
@@ -396,15 +471,42 @@ final class DesktopPetController {
         if SnowSettings.onFullScreen(defaults) { covered = [] }
 
         for (id, companion) in companions {
-            let visible = !covered.contains(id)
-            let bottomOffset = Self.bottomOffset(defaults, isBuiltIn: companion.isBuiltIn)
             companion.tick(at: now, elapsed: elapsed, pointer: pointer,
+                           commandDown: commandDown, leftMouseDown: leftMouseDown,
                            autonomous: autonomous, colorMode: colorMode, live: live,
-                           bottomOffset: bottomOffset, speed: speed, sleepMode: sleepMode,
-                           glassTransparency: glassTransparency, visible: visible)
-            companion.showSpeech(message, glassTransparency: speechGlassTransparency,
-                                  visible: visible)
+                           speed: speed, sleepMode: sleepMode,
+                           glassTransparency: glassTransparency, visible: !covered.contains(id)) {
+                pettingReminder = nil
+                return love.recordStroke()
+            }
         }
+        let reminderDisplay = message == nil ? updatePettingReminder(at: now, pointer: pointer, covered: covered) : nil
+        for (id, companion) in companions {
+            companion.showSpeech(message, asksForPetting: id == reminderDisplay,
+                                  glassTransparency: speechGlassTransparency, visible: !covered.contains(id))
+        }
+    }
+
+    private func updatePettingReminder(at now: TimeInterval, pointer: CGPoint,
+                                       covered: Set<CGDirectDisplayID>) -> CGDirectDisplayID? {
+        if let reminder = pettingReminder {
+            if now < reminder.expiresAt, love.frequency != .off,
+               companions[reminder.display] != nil, !covered.contains(reminder.display),
+               CGDisplayIsAsleep(reminder.display) == 0 {
+                return reminder.display
+            }
+            pettingReminder = nil
+        }
+        guard now >= nextReminderPoll else { return nil }
+        nextReminderPoll = now + 1
+        guard !companions.values.contains(where: \.isBeingHandled),
+              let slot = love.dueReminder(at: Date()) else { return nil }
+        let available = companions.keys.filter { !covered.contains($0) && CGDisplayIsAsleep($0) == 0 }
+        guard let display = available.first(where: { companions[$0]?.displayFrame.contains(pointer) == true })
+                ?? available.first(where: { $0 == CGMainDisplayID() }) ?? available.min() else { return nil }
+        pettingReminder = (display, now + 12)
+        love.markReminderShown(slot)
+        return display
     }
 
     /// Whether the cat walks on its own: in "always" animation mode, or
@@ -493,7 +595,6 @@ final class DesktopPetController {
 /// Each selected display has independent movement, hover detection and windows.
 private final class DesktopPetCompanion {
     private var display: DesktopPetDisplay
-    var isBuiltIn: Bool { display.isBuiltIn }
     /// The display the cat walks on, for whoever needs to know what covers
     /// it.
     var displayFrame: CGRect { display.frame }
@@ -507,8 +608,20 @@ private final class DesktopPetCompanion {
     private let panel: DesktopPetPanel
     private var artwork: DesktopPetView
     private var motion = DesktopPetMotion()
+    private var stroke = DesktopPetStroke()
+    private let hearts = DesktopPetHearts()
     private var speechPanel: DesktopPetPanel?
     private var speechView: DesktopPetSpeechView?
+
+    private var groundY: CGFloat {
+        let offset = DesktopPetController.bottomOffset(UserDefaults.standard, isBuiltIn: display.isBuiltIn)
+        return display.frame.minY + DesktopPetController.panelOffset(offset, decoration: decoration)
+    }
+
+    private var horizontalLimits: ClosedRange<CGFloat> {
+        let area = display.walkArea
+        return area.minX...max(area.minX, area.maxX - panel.frame.width)
+    }
 
     init(display: DesktopPetDisplay, pet: BarPet, size: DesktopPetSize,
          decoration: PetDecoration, zombie: Bool = false,
@@ -526,14 +639,11 @@ private final class DesktopPetCompanion {
                                 identifier: "miaou-desktop-pet-\(display.id)",
                                 title: L10n.t("desktopPet.headline"))
         panel.contentView = artwork
-        let area = display.walkArea
-        let maxX = max(area.minX, area.maxX - dimensions.width)
-        motion.place(at: area.minX + (maxX - area.minX) * startingFraction, direction: direction)
-        panel.setFrameOrigin(CGPoint(x: motion.x,
-                                     y: area.minY + DesktopPetController.panelOffset(
-                                         DesktopPetController.bottomOffset(
-                                             UserDefaults.standard, isBuiltIn: display.isBuiltIn),
-                                         decoration: decoration)))
+        panel.handleMouseEvent = { [weak self] event in self?.handleMouse(event) ?? false }
+        let limits = horizontalLimits
+        let startX = limits.lowerBound + (limits.upperBound - limits.lowerBound) * startingFraction
+        motion.place(at: startX, direction: direction)
+        panel.setFrameOrigin(CGPoint(x: motion.x, y: groundY))
         panel.orderFrontRegardless()
     }
 
@@ -559,8 +669,10 @@ private final class DesktopPetCompanion {
 
     /// Frame of the companion panel, in screen coordinates.
     var frame: CGRect { panel.frame }
+    var isBeingHandled: Bool { motion.isHeld || motion.isFalling || !panel.ignoresMouseEvents }
 
     func close() {
+        hearts.hide()
         panel.close()
         speechPanel?.close()
     }
@@ -570,12 +682,17 @@ private final class DesktopPetCompanion {
     private var stoodDown = false
 
     func tick(at now: TimeInterval, elapsed: TimeInterval, pointer: CGPoint,
+              commandDown: Bool, leftMouseDown: Bool,
               autonomous: Bool, colorMode: ChatonColorMode, live: Bool,
-              bottomOffset: CGFloat, speed: CGFloat, sleepMode: DesktopPetSleepMode,
-              glassTransparency: Double, visible: Bool) {
+              speed: CGFloat, sleepMode: DesktopPetSleepMode,
+              glassTransparency: Double, visible: Bool, recordStroke: () -> Int) {
         if !visible {
             if !stoodDown {
                 stoodDown = true
+                motion.release(at: now)
+                stroke = DesktopPetStroke()
+                hearts.hide()
+                panel.ignoresMouseEvents = true
                 panel.orderOut(nil)
                 speechPanel?.orderOut(nil)
             }
@@ -585,47 +702,104 @@ private final class DesktopPetCompanion {
             stoodDown = false
             panel.orderFrontRegardless()
         }
-        let area = display.walkArea
-        let maxX = max(area.minX, area.maxX - panel.frame.width)
-        let localPointer = CGPoint(x: pointer.x - panel.frame.minX,
-                                   y: pointer.y - panel.frame.minY)
-        let hovered = panel.frame.contains(pointer) && artwork.containsPet(at: localPointer)
+        if motion.isHeld {
+            drag(to: pointer)
+            // Recover the release even if AppKit loses the mouse sequence.
+            if !leftMouseDown { motion.release(at: now) }
+        }
+        let hovered = containsPet(at: pointer)
+        let pickedUp = motion.isHeld || motion.isFalling
+        let paused = commandDown && hovered && !pickedUp
+        if stroke.update(at: paused && !leftMouseDown ? pointer : nil, time: now) {
+            let head = artwork.headPosition
+            let origin = CGPoint(x: panel.frame.minX + head.x, y: panel.frame.minY + head.y)
+            if DesktopPetLove.isMilestone(recordStroke()) {
+                hearts.celebrate(from: origin, within: display.frame, at: now)
+            } else {
+                hearts.emit(from: origin, at: now)
+            }
+        }
+        hearts.update(at: now)
         motion.speed = speed
-        motion.advance(at: now, elapsed: elapsed, within: area.minX...maxX,
-                       pointerOnLeft: hovered ? localPointer.x < panel.frame.width / 2 : nil,
-                       petSize: panel.frame.size, autonomous: autonomous, sleepMode: sleepMode)
+        motion.advance(at: now, elapsed: elapsed, within: horizontalLimits,
+                       pointerOnLeft: hovered ? pointer.x < panel.frame.midX : nil,
+                       petSize: panel.frame.size, autonomous: autonomous, sleepMode: sleepMode,
+                       paused: paused)
         let frame: Int
         var elevation = motion.verticalOffset
-        if motion.isResting {
+        if paused || pickedUp {
+            frame = artwork.currentFrame ?? pet.restFrame
+        } else if motion.isResting {
             frame = pet.restFrame
         } else {
             frame = artwork.walkFrame(at: now)
-            if !motion.isHopping {
-                elevation += pet.bobOffset(at: now)
-            }
+            if !motion.isHopping { elevation += pet.bobOffset(at: now) }
         }
-        let scale = display.backingScaleFactor
-        let ground = DesktopPetController.panelOffset(bottomOffset, decoration: decoration)
-        let origin = CGPoint(x: (motion.x * scale).rounded() / scale,
-                             y: ((area.minY + ground + elevation) * scale).rounded() / scale)
-        if origin != panel.frame.origin { panel.setFrameOrigin(origin) }
+        if !paused { positionPanel(elevation: elevation) }
         artwork.show(frame: frame, mirrored: motion.direction < 0,
                      colored: DesktopPetController.colored(mode: colorMode, live: live,
                                                            resting: motion.isResting),
                      glassTransparency: glassTransparency)
+        updateMouseCapture(at: pointer, commandDown: commandDown)
     }
 
-    func showSpeech(_ message: DesktopPetMessage?, glassTransparency: Double,
+    private func containsPet(at point: CGPoint) -> Bool {
+        guard panel.frame.contains(point) else { return false }
+        return artwork.containsPet(at: panel.convertPoint(fromScreen: point))
+    }
+
+    private func updateMouseCapture(at pointer: CGPoint, commandDown: Bool) {
+        let capture = motion.isHeld || (commandDown && containsPet(at: pointer))
+        if panel.ignoresMouseEvents == capture { panel.ignoresMouseEvents = !capture }
+    }
+
+    private func positionPanel(elevation: CGFloat) {
+        let scale = display.backingScaleFactor
+        let origin = CGPoint(x: (motion.x * scale).rounded() / scale,
+                             y: ((groundY + elevation) * scale).rounded() / scale)
+        if origin != panel.frame.origin { panel.setFrameOrigin(origin) }
+    }
+
+    private func drag(to pointer: CGPoint) {
+        motion.drag(to: pointer, within: horizontalLimits, ground: groundY,
+                    ceiling: display.frame.maxY - panel.frame.height)
+        positionPanel(elevation: motion.verticalOffset)
+    }
+
+    private func handleMouse(_ event: NSEvent) -> Bool {
+        guard !stoodDown else { return false }
+        switch event.type {
+        case .leftMouseDown:
+            let pointer = panel.convertPoint(toScreen: event.locationInWindow)
+            guard event.modifierFlags.contains(.command), containsPet(at: pointer) else { return false }
+            motion.grab(at: pointer, origin: panel.frame.origin, ground: groundY)
+        case .leftMouseDragged:
+            guard motion.isHeld else { return false }
+            drag(to: NSEvent.mouseLocation)
+        case .leftMouseUp:
+            guard motion.isHeld else { return false }
+            let pointer = NSEvent.mouseLocation
+            drag(to: pointer)
+            motion.release(at: ProcessInfo.processInfo.systemUptime)
+            updateMouseCapture(at: pointer, commandDown: event.modifierFlags.contains(.command))
+        default:
+            return false
+        }
+        return true
+    }
+
+    func showSpeech(_ message: DesktopPetMessage?, asksForPetting: Bool, glassTransparency: Double,
                     visible: Bool = true) {
         if !visible {
             speechPanel?.orderOut(nil)
             return
         }
-        guard let message else {
+        guard message != nil || asksForPetting else {
             if let speechPanel, speechPanel.isVisible { speechPanel.orderOut(nil) }
             return
         }
-        let frame = DesktopPetSpeechView.frame(above: panel.frame, within: display.visibleFrame)
+        let frame = DesktopPetSpeechView.frame(above: panel.frame, within: display.visibleFrame,
+                                               reminder: asksForPetting)
         if speechPanel == nil {
             let bubble = DesktopPetPanel(contentRect: frame,
                                          identifier: "miaou-desktop-speech-\(display.id)",
@@ -646,12 +820,19 @@ private final class DesktopPetCompanion {
         }
         if let speechPanel, speechPanel.frame != frame { speechPanel.setFrame(frame, display: false) }
         speechView?.tailX = panel.frame.midX - frame.minX
-        speechView?.show(message, glassTransparency: glassTransparency)
+        if let message {
+            speechView?.show(message, glassTransparency: glassTransparency)
+        } else {
+            speechView?.showReminder(L10n.t("desktopPet.love.reminder.message"),
+                                     glassTransparency: glassTransparency)
+        }
         if speechPanel?.isVisible == false { speechPanel?.orderFrontRegardless() }
     }
 }
 
-private final class DesktopPetPanel: NSPanel {
+final class DesktopPetPanel: NSPanel {
+    var handleMouseEvent: ((NSEvent) -> Bool)?
+
     init(contentRect: CGRect, identifier: String, title: String) {
         super.init(contentRect: contentRect, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
@@ -672,6 +853,11 @@ private final class DesktopPetPanel: NSPanel {
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+
+    override func sendEvent(_ event: NSEvent) {
+        // The desktop cat receives its grab before AppKit's first-click handling.
+        if handleMouseEvent?(event) != true { super.sendEvent(event) }
+    }
 }
 
 /// The companion and its speech bubble use the same native backdrop.
@@ -706,6 +892,7 @@ final class DesktopPetView: NSView {
         let dots: [(rect: CGRect, tone: Int)]
         let decoration: [(rect: CGRect, tone: DecorationTone)]
         let glass: CGPath
+        let head: CGPoint
     }
 
     private let pet: BarPet
@@ -719,6 +906,13 @@ final class DesktopPetView: NSView {
     private let mask = CAShapeLayer()
     private var shownFrame = -1
     private var shownMirrored = false
+
+    var currentFrame: Int? { shownFrame >= 0 ? shownFrame : nil }
+
+    var headPosition: CGPoint {
+        let head = poses[currentFrame ?? pet.restFrame].head
+        return CGPoint(x: shownMirrored ? bounds.width - head.x : head.x, y: head.y)
+    }
 
     init(pet: BarPet, size: CGSize, backingScaleFactor: CGFloat = 0,
          decoration selected: PetDecoration = .none, zombie: Bool = false) {
@@ -755,11 +949,15 @@ final class DesktopPetView: NSView {
             let decorationRects = pet.cellRects(decorationDots.map { (col: $0.col, row: $0.row) },
                                                 size: size, scale: backingScaleFactor,
                                                 window: window)
+            let head = pet.decorationAnchor(for: frames[index])
+            let headRect = pet.cellRects([(col: head.headCol, row: head.headRow)], size: size,
+                                         scale: backingScaleFactor, window: window)[0]
+            let crown = native(headRect)
             return Pose(dots: geometry.map { (native($0.rect), $0.tone) },
                         decoration: zip(decorationRects, decorationDots).map {
                             (native($0), $1.tone)
                         },
-                        glass: path)
+                        glass: path, head: CGPoint(x: crown.midX, y: crown.maxY))
         }
         // Awake poses only: raised ears for the cats, open eyes for the fish.
         walking = pet.walkingFrames
@@ -798,10 +996,11 @@ final class DesktopPetView: NSView {
         DesktopPetGlass.apply(transparency: glassTransparency, to: glass)
         dots.colored = colored
         dots.zombie = zombie
+        let frame = min(max(frame, 0), poses.count - 1)
         guard frame != shownFrame || mirrored != shownMirrored else { return }
         shownFrame = frame
         shownMirrored = mirrored
-        let pose = poses[min(max(frame, 0), poses.count - 1)]
+        let pose = poses[frame]
         var transform = CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: bounds.width, ty: 0)
         CATransaction.begin()
         CATransaction.setDisableActions(true)

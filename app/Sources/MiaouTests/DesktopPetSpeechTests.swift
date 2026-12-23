@@ -323,6 +323,33 @@ final class DesktopPetSpeechTests: XCTestCase {
         XCTAssertTrue(narrow.contains(DesktopPetSpeechView.frame(above: .zero, within: narrow)))
     }
 
+    func testPettingReminderUsesACompactBubbleAndRestoresTheSessionTitle() throws {
+        let cat = CGRect(x: 200, y: 0, width: 200, height: 100)
+        let screen = CGRect(x: 0, y: 0, width: 1_024, height: 768)
+        let sessionFrame = DesktopPetSpeechView.frame(above: cat, within: screen)
+        let reminderFrame = DesktopPetSpeechView.frame(above: cat, within: screen, reminder: true)
+        XCTAssertTrue(screen.contains(reminderFrame))
+        XCTAssertLessThan(reminderFrame.height, sessionFrame.height)
+
+        let view = DesktopPetSpeechView()
+        view.setFrameSize(reminderFrame.size)
+        view.showReminder("Une caresse ?", glassTransparency: 0)
+        view.layoutSubtreeIfNeeded()
+        let fields = view.subviews.compactMap { $0 as? NSTextField }
+        let title = try XCTUnwrap(fields.first)
+        let body = try XCTUnwrap(fields.last)
+        XCTAssertTrue(title.isHidden)
+        XCTAssertEqual(body.stringValue, "Une caresse ?")
+        XCTAssertTrue(view.bounds.contains(body.frame))
+
+        view.setFrameSize(sessionFrame.size)
+        view.show(DesktopPetMessage(sessionID: "a", title: "Vibe", text: "Bonjour",
+                                   completedAt: 1, sequence: 1))
+        XCTAssertFalse(title.isHidden)
+        XCTAssertEqual(title.stringValue, "Vibe")
+        XCTAssertEqual(body.stringValue, "Bonjour")
+    }
+
     func testBubbleRendersTextAndPointer() throws {
         let view = DesktopPetSpeechView()
         view.appearance = NSAppearance(named: .aqua)
