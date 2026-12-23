@@ -8,10 +8,121 @@ final class DesktopPetTests: XCTestCase {
     private func advance(_ motion: inout DesktopPetMotion, at time: TimeInterval,
                          elapsed: TimeInterval = 0.1, limits: ClosedRange<CGFloat> = 0...400,
                          pointerOnLeft: Bool? = nil, autonomous: Bool = false,
-                         sleepMode: DesktopPetSleepMode = .edge) {
+                         sleepMode: DesktopPetSleepMode = .edge, paused: Bool = false) {
         motion.advance(at: time, elapsed: elapsed, within: limits,
                        pointerOnLeft: pointerOnLeft, petSize: petSize,
-                       autonomous: autonomous, sleepMode: sleepMode)
+                       autonomous: autonomous, sleepMode: sleepMode, paused: paused)
+    }
+
+    func testCommandHoverFreezesTheWalkAndSuppressesTheHopUntilAnotherEntry() {
+        var motion = DesktopPetMotion()
+        motion.place(at: 100)
+        advance(&motion, at: 1, autonomous: true)
+        let stoppedX = motion.x
+        advance(&motion, at: 1.1, pointerOnLeft: true, autonomous: true, paused: true)
+        advance(&motion, at: 2, pointerOnLeft: false, autonomous: true, paused: true)
+        XCTAssertEqual(motion.x, stoppedX)
+        XCTAssertFalse(motion.isHopping)
+
+        advance(&motion, at: 2.1, pointerOnLeft: false, autonomous: true)
+        XCTAssertEqual(motion.x, stoppedX + DesktopPetMotion.walkingSpeed * 0.1, accuracy: 0.001)
+        XCTAssertFalse(motion.isHopping)
+        advance(&motion, at: 2.2, autonomous: true)
+        advance(&motion, at: 2.3, pointerOnLeft: false, autonomous: true)
+        XCTAssertTrue(motion.isHopping)
+    }
+
+    func testCommandHoverPausesAnInProgressHop() {
+        var motion = DesktopPetMotion()
+        motion.place(at: 100)
+        advance(&motion, at: 1, pointerOnLeft: true)
+        advance(&motion, at: 1.1)
+        let height = motion.verticalOffset
+        let x = motion.x
+        advance(&motion, at: 2.1, elapsed: 1, pointerOnLeft: true, paused: true)
+        XCTAssertEqual(motion.verticalOffset, height)
+        XCTAssertEqual(motion.x, x)
+
+        advance(&motion, at: 2.15, elapsed: 0.05)
+        XCTAssertEqual(motion.x, 150, accuracy: 0.001)
+        XCTAssertEqual(motion.verticalOffset, petSize.height / 2, accuracy: 0.001)
+        advance(&motion, at: 2.31, elapsed: 0.16)
+        XCTAssertFalse(motion.isHopping)
+        XCTAssertEqual(motion.x, 200, accuracy: 0.001)
+    }
+
+    func testDraggingKeepsTheGrabOffsetAndReleasingFallsVerticallyToTheGround() {
+        var motion = DesktopPetMotion()
+        let ground: CGFloat = -240
+        let origin = CGPoint(x: 100, y: ground)
+        let pointer = CGPoint(x: 124, y: ground + 10)
+        motion.grab(at: pointer, origin: origin, ground: ground)
+        motion.drag(to: CGPoint(x: 204, y: 70), within: 0...400, ground: ground, ceiling: 200)
+        XCTAssertTrue(motion.isHeld)
+        XCTAssertEqual(motion.x, 180)
+        XCTAssertEqual(motion.verticalOffset + ground, 60)
+
+        motion.drag(to: CGPoint(x: 700, y: 550), within: 0...400, ground: ground, ceiling: 200)
+        XCTAssertEqual(motion.x, 400)
+        XCTAssertEqual(motion.verticalOffset + ground, 200)
+        motion.release(at: 1)
+        XCTAssertFalse(motion.isHeld)
+        XCTAssertTrue(motion.isFalling)
+        advance(&motion, at: 1.2, pointerOnLeft: true, autonomous: true, paused: true)
+        XCTAssertLessThan(motion.verticalOffset + ground, 200)
+        XCTAssertGreaterThan(motion.verticalOffset, 0)
+        XCTAssertEqual(motion.x, 400)
+        advance(&motion, at: 2, pointerOnLeft: true, autonomous: true, paused: true)
+        XCTAssertFalse(motion.isFalling)
+        XCTAssertFalse(motion.isHopping)
+        XCTAssertEqual(motion.verticalOffset + ground, ground)
+        XCTAssertEqual(motion.x, 400)
+    }
+
+    func testShortStrokesEmitHeartsWithMovementAndACooldown() {
+        var stroke = DesktopPetStroke()
+        let start = CGPoint(x: 10, y: 10)
+        let end = CGPoint(x: 16, y: 10)
+        XCTAssertFalse(stroke.update(at: start, time: 1))
+        XCTAssertFalse(stroke.update(at: end, time: 1.05))
+        XCTAssertTrue(stroke.update(at: start, time: 1.1))
+        XCTAssertFalse(stroke.update(at: end, time: 1.15))
+        XCTAssertFalse(stroke.update(at: start, time: 1.2))
+        XCTAssertFalse(stroke.update(at: start, time: 1.5))
+        XCTAssertTrue(stroke.update(at: end, time: 1.55))
+
+        XCTAssertFalse(stroke.update(at: nil, time: 2))
+        XCTAssertFalse(stroke.update(at: CGPoint(x: 200, y: 200), time: 2.05))
+    }
+
+    func testTheNonKeyPanelHandlesMouseEventsBeforeAppKitFirstClickHandling() throws {
+        _ = NSApplication.shared
+        let rect = CGRect(origin: .zero, size: petSize)
+        let panel = DesktopPetPanel(contentRect: rect, identifier: "test-pet", title: "Miaou")
+        defer { panel.close() }
+        panel.ignoresMouseEvents = false
+        var received: [NSEvent.EventType] = []
+        panel.handleMouseEvent = {
+            received.append($0.type)
+            return true
+        }
+        let point = CGPoint(x: rect.midX, y: rect.midY)
+        let outside = CGPoint(x: rect.maxX + 10, y: rect.maxY + 10)
+        let sequence: [(NSEvent.EventType, CGPoint, NSEvent.ModifierFlags)] = [
+            (.leftMouseDown, point, .command),
+            (.leftMouseDragged, outside, []),
+            (.leftMouseUp, outside, []),
+        ]
+        for (index, action) in sequence.enumerated() {
+            let (type, location, modifiers) = action
+            let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: location,
+                                                       modifierFlags: modifiers, timestamp: Double(index),
+                                                       windowNumber: panel.windowNumber, context: nil,
+                                                       eventNumber: index, clickCount: 1, pressure: 1))
+            panel.sendEvent(event)
+        }
+        XCTAssertFalse(panel.isKeyWindow)
+        XCTAssertEqual(received, sequence.map(\.0))
     }
 
     func testSpeedDefaultsToTheWalkingSpeedAndClampsToASaneRange() {
@@ -531,6 +642,7 @@ final class DesktopPetTests: XCTestCase {
             let size = CGSize(width: 200, height: 200 * pet.barWindow.height / pet.barWindow.width)
             let view = DesktopPetView(pet: pet, size: size)
             view.show(frame: pet.restFrame, mirrored: false, glassTransparency: 0.12)
+            let head = view.headPosition
             XCTAssertFalse(view.subviews[0].isHidden)
             XCTAssertEqual(view.subviews[0].alphaValue, 0.88, accuracy: 0.001)
             XCTAssertFalse(view.subviews[1].isHidden, "The dot outline must remain visible.")
@@ -541,6 +653,8 @@ final class DesktopPetTests: XCTestCase {
             let point = CGPoint(x: dot.midX, y: size.height - dot.midY)
             XCTAssertTrue(view.containsPet(at: point))
             view.show(frame: pet.restFrame, mirrored: true, glassTransparency: 0.12)
+            XCTAssertEqual(view.headPosition.x, size.width - head.x, accuracy: 0.001)
+            XCTAssertEqual(view.headPosition.y, head.y, accuracy: 0.001)
             XCTAssertFalse(view.subviews[0].isHidden)
             XCTAssertEqual(view.subviews[0].alphaValue, 0.88, accuracy: 0.001)
             XCTAssertTrue(view.containsPet(at: CGPoint(x: size.width - point.x, y: point.y)))

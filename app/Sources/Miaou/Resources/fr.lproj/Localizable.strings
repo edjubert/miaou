@@ -104,6 +104,12 @@
 "desktopPet.size.medium" = "Moyen";
 "desktopPet.size.large" = "Grand";
 "desktopPet.pet" = "Chat";
+"desktopPet.love.total" = "Love du jour";
+"desktopPet.love.reminder" = "Rappel de caresses";
+"desktopPet.love.reminder.off" = "Désactivé";
+"desktopPet.love.reminder.daily" = "Une fois par jour (midi)";
+"desktopPet.love.reminder.twiceDaily" = "Deux fois par jour (midi et 18 h)";
+"desktopPet.love.reminder.message" = "Une caresse ? Maintiens ⌘ et bouge la souris sur moi.";
 /* Snow */
 "snow.headline" = "Neige";
 "snow.stats.cat" = "Déneigé par le chat";
@@ -128,7 +134,7 @@
 "desktopPet.sleepMode.immediate" = "Dormir immédiatement";
 "desktopPet.glassMaximum" = "Verre maximal";
 "desktopPet.glassHidden" = "Sans verre";
-"desktopPet.description" = "Le chat marche automatiquement selon le mode d'animation. Sans session active, le mode session le laisse dormir après son trajet. Le survol le fait toujours bondir puis rejoindre un bord. Sa couleur suit le mode de couleur choisi. Les clics le traversent.";
+"desktopPet.description" = "Le chat marche automatiquement selon le mode d'animation. Sans session active, le mode session le laisse dormir après son trajet. Sa couleur suit le mode de couleur choisi. Le survol le fait bondir puis rejoindre un bord. Maintiens ⌘ et bouge la souris sur le chat pour le caresser. Un clic-glissé avec ⌘ permet de le déplacer.";
 
 /* Budget section */
 "budget.used_of" = "%.2f %@ utilisés sur %.2f %@ (%.1f%%)";

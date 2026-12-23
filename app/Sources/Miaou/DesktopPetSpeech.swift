@@ -250,6 +250,7 @@ final class DesktopPetSpeechSource {
 
 final class DesktopPetSpeechView: NSView {
     static let height: CGFloat = 142
+    private static let reminderHeight: CGFloat = 112
     private let glass = DesktopPetGlass.makeView()
     private let mask = CAShapeLayer()
     private let outline = DesktopPetSpeechOutline()
@@ -292,8 +293,12 @@ final class DesktopPetSpeechView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private var shownFeature = false
+    private var isReminder = false {
+        didSet { if isReminder != oldValue { needsLayout = true } }
+    }
 
     func show(_ value: DesktopPetMessage, glassTransparency: Double = 0) {
+        isReminder = false
         DesktopPetGlass.apply(transparency: glassTransparency, to: glass)
         // A feature message is just a title call, not a Vibe session: the
         // "Renamed session" label replaces the title line.
@@ -310,15 +315,26 @@ final class DesktopPetSpeechView: NSView {
         }
     }
 
+    func showReminder(_ text: String, glassTransparency: Double) {
+        isReminder = true
+        title.isHidden = true
+        DesktopPetGlass.apply(transparency: glassTransparency, to: glass)
+        if message.stringValue != text || shownFeature {
+            message.attributedStringValue = NSAttributedString(string: text, attributes: Self.bodyStyle)
+            shownFeature = false
+        }
+    }
+
+    private static let bodyStyle: [NSAttributedString.Key: Any] = [
+        .font: NSFont.monospacedSystemFont(ofSize: 13, weight: .regular),
+        .foregroundColor: NSColor.labelColor,
+    ]
+
     /// A feature message renders its label small and gray, then a line
     /// break, then the output in the normal white body style.
     private static func renderedMessage(_ value: DesktopPetMessage) -> NSAttributedString {
-        let body: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedSystemFont(ofSize: 13, weight: .regular),
-            .foregroundColor: NSColor.labelColor,
-        ]
         guard value.feature else {
-            return NSAttributedString(string: value.text, attributes: body)
+            return NSAttributedString(string: value.text, attributes: bodyStyle)
         }
         let label: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .regular),
@@ -327,14 +343,15 @@ final class DesktopPetSpeechView: NSView {
         let combined = NSMutableAttributedString()
         combined.append(NSAttributedString(
             string: L10n.t("desktopPet.speech.renamedSession") + "\n", attributes: label))
-        combined.append(NSAttributedString(string: value.text, attributes: body))
+        combined.append(NSAttributedString(string: value.text, attributes: bodyStyle))
         return combined
     }
 
     override func layout() {
         super.layout()
         title.frame = CGRect(x: 20, y: bounds.height - 33, width: bounds.width - 40, height: 17)
-        message.frame = CGRect(x: 20, y: 30, width: bounds.width - 40, height: bounds.height - 68)
+        message.frame = CGRect(x: 20, y: 30, width: bounds.width - 40,
+                               height: bounds.height - (isReminder ? 53 : 68))
         let column = DesktopPetSpeechShape.tailColumn(for: bounds.size, at: tailX,
                                                        pitch: dotPitch, scale: backingScaleFactor)
         guard shapeSize != bounds.size || shapeTail != column || shapePitch != dotPitch else { return }
@@ -353,10 +370,10 @@ final class DesktopPetSpeechView: NSView {
         outline.needsDisplay = true
     }
 
-    static func frame(above cat: CGRect, within screen: CGRect) -> CGRect {
+    static func frame(above cat: CGRect, within screen: CGRect, reminder: Bool = false) -> CGRect {
         let area = screen.insetBy(dx: min(8, screen.width / 4), dy: 0)
         let width = min(320, area.width)
-        let height = min(Self.height, area.height)
+        let height = min(reminder ? Self.reminderHeight : Self.height, area.height)
         return CGRect(
             x: min(max(cat.midX - width / 2, area.minX), area.maxX - width),
             y: min(max(cat.maxY + 6, area.minY), area.maxY - height),

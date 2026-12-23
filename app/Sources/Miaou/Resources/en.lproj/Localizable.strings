@@ -104,6 +104,12 @@
 "desktopPet.size.medium" = "Medium";
 "desktopPet.size.large" = "Large";
 "desktopPet.pet" = "Pet";
+"desktopPet.love.total" = "Love today";
+"desktopPet.love.reminder" = "Petting reminder";
+"desktopPet.love.reminder.off" = "Off";
+"desktopPet.love.reminder.daily" = "Once a day (noon)";
+"desktopPet.love.reminder.twiceDaily" = "Twice a day (noon and 6 pm)";
+"desktopPet.love.reminder.message" = "Pet me? Hold ⌘ and move the mouse over me.";
 /* Snow */
 "snow.headline" = "Snow";
 "snow.stats.cat" = "Plowed by the cat";
@@ -128,7 +134,7 @@
 "desktopPet.sleepMode.immediate" = "Sleep now";
 "desktopPet.glassMaximum" = "Full glass";
 "desktopPet.glassHidden" = "No glass";
-"desktopPet.description" = "The cat walks automatically in the selected animation mode. Without an active session, session mode keeps it asleep after its current walk. Hover always makes it hop and walk to an edge. Its color follows the selected color mode. Clicks pass through it.";
+"desktopPet.description" = "The cat walks automatically in the selected animation mode. Without an active session, session mode keeps it asleep after its current walk. Its color follows the selected color mode. Hovering makes the cat hop and walk to an edge. Hold ⌘ while moving the pointer over the cat to pet it, or hold ⌘ and drag to pick it up.";
 
 /* Budget section */
 "budget.used_of" = "%.2f %@ used of %.2f %@ (%.1f%%)";

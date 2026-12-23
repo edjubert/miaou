@@ -4,8 +4,7 @@ import Foundation
 
 // The app sources are globbed, so a new file joins the target without an edit
 // here. SwiftPM caches the evaluated manifest, so a file added on disk only
-// lands once this manifest changes: bump this comment when you add one: snow
-// stats store.
+// lands once this manifest changes: bump this comment when you add one: desktop pet love.
 let appDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 // Sources may sit in per-season folders under Sources/Miaou, so the list walks
 // the tree instead of reading only the top level.
