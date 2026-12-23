@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Christmas mode** now lets you turn off Santa's sleigh. The snow bank still
+  sinks away when you switch desktops with the sleigh off.
+
 ## [0.11.0] - 2026-12-21
 
 ### Added

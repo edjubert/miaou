@@ -412,9 +412,7 @@ final class SleighTests: XCTestCase {
         XCTAssertLessThan(height(of: bank), full * 0.5, "the bank was not cleared")
     }
 
-    /// The rest of the winter the bank still sinks away at a desktop switch,
-    /// and no sleigh comes.
-    func testOutsideChristmasTheBankStillSinksAndNoSleighComes() throws {
+    func testTheBankStillSinksOnDesktopSwitchWhenTheSleighIsDisabled() throws {
         let view = christmasView()
         view.sleighOnSpaceChange = false
         for _ in 0..<(30 * 90) { view.advance(by: 1 / 30) }
@@ -426,9 +424,28 @@ final class SleighTests: XCTestCase {
         view.spaceChanged()
         for _ in 0..<30 {
             view.advance(by: 1 / 30)
-            XCTAssertNil(hull.path, "a sleigh outside Christmas")
+            XCTAssertNil(hull.path)
         }
         XCTAssertLessThan(height(of: bank), full * 0.5, "the bank did not sink")
+    }
+
+    func testDisablingTheSleighMidCrossingSinksTheRemainingBank() throws {
+        let view = christmasView()
+        for _ in 0..<(30 * 90) { view.advance(by: 1 / 30) }
+        let bank = try XCTUnwrap(view.layer?.sublayers?.compactMap { $0 as? CAShapeLayer }.first)
+        let hull = try layer(.sleigh, in: view)
+        view.intensity = .flurry
+        view.spaceChanged()
+        for _ in 0..<30 { view.advance(by: 1 / 30) }
+        XCTAssertTrue(try XCTUnwrap(hull.path).boundingBox.intersects(view.bounds))
+        let remaining = height(of: bank)
+        XCTAssertGreaterThan(remaining, 3)
+
+        view.sleighOnSpaceChange = false
+        XCTAssertNil(hull.path)
+        for _ in 0..<30 { view.advance(by: 1 / 30) }
+        XCTAssertNil(hull.path)
+        XCTAssertLessThan(height(of: bank), remaining * 0.5)
     }
 
     /// Where it is not snowing the sleigh has nothing to do, and a season
@@ -459,6 +476,17 @@ final class SleighTests: XCTestCase {
         for season in Season.allCases where season != .christmas {
             XCTAssertFalse(season.effects.sleigh, "\(season) sends a sleigh")
         }
+    }
+
+    func testTheSleighSettingDefaultsToEnabledAndReadsExplicitChoices() throws {
+        let suite = "miaou-test-sleigh-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        XCTAssertTrue(SnowSettings.sleighEnabled(defaults))
+        defaults.set(false, forKey: SnowSettings.sleighEnabledKey)
+        XCTAssertFalse(SnowSettings.sleighEnabled(defaults))
+        defaults.set(true, forKey: SnowSettings.sleighEnabledKey)
+        XCTAssertTrue(SnowSettings.sleighEnabled(defaults))
     }
 
     /// Christmas tells of its sleigh, in both languages.

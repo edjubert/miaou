@@ -163,6 +163,7 @@ final class SnowController {
             return
         }
         let intensity = SnowSettings.intensity(defaults)
+        let sleigh = effects.sleigh && SnowSettings.sleighEnabled(defaults)
         // The bed follows the cat: a third of the height it stands at,
         // measured without its decoration, so a hat never deepens the snow.
         let petSize = DesktopPetSize(rawValue: defaults.string(forKey: "desktopPetSize") ?? "")
@@ -187,11 +188,11 @@ final class SnowController {
         for display in displays {
             if let panel = panels[display.id] {
                 panel.configure(display: display, intensity: intensity, weather: weather,
-                                bedHeight: bedHeight, sleigh: effects.sleigh)
+                                bedHeight: bedHeight, sleigh: sleigh)
             } else {
                 panels[display.id] = SnowPanel(display: display, intensity: intensity,
                                                weather: weather, bedHeight: bedHeight,
-                                               sleigh: effects.sleigh)
+                                               sleigh: sleigh)
             }
         }
         if !observesWindows {
@@ -567,9 +568,14 @@ final class WeatherView: NSView {
 
     /// Tallest the bed may grow, in points: the pet size sets it.
     var bedHeight: CGFloat
-    /// True at Christmas: a desktop switch sends Santa's sleigh over the snow
-    /// to clear the bank, where the bank otherwise sinks away.
-    var sleighOnSpaceChange = false
+    /// True when Santa's sleigh clears the snow bank on a desktop switch.
+    var sleighOnSpaceChange = false {
+        didSet {
+            guard !sleighOnSpaceChange, field.isSleighOut else { return }
+            sinkSnowBank()
+            sleighLayers.clear()
+        }
+    }
     private var field: WeatherField
     private var random = SystemRandomNumberGenerator()
     /// One shared white disc, scaled by each particle layer.
@@ -937,8 +943,8 @@ final class WeatherView: NSView {
     /// The desktop changed: the bank leaves the ground at once, so the next
     /// space never shows snow it did not earn, and the snow still in the air
     /// is shaken like a snow globe. On the beach, a wave comes in from one
-    /// edge and takes with it everything it passes; at Christmas, Santa's
-    /// sleigh does the same to the bank, in place of the bank sinking.
+    /// edge and takes with it everything it passes. When enabled, Santa's
+    /// sleigh clears the snow bank as it crosses.
     func spaceChanged() {
         switch weather {
         case .halloween:
@@ -948,11 +954,7 @@ final class WeatherView: NSView {
         case .snow where sleighOnSpaceChange:
             field.sendSleigh(in: bounds.size, using: &random)
         case .snow:
-            field.dropBank()
-            field.shake(using: &random)
-            // The bank now sinks over a third of a second: let the next frame
-            // draw it as it goes.
-            sinceBankUpdate = 1
+            sinkSnowBank()
         case .beach:
             field.wash(in: bounds.size, using: &random)
         case .leaves:
@@ -961,6 +963,13 @@ final class WeatherView: NSView {
         case .none, .rain, .petals:
             break
         }
+    }
+
+    private func sinkSnowBank() {
+        field.dropBank()
+        field.shake(using: &random)
+        // The bank sinks over a third of a second. Let the next frame draw it.
+        sinceBankUpdate = 1
     }
 
     /// The sprites the weather's particles choose from, when they choose.

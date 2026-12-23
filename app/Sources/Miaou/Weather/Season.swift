@@ -150,8 +150,8 @@ struct SeasonEffects {
     let weather: Weather
     /// Decoration the desktop cat wears.
     let accessory: CatAccessory
-    /// True when a desktop switch sends Santa's sleigh across the snow to
-    /// clear the bank, where the other snowy seasons let it sink away.
+    /// True when the season offers Santa's sleigh to clear the bank on a
+    /// desktop switch.
     var sleigh = false
     /// True when what falls also settles on the roofs of the other apps'
     /// windows, instead of falling past them to the ground. Declared per

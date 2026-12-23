@@ -117,6 +117,7 @@ struct MainWindow: View {
     @AppStorage("snowEnabled") private var snowEnabled = false
     @AppStorage("snowIntensity") private var effectStep = EffectStep.default.rawValue
     @AppStorage("snowScreens") private var snowScreensRaw = DesktopPetScreenMode.primary.rawValue
+    @AppStorage(SnowSettings.sleighEnabledKey) private var sleighEnabled = SnowSettings.defaultSleighEnabled
     @AppStorage("effectsOnFullScreen") private var effectsOnFullScreen = false
     // The snow counters, in real units as each screen converted them.
     // State fed by the store, not @AppStorage: the store writes a file and
@@ -729,6 +730,10 @@ struct MainWindow: View {
                     .pickerStyle(.menu)
                     .id("snowScreens-\(languageRaw)")
                     .disabled(!snowEnabled)
+                    if season.effects.sleigh {
+                        Toggle(L10n.t("season.sleigh"), isOn: $sleighEnabled)
+                            .disabled(!snowEnabled)
+                    }
                     // The take over stand-down covers the cat as well: the
                     // toggle sits with the effects, but it speaks for both.
                     Toggle(L10n.t("season.fullscreen"), isOn: $effectsOnFullScreen)
@@ -824,6 +829,7 @@ struct MainWindow: View {
         snowEnabled = false
         effectStep = EffectStep.default.rawValue
         snowScreensRaw = DesktopPetScreenMode.primary.rawValue
+        sleighEnabled = SnowSettings.defaultSleighEnabled
         desktopPetSpeechEnabled = false
         desktopPetAnimationRaw = ChatonAnimationMode.session.rawValue
         desktopPetColorModeRaw = ChatonColorMode.session.rawValue
