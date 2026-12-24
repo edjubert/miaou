@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-24
+
+### Added
+
+- **Valentine's Day**: on February 14, rose petals fall across the desktop
+  and a second cat joins the red and pink desktop pet. With seasonal
+  accessories enabled, Cupid wears heart-shaped glasses and fires a
+  heart-tipped arrow as it approaches its companion. Hearts rise from the
+  companion until the cats meet, kiss for ten seconds, and go their separate ways.
+- On Valentine's Day, a burst of hearts celebrates every 10 love.
+
+### Fixed
+
+- Desktop cats stay on their own display when a negative ground offset
+  lowers them past its bottom edge, preventing jumps between stacked displays.
+
 ## [0.12.0] - 2026-12-23
 
 ### Added
