@@ -59,6 +59,8 @@
 /* Seasons */
 "season.title.christmas" = "Christmas mode";
 "season.title.winter" = "Winter mode";
+"season.valentine" = "Valentine’s Day";
+"season.title.valentine" = "Valentine’s Day mode";
 "season.title.aprilShowers" = "April showers mode";
 "season.title.spring" = "Spring mode";
 "season.title.summer" = "Summer mode";
@@ -66,6 +68,7 @@
 "season.title.halloween" = "Halloween mode";
 "season.toggle.christmas" = "Show the Christmas effect across the screen";
 "season.toggle.winter" = "Show the winter effect across the screen";
+"season.toggle.valentine" = "Show falling rose petals";
 "season.toggle.aprilShowers" = "Show the April showers effect across the screen";
 "season.toggle.spring" = "Show the spring effect across the screen";
 "season.toggle.summer" = "Show the summer effect across the screen";
@@ -73,6 +76,7 @@
 "season.toggle.halloween" = "Show the Halloween effect across the screen";
 "season.description.christmas" = "Snow falls above the windows and piles up as a drift along the bottom of each screen. The drift clears when the desktop changes. If Santa's sleigh is enabled, it clears the drift as it crosses the screen. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
 "season.description.winter" = "Snow falls above the windows and piles up as a drift along the bottom of each screen, and the cat wears a ski mask and stands on a ski. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
+"season.description.valentine" = "Rose petals drift down over the windows. A second cat joins the first, and when they meet, they stop to kiss for ten seconds. Little hearts float up between them. Every 10 loves send a burst of hearts across the screen. The Reduce Motion accessibility setting stops the petal effect.";
 "season.description.aprilShowers" = "Rain falls above the windows in short streaks and runs off the bottom of each screen, splashing where it lands and where the pointer touches it. Nothing piles up, and the cat holds an umbrella. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
 "season.accessoryToggle.spring" = "Wear the flower crown";
 "season.description.spring" = "Petals drift down over the windows at their own pace and grow a fringe of grass along the bottom of each screen, with groves of flowers, and the cat wears a flower crown. Clicks pass through and nothing takes focus. The Reduce Motion accessibility setting stops the effect.";
@@ -81,6 +85,7 @@
 "season.description.halloween" = "Nothing on screen for this season.";
 "season.accessoryToggle.christmas" = "Wear the Santa hat";
 "season.accessoryToggle.winter" = "Wear the ski mask";
+"season.accessoryToggle.valentine" = "Wear heart-shaped glasses and carry Cupid’s bow";
 "season.accessoryToggle.aprilShowers" = "Hold the umbrella";
 "season.accessoryToggle.summer" = "Wear the sunglasses";
 "season.accessoryToggle.halloween" = "Be a zombie cat";

@@ -137,6 +137,7 @@ struct MainWindow: View {
     @State private var loginError: String?
     @State private var section: MainSection? = .graphs
     @State private var sessionSelection: String?
+    @State private var season = Season.effective()
 
     private var barMode: BarMode {
         BarMode(rawValue: barModeRaw) ?? .percent
@@ -144,11 +145,6 @@ struct MainWindow: View {
 
     private var barIcon: BarIconStyle {
         BarIconStyle(rawValue: barIconRaw) ?? .logo
-    }
-
-    /// What the calendar asks for today.
-    private var season: Season {
-        Season.effective()
     }
 
     /// App version from the bundle plist, stamped by `make app` from the
@@ -221,8 +217,15 @@ struct MainWindow: View {
         .frame(minWidth: 560, minHeight: 480)
         .background(MainWindowMarker())
         .onAppear {
+            season = Season.effective()
             model.refresh()
             reloadSnowStats()
+        }
+        .onReceive(Season.calendarChanges.merge(with:
+            NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+                .receive(on: RunLoop.main)
+        )) { _ in
+            season = Season.effective()
         }
         .onReceive(NotificationCenter.default.publisher(for: SnowStatsStore.didChange)) { _ in
             reloadSnowStats()

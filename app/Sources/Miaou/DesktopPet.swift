@@ -92,6 +92,26 @@ enum DesktopPetSize: String, CaseIterable {
         let window = pet.window(for: decoration)
         return CGSize(width: width, height: width * window.height / window.width)
     }
+
+    /// Keep the coarser grid of the two cats at the selected size.
+    func valentineDimensions(for primary: BarPet, decoration: PetDecoration, guest: BarPet,
+                             scale: CGFloat) -> (primary: CGSize, guest: CGSize) {
+        let primarySize = dimensions(for: primary, decoration: decoration)
+        let guestSize = dimensions(for: guest)
+        let primaryWindow = primary.window(for: decoration)
+        let guestWindow = guest.window(for: .none)
+        let primaryCell = primary.dotMetrics(size: primarySize, scale: scale, window: primaryWindow).cell
+        let guestCell = guest.dotMetrics(size: guestSize, scale: scale, window: guestWindow).cell
+        let cell = max(primaryCell, guestCell)
+
+        func fit(_ window: CGRect) -> CGSize {
+            CGSize(width: (window.width * cell * scale).rounded(.up) / scale,
+                   height: (window.height * cell * scale).rounded(.up) / scale)
+        }
+
+        return (primaryCell == cell ? primarySize : fit(primaryWindow),
+                guestCell == cell ? guestSize : fit(guestWindow))
+    }
 }
 
 /// What the cat does when the last session ends.
@@ -170,6 +190,11 @@ struct DesktopPetMotion {
             self.hop = Hop(startedAt: hop.startedAt, startX: hop.startX + offset,
                            endX: hop.endX + offset, height: hop.height)
         }
+    }
+
+    mutating func face(_ direction: CGFloat, hovered: Bool) {
+        self.direction = direction
+        wasHovered = hovered
     }
 
     mutating func grab(at pointer: CGPoint, origin: CGPoint, ground: CGFloat) {
@@ -301,6 +326,7 @@ final class DesktopPetController {
     private let love = DesktopPetLove(defaults: .standard)
     private var observations: Set<AnyCancellable> = []
     private var companions: [CGDirectDisplayID: DesktopPetCompanion] = [:]
+    private var valentinePairs: [CGDirectDisplayID: DesktopPetValentine] = [:]
     private let speechSource = DesktopPetSpeechSource()
     private var speechPresentation = DesktopPetSpeechPresentation()
     private var speechSessions = DesktopPetSpeechSessions()
@@ -333,6 +359,9 @@ final class DesktopPetController {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateSettings() }
             .store(in: &observations)
+        Season.calendarChanges
+            .sink { [weak self] _ in self?.updateSettings() }
+            .store(in: &observations)
         AppModel.shared.$dashboard
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateSettings() }
@@ -352,6 +381,8 @@ final class DesktopPetController {
         activity = nil
         companions.values.forEach { $0.close() }
         companions.removeAll()
+        valentinePairs.values.forEach { $0.close() }
+        valentinePairs.removeAll()
         speechPresentation.hide()
         speechSessions.reset()
         nextSpeechPoll = 0
@@ -370,19 +401,20 @@ final class DesktopPetController {
     /// Frames of the companion panels, in screen coordinates: the snow
     /// clears itself along the cat's path.
     var petFrames: [CGRect] {
-        companions.values.map(\.frame)
+        companions.values.map(\.frame) + valentinePairs.values.map(\.guest.frame)
     }
 
     /// The decoration the cat wears: the season's accessory when the setting
     /// allows it, and only if that accessory is drawn.
-    static func decoration(_ defaults: UserDefaults) -> PetDecoration {
+    static func decoration(_ defaults: UserDefaults, season: Season) -> PetDecoration {
         guard defaults.bool(forKey: "desktopPetSantaHat") else { return .none }
-        switch Season.effective().effects.accessory.available {
+        switch season.effects.accessory.available {
         case .santaHat: return .santaHat
         case .skiMask: return .skiGear
         case .umbrella: return .umbrella
         case .flowers: return .flowerCrown
         case .sunglasses: return .sunglasses
+        case .cupid: return .cupid
         default: return .none
         }
     }
@@ -393,11 +425,14 @@ final class DesktopPetController {
             return
         }
         let selection = selectedPet
-        let decoration = Self.decoration(defaults)
-        let zombie = Season.effective() == .halloween
+        let season = Season.effective()
+        let decoration = Self.decoration(defaults, season: season)
+        let zombie = season == .halloween
+        let valentine = season == .valentine
         let selectedSize = DesktopPetSize(
             rawValue: defaults.string(forKey: "desktopPetSize") ?? ""
         ) ?? .medium
+        let guestPet: BarPet = selection == .chaton ? .chonk : .chaton
         let mode = DesktopPetScreenMode.stored(defaults.string(forKey: "desktopPetScreens"))
         // NSScreen.main follows keyboard focus; CGMainDisplayID identifies
         // the primary display chosen in macOS display settings.
@@ -410,17 +445,36 @@ final class DesktopPetController {
         for id in Array(companions.keys) where !selectedIDs.contains(id) {
             companions.removeValue(forKey: id)?.close()
         }
+        for id in Array(valentinePairs.keys) where !valentine || !selectedIDs.contains(id) {
+            valentinePairs.removeValue(forKey: id)?.close()
+        }
         for display in displays {
-            if let companion = companions[display.id] {
-                companion.configure(display: display, pet: selection, size: selectedSize,
-                                    decoration: decoration, zombie: zombie)
+            let pairSizes = valentine ? selectedSize.valentineDimensions(
+                for: selection, decoration: decoration, guest: guestPet, scale: display.backingScaleFactor
+            ) : nil
+            let dimensions = pairSizes?.primary ?? selectedSize.dimensions(for: selection, decoration: decoration)
+            let companion: DesktopPetCompanion
+            if let existing = companions[display.id] {
+                companion = existing
+                companion.configure(display: display, pet: selection, dimensions: dimensions,
+                                    decoration: decoration, zombie: zombie, valentine: valentine)
             } else {
-                companions[display.id] = DesktopPetCompanion(
-                    display: display, pet: selection, size: selectedSize, decoration: decoration,
-                    zombie: zombie,
+                companion = DesktopPetCompanion(
+                    display: display, pet: selection, dimensions: dimensions, decoration: decoration,
+                    zombie: zombie, valentine: valentine,
                     startingFraction: displays.count > 1 ? .random(in: 0.2...0.8) : 0.2,
                     direction: displays.count > 1 && Bool.random() ? -1 : 1
                 )
+                companions[display.id] = companion
+            }
+            if let pairSizes {
+                if let pair = valentinePairs[display.id] {
+                    pair.configureGuest(display: display, pet: guestPet, dimensions: pairSizes.guest)
+                } else {
+                    valentinePairs[display.id] = DesktopPetValentine(
+                        primary: companion, display: display, pet: guestPet, dimensions: pairSizes.guest
+                    )
+                }
             }
         }
         if timer == nil {
@@ -475,20 +529,39 @@ final class DesktopPetController {
         var covered = fullScreen.update(detected: detected, all: Set(companions.keys))
         if SnowSettings.onFullScreen(defaults) { covered = [] }
 
+        var quietDisplays = covered
         for (id, companion) in companions {
-            companion.tick(at: now, elapsed: elapsed, pointer: pointer,
-                           commandDown: commandDown, leftMouseDown: leftMouseDown,
-                           autonomous: autonomous, colorMode: colorMode, live: live,
-                           speed: speed, sleepMode: sleepMode,
-                           glassTransparency: glassTransparency, visible: !covered.contains(id)) {
-                pettingReminder = nil
-                return love.recordStroke()
+            let visible = !covered.contains(id)
+            let pair = valentinePairs[id]
+            let poses = pair?.advance(primary: companion, at: now, elapsed: elapsed, speed: speed,
+                                      pointer: pointer, commandDown: commandDown, visible: visible)
+            if poses != nil { quietDisplays.insert(id) }
+            // The silhouettes can overlap while one cat is being carried.
+            // A stroke belongs to just one cat, with the guest in front.
+            let guest = pair?.guest
+            let handlesGuest = guest?.isHeld == true
+                || (!companion.isHeld && guest?.containsPet(at: pointer) == true)
+            let commandTarget = handlesGuest ? guest : companion
+            func tick(_ cat: DesktopPetCompanion, kiss: DesktopPetKiss?) {
+                cat.tick(at: now, elapsed: elapsed, pointer: pointer,
+                         commandDown: commandDown && cat === commandTarget,
+                         leftMouseDown: leftMouseDown,
+                         autonomous: autonomous || pair != nil, colorMode: colorMode, live: live,
+                         speed: speed, sleepMode: sleepMode,
+                         glassTransparency: glassTransparency, visible: visible, kiss: kiss,
+                         arrowReleased: cat === companion && pair?.arrowReleased == true) {
+                    pettingReminder = nil
+                    return love.recordStroke()
+                }
             }
+            tick(companion, kiss: poses?.primary)
+            if let guest { tick(guest, kiss: poses?.guest) }
         }
-        let reminderDisplay = message == nil ? updatePettingReminder(at: now, pointer: pointer, covered: covered) : nil
+        let reminderDisplay = message == nil
+            ? updatePettingReminder(at: now, pointer: pointer, covered: quietDisplays) : nil
         for (id, companion) in companions {
             companion.showSpeech(message, asksForPetting: id == reminderDisplay,
-                                  glassTransparency: speechGlassTransparency, visible: !covered.contains(id))
+                                  glassTransparency: speechGlassTransparency, visible: !quietDisplays.contains(id))
         }
     }
 
@@ -505,6 +578,7 @@ final class DesktopPetController {
         guard now >= nextReminderPoll else { return nil }
         nextReminderPoll = now + 1
         guard !companions.values.contains(where: \.isBeingHandled),
+              !valentinePairs.values.contains(where: \.guest.isBeingHandled),
               let slot = love.dueReminder(at: Date()) else { return nil }
         let available = companions.keys.filter { !covered.contains($0) && CGDisplayIsAsleep($0) == 0 }
         guard let display = available.first(where: { companions[$0]?.displayFrame.contains(pointer) == true })
@@ -597,7 +671,122 @@ final class DesktopPetController {
     }
 }
 
-/// Each selected display has independent movement, hover detection and windows.
+private struct DesktopPetKiss {
+    let lift: CGFloat
+    let puckered: Bool
+}
+
+/// The Valentine's guest and the encounter clock for one display.
+private final class DesktopPetValentine {
+    let guest: DesktopPetCompanion
+    private var meeting = ValentineMeeting()
+    private let hearts = DesktopPetHearts()
+    private var arrow: CupidArrow?
+    var arrowReleased: Bool { meeting.hasShot }
+
+    init(primary: DesktopPetCompanion, display: DesktopPetDisplay, pet: BarPet, dimensions: CGSize) {
+        let primaryOnLeft = primary.frame.midX <= display.walkArea.midX
+        guest = DesktopPetCompanion(display: display, pet: pet, dimensions: dimensions, decoration: .none,
+                                    zombie: false, valentine: true,
+                                    startingFraction: primaryOnLeft ? 0.85 : 0.15,
+                                    direction: primaryOnLeft ? -1 : 1, isGuest: true)
+        if primary.canMeet { primary.face(primaryOnLeft ? 1 : -1) }
+    }
+
+    func configureGuest(display: DesktopPetDisplay, pet: BarPet, dimensions: CGSize) {
+        guest.configure(display: display, pet: pet, dimensions: dimensions,
+                        decoration: .none, zombie: false, valentine: true)
+    }
+
+    func close() {
+        hearts.hide()
+        guest.close()
+    }
+
+    func advance(primary: DesktopPetCompanion, at now: TimeInterval, elapsed: TimeInterval,
+                 speed: CGFloat, pointer: CGPoint, commandDown: Bool, visible: Bool)
+        -> (primary: DesktopPetKiss, guest: DesktopPetKiss)? {
+        let primaryOnLeft = primary.frame.midX <= guest.frame.midX
+        let left = primaryOnLeft ? primary : guest
+        let right = primaryOnLeft ? guest : primary
+        let leftMouth = left.kissPoint(mirrored: false)
+        let rightMouth = right.kissPoint(mirrored: true)
+        let gap = rightMouth.x - leftMouth.x
+        let cell = primary.pixelPitch
+        let contactGap = cell * 0.9
+        let approach = left.facesRight && !right.facesRight
+        // Include the distance this tick would cover so a fast cat cannot
+        // step past the other one's muzzle between frames.
+        let reach = contactGap + speed * 2 * min(elapsed, 0.1)
+        let didMeet = approach && gap >= -cell && gap <= reach
+        let handling = commandDown && (left.containsPet(at: pointer) || right.containsPet(at: pointer))
+        let available = visible && left.canMeet && right.canMeet && !handling
+        let guestMouth = primaryOnLeft ? rightMouth : leftMouth
+        let direction: CGFloat = primaryOnLeft ? 1 : -1
+        let target = CGPoint(x: guestMouth.x + direction * cell, y: guestMouth.y)
+        let arrowOrigin = primary.cupidArrowTip
+        let shotRange = max(9 * cell, reach + 2 * speed * (CupidArrow.duration + 0.05)) + 12 * cell
+        let inArrowRange = approach && gap >= -cell && gap <= shotRange && arrowOrigin != nil
+        defer {
+            updateEffects(at: now, target: target, visible: visible,
+                          canFinishShot: available && inArrowRange)
+        }
+        let action = meeting.update(at: now, isAvailable: available, didMeet: didMeet,
+                                    isSeparated: gap >= max(4 * cell, 28), isInArrowRange: inArrowRange)
+        switch action {
+        case .walk:
+            return nil
+        case .shoot:
+            if let arrowOrigin {
+                arrow = CupidArrow(from: arrowOrigin, toward: target, cell: cell,
+                                   within: primary.displayFrame, at: now)
+            }
+            return nil
+        case .depart:
+            // A pointer that entered during the pause must not turn the cats
+            // back toward each other on the first frame of their departure.
+            left.face(-1, hovered: left.containsPet(at: pointer))
+            right.face(1, hovered: right.containsPet(at: pointer))
+            return nil
+        case let .kiss(progress, emitHearts):
+            let shift = (gap - contactGap) / 2
+            left.moveForKiss(by: shift)
+            right.moveForKiss(by: -shift)
+            let mouthHeight = max(leftMouth.y, rightMouth.y)
+            let liftFraction = ValentineMeeting.liftFraction(at: progress)
+            let leftLift = (mouthHeight - leftMouth.y) * liftFraction
+            let rightLift = (mouthHeight - rightMouth.y) * liftFraction
+            if emitHearts {
+                hearts.emitKiss(from: CGPoint(x: (leftMouth.x + rightMouth.x) / 2,
+                                              y: (leftMouth.y + leftLift + rightMouth.y + rightLift) / 2 + cell),
+                                at: now)
+            }
+            let puckered = progress.truncatingRemainder(dividingBy: 1) < 0.36
+            let leftPose = DesktopPetKiss(lift: leftLift, puckered: puckered)
+            let rightPose = DesktopPetKiss(lift: rightLift, puckered: puckered)
+            return primaryOnLeft ? (leftPose, rightPose) : (rightPose, leftPose)
+        }
+    }
+
+    private func updateEffects(at now: TimeInterval, target: CGPoint, visible: Bool, canFinishShot: Bool) {
+        if !canFinishShot { arrow = nil }
+        guard visible else {
+            hearts.hide()
+            return
+        }
+        let sprite = arrow?.sprite(at: now, aimedAt: target)
+        if arrow != nil, sprite == nil {
+            meeting.recordArrowHit(at: now)
+            arrow = nil
+        }
+        if meeting.shouldEmitGuestHeart(at: now) {
+            hearts.emit(from: guest.headOnScreen, at: now)
+        }
+        hearts.update(at: now, arrow: sprite)
+    }
+}
+
+/// Each companion has independent movement, hover detection and windows.
 private final class DesktopPetCompanion {
     private var display: DesktopPetDisplay
     /// The display the cat walks on, for whoever needs to know what covers
@@ -606,10 +795,11 @@ private final class DesktopPetCompanion {
     /// The working area of the display, menu bar and Dock excluded.
     var visibleFrame: CGRect { display.visibleFrame }
     private var pet: BarPet
-    private var sizeClass: DesktopPetSize
+    private var dimensions: CGSize
     private var decoration: PetDecoration
     /// Halloween paints the cat green, whatever it wears.
     private var zombie: Bool
+    private var valentine: Bool
     private let panel: DesktopPetPanel
     private var artwork: DesktopPetView
     private var motion = DesktopPetMotion()
@@ -625,56 +815,92 @@ private final class DesktopPetCompanion {
 
     private var horizontalLimits: ClosedRange<CGFloat> {
         let area = display.walkArea
-        return area.minX...max(area.minX, area.maxX - panel.frame.width)
+        return area.minX...max(area.minX, area.maxX - dimensions.width)
     }
 
-    init(display: DesktopPetDisplay, pet: BarPet, size: DesktopPetSize,
-         decoration: PetDecoration, zombie: Bool = false,
-         startingFraction: CGFloat, direction: CGFloat) {
+    init(display: DesktopPetDisplay, pet: BarPet, dimensions: CGSize,
+         decoration: PetDecoration, zombie: Bool, valentine: Bool,
+         startingFraction: CGFloat, direction: CGFloat, isGuest: Bool = false) {
         self.display = display
         self.pet = pet
         self.decoration = decoration
         self.zombie = zombie
-        sizeClass = size
-        let dimensions = size.dimensions(for: pet, decoration: decoration)
+        self.valentine = valentine
+        self.dimensions = dimensions
         artwork = DesktopPetView(pet: pet, size: dimensions,
                                  backingScaleFactor: display.backingScaleFactor,
-                                 decoration: decoration, zombie: zombie)
+                                 decoration: decoration, zombie: zombie, valentine: valentine)
+        let identifier = "miaou-desktop-pet-\(display.id)"
         panel = DesktopPetPanel(contentRect: CGRect(origin: .zero, size: dimensions),
-                                identifier: "miaou-desktop-pet-\(display.id)",
+                                identifier: isGuest ? identifier + "-guest" : identifier,
                                 title: L10n.t("desktopPet.headline"))
-        panel.contentView = artwork
+        panel.contentView = NSView(frame: artwork.frame)
+        panel.contentView?.addSubview(artwork)
         panel.handleMouseEvent = { [weak self] event in self?.handleMouse(event) ?? false }
         let limits = horizontalLimits
         let startX = limits.lowerBound + (limits.upperBound - limits.lowerBound) * startingFraction
         motion.place(at: startX, direction: direction)
-        panel.setFrameOrigin(CGPoint(x: motion.x, y: groundY))
+        positionPanel(elevation: 0)
         panel.orderFrontRegardless()
     }
 
-    func configure(display: DesktopPetDisplay, pet: BarPet, size: DesktopPetSize,
-                   decoration: PetDecoration, zombie: Bool = false) {
+    func configure(display: DesktopPetDisplay, pet: BarPet, dimensions: CGSize,
+                   decoration: PetDecoration, zombie: Bool, valentine: Bool) {
         // A display can move in global coordinates when another is connected.
         // Preserve the current hop/walk on that display.
         motion.translate(by: display.frame.minX - self.display.frame.minX)
+        let scaleChanged = self.display.backingScaleFactor != display.backingScaleFactor
         self.display = display
-        guard self.pet != pet || sizeClass != size || self.decoration != decoration
-                || self.zombie != zombie else { return }
+        guard scaleChanged || self.pet != pet || self.dimensions != dimensions || self.decoration != decoration
+                || self.zombie != zombie || self.valentine != valentine else { return }
         self.pet = pet
         self.decoration = decoration
         self.zombie = zombie
-        sizeClass = size
-        let dimensions = size.dimensions(for: pet, decoration: decoration)
+        self.valentine = valentine
+        self.dimensions = dimensions
+        artwork.removeFromSuperview()
         artwork = DesktopPetView(pet: pet, size: dimensions,
                                  backingScaleFactor: display.backingScaleFactor,
-                                 decoration: decoration, zombie: zombie)
-        panel.contentView = artwork
-        panel.setContentSize(dimensions)
+                                 decoration: decoration, zombie: zombie, valentine: valentine)
+        panel.contentView?.addSubview(artwork)
+        positionPanel(elevation: motion.verticalOffset)
     }
 
     /// Frame of the companion panel, in screen coordinates.
     var frame: CGRect { panel.frame }
+    private var artworkScreenOrigin: CGPoint {
+        CGPoint(x: frame.minX, y: frame.minY + artwork.frame.minY)
+    }
+    var headOnScreen: CGPoint {
+        let head = artwork.headPosition
+        return CGPoint(x: artworkScreenOrigin.x + head.x, y: artworkScreenOrigin.y + head.y)
+    }
     var isBeingHandled: Bool { motion.isHeld || motion.isFalling || !panel.ignoresMouseEvents }
+    var isHeld: Bool { motion.isHeld }
+    var canMeet: Bool { !motion.isHeld && !motion.isFalling && !motion.isHopping }
+    var facesRight: Bool { motion.direction > 0 }
+    var pixelPitch: CGFloat { artwork.cell }
+
+    var cupidArrowTip: CGPoint? {
+        guard decoration == .cupid else { return nil }
+        let tip = artwork.cupidArrowTip(mirrored: !facesRight)
+        return CGPoint(x: artworkScreenOrigin.x + tip.x, y: artworkScreenOrigin.y + tip.y)
+    }
+
+    func kissPoint(mirrored: Bool) -> CGPoint {
+        let point = artwork.kissPoint(mirrored: mirrored)
+        return CGPoint(x: motion.x + point.x, y: groundY + point.y)
+    }
+
+    func face(_ direction: CGFloat, hovered: Bool = false) {
+        motion.face(direction, hovered: hovered)
+    }
+
+    func moveForKiss(by offset: CGFloat) {
+        let limits = horizontalLimits
+        let target = min(max(motion.x + offset, limits.lowerBound), limits.upperBound)
+        motion.translate(by: target - motion.x)
+    }
 
     func close() {
         hearts.hide()
@@ -690,7 +916,9 @@ private final class DesktopPetCompanion {
               commandDown: Bool, leftMouseDown: Bool,
               autonomous: Bool, colorMode: ChatonColorMode, live: Bool,
               speed: CGFloat, sleepMode: DesktopPetSleepMode,
-              glassTransparency: Double, visible: Bool, recordStroke: () -> Int) {
+              glassTransparency: Double, visible: Bool, kiss: DesktopPetKiss?,
+              arrowReleased: Bool = false,
+              recordStroke: () -> Int) {
         if !visible {
             if !stoodDown {
                 stoodDown = true
@@ -707,6 +935,15 @@ private final class DesktopPetCompanion {
             stoodDown = false
             panel.orderFrontRegardless()
         }
+        if let kiss {
+            _ = stroke.update(at: nil, time: now)
+            hearts.update(at: now)
+            positionPanel(elevation: kiss.lift)
+            artwork.show(frame: artwork.kissFrame, mirrored: !facesRight, colored: true,
+                         glassTransparency: glassTransparency, kiss: kiss.puckered)
+            updateMouseCapture(at: pointer, commandDown: commandDown)
+            return
+        }
         if motion.isHeld {
             drag(to: pointer)
             // Recover the release even if AppKit loses the mouse sequence.
@@ -716,19 +953,17 @@ private final class DesktopPetCompanion {
         let pickedUp = motion.isHeld || motion.isFalling
         let paused = commandDown && hovered && !pickedUp
         if stroke.update(at: paused && !leftMouseDown ? pointer : nil, time: now) {
-            let head = artwork.headPosition
-            let origin = CGPoint(x: panel.frame.minX + head.x, y: panel.frame.minY + head.y)
-            if DesktopPetLove.isMilestone(recordStroke()) {
-                hearts.celebrate(from: origin, within: display.frame, at: now)
+            if DesktopPetLove.isMilestone(recordStroke(), season: Season.effective()) {
+                hearts.celebrate(from: headOnScreen, within: display.frame, at: now)
             } else {
-                hearts.emit(from: origin, at: now)
+                hearts.emit(from: headOnScreen, at: now)
             }
         }
         hearts.update(at: now)
         motion.speed = speed
         motion.advance(at: now, elapsed: elapsed, within: horizontalLimits,
                        pointerOnLeft: hovered ? pointer.x < panel.frame.midX : nil,
-                       petSize: panel.frame.size, autonomous: autonomous, sleepMode: sleepMode,
+                       petSize: dimensions, autonomous: autonomous, sleepMode: sleepMode,
                        paused: paused)
         let frame: Int
         var elevation = motion.verticalOffset
@@ -744,13 +979,13 @@ private final class DesktopPetCompanion {
         artwork.show(frame: frame, mirrored: motion.direction < 0,
                      colored: DesktopPetController.colored(mode: colorMode, live: live,
                                                            resting: motion.isResting),
-                     glassTransparency: glassTransparency)
+                     glassTransparency: glassTransparency, arrowReleased: arrowReleased)
         updateMouseCapture(at: pointer, commandDown: commandDown)
     }
 
-    private func containsPet(at point: CGPoint) -> Bool {
+    func containsPet(at point: CGPoint) -> Bool {
         guard panel.frame.contains(point) else { return false }
-        return artwork.containsPet(at: panel.convertPoint(fromScreen: point))
+        return artwork.containsPet(at: artwork.convert(panel.convertPoint(fromScreen: point), from: nil))
     }
 
     private func updateMouseCapture(at pointer: CGPoint, commandDown: Bool) {
@@ -760,14 +995,22 @@ private final class DesktopPetCompanion {
 
     private func positionPanel(elevation: CGFloat) {
         let scale = display.backingScaleFactor
-        let origin = CGPoint(x: (motion.x * scale).rounded() / scale,
-                             y: ((groundY + elevation) * scale).rounded() / scale)
-        if origin != panel.frame.origin { panel.setFrameOrigin(origin) }
+        let x = (motion.x * scale).rounded() / scale
+        let y = ((groundY + elevation) * scale).rounded() / scale
+        // Keep the window on its own display even when the artwork sinks below
+        // the edge. A panel straddling displays can jump to the adjacent screen.
+        let clipped = max(0, display.frame.minY - y)
+        let artworkOrigin = CGPoint(x: 0, y: -clipped)
+        if artwork.frame.origin != artworkOrigin { artwork.setFrameOrigin(artworkOrigin) }
+        let height = (dimensions.height * scale).rounded() / scale
+        let frame = CGRect(x: x, y: y + clipped, width: dimensions.width,
+                           height: max(1 / scale, height - clipped))
+        if frame != panel.frame { panel.setFrame(frame, display: false) }
     }
 
     private func drag(to pointer: CGPoint) {
         motion.drag(to: pointer, within: horizontalLimits, ground: groundY,
-                    ceiling: display.frame.maxY - panel.frame.height)
+                    ceiling: display.frame.maxY - dimensions.height)
         positionPanel(elevation: motion.verticalOffset)
     }
 
@@ -777,7 +1020,7 @@ private final class DesktopPetCompanion {
         case .leftMouseDown:
             let pointer = panel.convertPoint(toScreen: event.locationInWindow)
             guard event.modifierFlags.contains(.command), containsPet(at: pointer) else { return false }
-            motion.grab(at: pointer, origin: panel.frame.origin, ground: groundY)
+            motion.grab(at: pointer, origin: artworkScreenOrigin, ground: groundY)
         case .leftMouseDragged:
             guard motion.isHeld else { return false }
             drag(to: NSEvent.mouseLocation)
@@ -816,8 +1059,7 @@ private final class DesktopPetCompanion {
             speechView = view
         }
         // The bubble's border dots match the cat's pixels.
-        let metrics = pet.dotMetrics(size: sizeClass.dimensions(for: pet, decoration: decoration),
-                                     scale: display.backingScaleFactor)
+        let metrics = pet.dotMetrics(size: dimensions, scale: display.backingScaleFactor)
         if let view = speechView {
             view.dotPitch = metrics.cell
             view.dotGap = metrics.gap
@@ -897,7 +1139,7 @@ final class DesktopPetView: NSView {
         let dots: [(rect: CGRect, tone: Int)]
         let decoration: [(rect: CGRect, tone: DecorationTone)]
         let glass: CGPath
-        let head: CGPoint
+        let crown: CGRect
     }
 
     private let pet: BarPet
@@ -906,6 +1148,7 @@ final class DesktopPetView: NSView {
     private let zombie: Bool
     private let poses: [Pose]
     private let walking: [Int]
+    private let muzzle: CGPoint
     private let dots: DesktopPetDots
     private let glass: NSView
     private let mask = CAShapeLayer()
@@ -913,14 +1156,27 @@ final class DesktopPetView: NSView {
     private var shownMirrored = false
 
     var currentFrame: Int? { shownFrame >= 0 ? shownFrame : nil }
+    var kissFrame: Int { walking.first ?? pet.restFrame }
+    var cell: CGFloat { dots.cell }
+
+    func kissPoint(mirrored: Bool) -> CGPoint {
+        CGPoint(x: mirrored ? bounds.width - muzzle.x : muzzle.x, y: muzzle.y)
+    }
+
+    func cupidArrowTip(mirrored: Bool) -> CGPoint {
+        let crown = poses[currentFrame ?? pet.restFrame].crown
+        let tip = CupidArt.arrowTip(relativeTo: CGPoint(x: crown.midX, y: crown.midY), cell: cell)
+        return CGPoint(x: mirrored ? bounds.width - tip.x : tip.x, y: tip.y)
+    }
 
     var headPosition: CGPoint {
-        let head = poses[currentFrame ?? pet.restFrame].head
-        return CGPoint(x: shownMirrored ? bounds.width - head.x : head.x, y: head.y)
+        let crown = poses[currentFrame ?? pet.restFrame].crown
+        return CGPoint(x: shownMirrored ? bounds.width - crown.midX : crown.midX, y: crown.maxY)
     }
 
     init(pet: BarPet, size: CGSize, backingScaleFactor: CGFloat = 0,
-         decoration selected: PetDecoration = .none, zombie: Bool = false) {
+         decoration selected: PetDecoration = .none, zombie: Bool = false,
+         valentine: Bool = false) {
         self.pet = pet
         self.selected = selected
         self.zombie = zombie
@@ -939,6 +1195,11 @@ final class DesktopPetView: NSView {
         poses = frames.indices.map { index in
             let geometry = pet.dotRects(frame: index, size: size,
                                         scale: backingScaleFactor, window: window)
+            let dots = zip(geometry, frames[index]).map { dot, cell in
+                // Use row tones for the whole pet, including the nemochonk's fins.
+                let tone = valentine ? cell.row * CupidArt.palette.count / pet.gridHeight : dot.tone
+                return (native(dot.rect), tone)
+            }
             // Glass backdrop on the same snapped grid as the dots, clipped
             // to the dot outline so it never sticks out past the pet.
             let glass = pet.glassRects(frame: index, size: size,
@@ -947,9 +1208,8 @@ final class DesktopPetView: NSView {
             for rect in glass {
                 path.addRect(native(rect))
             }
-            // A decoration is dots only: no glass behind it, it would
-            // outline nothing on the desktop.
-            let decorationDots = selected == .none
+            // Accessories sit above the glass, which only follows the pet.
+            let decorationDots = selected == .none || selected == .cupid
                 ? [] : pet.decorationDots(for: frames[index], decoration: selected)
             let decorationRects = pet.cellRects(decorationDots.map { (col: $0.col, row: $0.row) },
                                                 size: size, scale: backingScaleFactor,
@@ -957,15 +1217,20 @@ final class DesktopPetView: NSView {
             let head = pet.decorationAnchor(for: frames[index])
             let headRect = pet.cellRects([(col: head.headCol, row: head.headRow)], size: size,
                                          scale: backingScaleFactor, window: window)[0]
-            let crown = native(headRect)
-            return Pose(dots: geometry.map { (native($0.rect), $0.tone) },
+            return Pose(dots: dots,
                         decoration: zip(decorationRects, decorationDots).map {
                             (native($0), $1.tone)
                         },
-                        glass: path, head: CGPoint(x: crown.midX, y: crown.maxY))
+                        glass: path, crown: native(headRect))
         }
         // Awake poses only: raised ears for the cats, open eyes for the fish.
-        walking = pet.walkingFrames
+        let walking = pet.walkingFrames
+        self.walking = walking
+        let kissHead = pet.decorationAnchor(for: frames[walking.first ?? pet.restFrame])
+        let muzzleRect = pet.cellRects([(col: kissHead.headCol + 4, row: kissHead.headRow + 5)],
+                                      size: size, scale: backingScaleFactor, window: window)[0]
+        let muzzle = CGPoint(x: muzzleRect.maxX, y: native(muzzleRect).midY)
+        self.muzzle = muzzle
         let dotView = DesktopPetDots()
         dots = dotView
         glass = DesktopPetGlass.makeView()
@@ -979,6 +1244,9 @@ final class DesktopPetView: NSView {
         dots.frame = bounds
         dots.autoresizingMask = [.width, .height]
         dots.pet = pet
+        dots.valentine = valentine
+        dots.muzzle = muzzle
+        dots.cell = pet.dotMetrics(size: size, scale: backingScaleFactor, window: window).cell
         addSubview(glass)
         // Keep colored dots outside the glass view so hiding the backdrop
         // never makes the outline disappear.
@@ -997,10 +1265,12 @@ final class DesktopPetView: NSView {
     }
 
     func show(frame: Int, mirrored: Bool, colored: Bool = false,
-              glassTransparency: Double = 0) {
+              glassTransparency: Double = 0, kiss: Bool? = nil, arrowReleased: Bool = false) {
         DesktopPetGlass.apply(transparency: glassTransparency, to: glass)
         dots.colored = colored
         dots.zombie = zombie
+        dots.kiss = kiss
+        dots.arrowReleased = arrowReleased
         let frame = min(max(frame, 0), poses.count - 1)
         guard frame != shownFrame || mirrored != shownMirrored else { return }
         shownFrame = frame
@@ -1014,6 +1284,7 @@ final class DesktopPetView: NSView {
         dots.dots = pose.dots
         dots.decoration = pose.decoration
         dots.paint = selected
+        dots.crown = CGPoint(x: pose.crown.midX, y: pose.crown.midY)
         dots.mirrored = mirrored
         dots.needsDisplay = true
     }
@@ -1023,6 +1294,15 @@ private final class DesktopPetDots: NSView {
     var dots: [(rect: CGRect, tone: Int)] = []
     var decoration: [(rect: CGRect, tone: DecorationTone)] = []
     var paint: PetDecoration = .none
+    var crown = CGPoint.zero
+    var muzzle = CGPoint.zero
+    var cell: CGFloat = 0
+    var kiss: Bool? {
+        didSet { if kiss != oldValue { needsDisplay = true } }
+    }
+    var arrowReleased = false {
+        didSet { if arrowReleased != oldValue { needsDisplay = true } }
+    }
     var pet: BarPet = .chaton
     var mirrored = false
     var colored = false {
@@ -1030,6 +1310,7 @@ private final class DesktopPetDots: NSView {
             if colored != oldValue { needsDisplay = true }
         }
     }
+    var valentine = false
     /// The cat on Halloween: the dots take the zombie ramp instead of the
     /// brand or the grayscale one.
     var zombie = false {
@@ -1046,15 +1327,22 @@ private final class DesktopPetDots: NSView {
             context.translateBy(x: bounds.width, y: 0)
             context.scaleBy(x: -1, y: 1)
         }
-        let palette = pet.palette(colored: colored, zombie: zombie)
+        let palette = valentine ? CupidArt.palette : pet.palette(colored: colored, zombie: zombie)
         for dot in dots {
             context.setFillColor(palette[dot.tone].cgColor)
             context.fill(dot.rect)
         }
-        // A decoration keeps its own two tones, gray with a gray cat.
+        // The dot accessories follow the cat's color mode.
         for dot in decoration {
             context.setFillColor(paint.color(dot.tone, colored: colored).cgColor)
             context.fill(dot.rect)
+        }
+        if paint == .cupid {
+            CupidArt.draw(in: context, crown: crown, cell: cell,
+                          showsBow: kiss == nil, showsArrow: !arrowReleased)
+        }
+        if kiss == true {
+            CupidArt.drawKiss(in: context, mouth: muzzle, cell: cell)
         }
     }
 }

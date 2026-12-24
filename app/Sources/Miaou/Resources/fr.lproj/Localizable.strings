@@ -59,6 +59,8 @@
 /* Seasons */
 "season.title.christmas" = "Mode Noël";
 "season.title.winter" = "Mode Hiver";
+"season.valentine" = "Saint-Valentin";
+"season.title.valentine" = "Mode Saint-Valentin";
 "season.title.aprilShowers" = "Mode giboulées";
 "season.title.spring" = "Mode Printemps";
 "season.title.summer" = "Mode Été";
@@ -66,6 +68,7 @@
 "season.title.halloween" = "Mode Halloween";
 "season.toggle.christmas" = "Afficher l'effet de Noël sur tout l'écran";
 "season.toggle.winter" = "Afficher l'effet de l'hiver sur tout l'écran";
+"season.toggle.valentine" = "Afficher la pluie de pétales de rose";
 "season.toggle.aprilShowers" = "Afficher l'effet des giboulées sur tout l'écran";
 "season.toggle.spring" = "Afficher l'effet du printemps sur tout l'écran";
 "season.toggle.summer" = "Afficher l'effet de l'été sur tout l'écran";
@@ -73,6 +76,7 @@
 "season.toggle.halloween" = "Afficher l'effet d'Halloween sur tout l'écran";
 "season.description.christmas" = "La neige tombe au-dessus des fenêtres et s'accumule en congère au bas de chaque écran. La congère disparaît à chaque changement de bureau. Si le traîneau du Père Noël est activé, il la déblaie sur son passage. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
 "season.description.winter" = "La neige tombe au-dessus des fenêtres et s'accumule en congère au bas de chaque écran, et le chat part en masque de ski et sur un ski. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
+"season.description.valentine" = "Des pétales de rose virevoltent au-dessus des fenêtres. Un deuxième chat rejoint le premier, et quand ils se croisent, ils s’arrêtent dix secondes pour se faire des bisous. De petits cœurs s’envolent entre eux. Tous les 10 loves, une explosion de cœurs traverse l’écran. Le réglage d’accessibilité « Réduire les animations » coupe la pluie de pétales.";
 "season.description.aprilShowers" = "La pluie tombe au-dessus des fenêtres en courts traits et file au bas de chaque écran en éclaboussant là où elle tombe et là où le pointeur la touche. Rien ne s'accumule, et le chat tient un parapluie. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
 "season.accessoryToggle.spring" = "Porter la couronne de fleurs";
 "season.description.spring" = "Les pétales tombent au-dessus des fenêtres à leur rythme et font pousser une haie d'herbe au bas de chaque écran, avec des bosquets de fleurs, et le chat porte une couronne de fleurs. Les clics passent à travers et rien ne prend le focus. Le réglage d'accessibilité « Réduire les animations » coupe l'effet.";
@@ -81,6 +85,7 @@
 "season.description.halloween" = "Rien sur l'écran pour cette saison.";
 "season.accessoryToggle.christmas" = "Porter le chapeau de Noël";
 "season.accessoryToggle.winter" = "Porter le masque de ski";
+"season.accessoryToggle.valentine" = "Porter les lunettes cœur et l’arc de Cupidon";
 "season.accessoryToggle.aprilShowers" = "Tenir le parapluie";
 "season.accessoryToggle.summer" = "Porter les lunettes de soleil";
 "season.accessoryToggle.halloween" = "Être un chat zombie";

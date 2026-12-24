@@ -362,7 +362,7 @@ struct WeatherField {
         let width: CGFloat
         switch weather {
         case .rain: width = Self.rainDensity(for: intensity)
-        case .petals: width = Self.petalDensity
+        case .petals, .rosePetals: width = Self.petalDensity
         case .leaves: width = Self.leafDensity
         case .none, .snow, .beach, .halloween: width = 1
         }
@@ -453,7 +453,7 @@ struct WeatherField {
             mow(obstacles: obstacles + pointerObstacles, size: size, using: &random)
             return
         }
-        // Rain uses the window edges directly. Only snow needs roof banks.
+        // Rain and rose petals leave no bank to update.
         guard weather.settles else {
             spawn(by: dt, size: size, intensity: intensity, using: &random)
             dispatch(by: dt, size: size, profile: profile, roofs: roofs, using: &random)
@@ -567,7 +567,7 @@ struct WeatherField {
             let laid = rows.indices.contains(column) ? rows[column].last?.tint : nil
             let tint = laid ?? Int.random(in: 0..<Self.leafColours, using: &random)
             return tint * 2 + Int.random(in: 0...1, using: &random)
-        case .none, .snow, .rain, .beach, .halloween:
+        case .none, .snow, .rain, .rosePetals, .beach, .halloween:
             return 0
         }
     }
@@ -578,7 +578,8 @@ struct WeatherField {
     /// field.
     private func variant<R: RandomNumberGenerator>(using random: inout R) -> Int {
         switch weather {
-        case .petals: return Int.random(in: 0..<WeatherView.petalVariants, using: &random)
+        case .petals, .rosePetals:
+            return Int.random(in: 0..<WeatherView.petalVariants, using: &random)
         case .leaves: return Int.random(in: 0..<WeatherView.leafVariants, using: &random)
         case .none, .snow, .rain, .beach, .halloween: return 0
         }
@@ -1015,8 +1016,9 @@ struct WeatherField {
                                                           using random: inout R) {
         let target = Self.targetParticles(size: size, intensity: intensity, weather: weather)
         let rain = weather == .rain
-        let petals = weather == .petals
-        let drifting = petals || weather == .leaves
+        let petals = weather.hasPetals
+        let petalScale: CGFloat = weather == .rosePetals ? 1.5 : 1
+        let drifting = weather.tumbles
         guard particles.count - motes < target else { return }
         // Refill at a steady rate instead of all at once, so the first
         // second of a launch does not drop a wall of snow.
@@ -1045,7 +1047,7 @@ struct WeatherField {
             particles.append(Particle(
                 x: CGFloat.random(in: 0...size.width, using: &random),
                 y: -8,
-                radius: petals ? .random(in: 2.4...4.4, using: &random)
+                radius: petals ? CGFloat.random(in: 2.4...4.4, using: &random) * petalScale
                         : weather == .leaves ? .random(in: 4.6...7.8, using: &random)
                                  : .random(in: 1.4...3.4, using: &random),
                 // A leaf is heavier than a petal: it falls faster, though it
@@ -1131,12 +1133,11 @@ struct WeatherField {
             } else if particle.x > size.width + 12 {
                 particle.x = -10
             }
-            // A petal that reaches the ground plants a flower there.
-            if weather == .petals, particle.kind == .falling, particle.y >= size.height {
-                plant(at: particle.x, variant: particle.variant)
-                continue
-            }
-            if weather == .petals {
+            if weather.hasPetals {
+                if particle.kind == .falling, particle.y >= size.height {
+                    if weather == .petals { plant(at: particle.x, variant: particle.variant) }
+                    continue
+                }
                 survivors.append(particle)
                 continue
             }

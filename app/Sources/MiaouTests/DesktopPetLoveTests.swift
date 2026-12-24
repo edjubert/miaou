@@ -71,7 +71,7 @@ final class DesktopPetLoveTests: XCTestCase {
         let love = DesktopPetLove(defaults: defaults)
         for now in [date(28, at: 20), date(29, at: 8)] {
             let counts = (1...11).map { _ in love.recordStroke(at: now, calendar: calendar) }
-            XCTAssertEqual(counts.filter(DesktopPetLove.isMilestone), [10])
+            XCTAssertEqual(counts.filter { DesktopPetLove.isMilestone($0, season: .winter) }, [10])
         }
     }
 
@@ -89,13 +89,17 @@ final class DesktopPetLoveTests: XCTestCase {
         let now = date(28, at: 12)
         for milestone in [10, 100, 200, 300, 1_000, 1_100] {
             try seedTotal(milestone - 2, at: now)
-            XCTAssertFalse(DesktopPetLove.isMilestone(love.recordStroke(at: now, calendar: calendar)))
-            XCTAssertTrue(DesktopPetLove.isMilestone(love.recordStroke(at: now, calendar: calendar)))
-            XCTAssertFalse(DesktopPetLove.isMilestone(love.recordStroke(at: now, calendar: calendar)))
+            let counts = (1...3).map { _ in love.recordStroke(at: now, calendar: calendar) }
+            XCTAssertEqual(counts.filter { DesktopPetLove.isMilestone($0, season: .winter) }, [milestone])
         }
         for total in [-100, 0, 1, 20, 50, 150, 350, Int.max] {
-            XCTAssertFalse(DesktopPetLove.isMilestone(total))
+            XCTAssertFalse(DesktopPetLove.isMilestone(total, season: .winter))
         }
+    }
+
+    func testValentinesDayCelebratesEveryPositiveMultipleOfTen() {
+        let totals = (-10...110).filter { DesktopPetLove.isMilestone($0, season: .valentine) }
+        XCTAssertEqual(totals, Array(stride(from: 10, through: 110, by: 10)))
     }
 
     func testDefaultReminderStartsAtLocalNoonEvenOnTheDaylightSavingTransition() {

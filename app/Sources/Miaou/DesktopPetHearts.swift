@@ -1,6 +1,6 @@
 import AppKit
 
-/// Floating hearts and celebrations share a click-through overlay above the pet.
+/// Floating hearts and Cupid's arrow use a click-through overlay above the pet.
 final class DesktopPetHearts {
     private static let colors = [
         NSColor(srgbRed: 1, green: 0.32, blue: 0.53, alpha: 1),
@@ -56,6 +56,20 @@ final class DesktopPetHearts {
                             isCelebration: false))
     }
 
+    func emitKiss(from origin: CGPoint, at now: TimeInterval) {
+        let paths: [(drift: CGFloat, rise: CGFloat, width: CGFloat)] = [
+            (-17, 37, 11), (0, 49, 13), (17, 37, 11),
+        ]
+        for (index, path) in paths.enumerated() {
+            let destination = CGPoint(x: origin.x + path.drift + .random(in: -4...4),
+                                      y: origin.y + path.rise + .random(in: -4...4))
+            hearts.append(Heart(origin: origin, destination: destination,
+                                startedAt: now + Double(index) * 0.10, lifetime: 0.95,
+                                width: path.width, color: Self.colors.randomElement() ?? .systemPink,
+                                isCelebration: false))
+        }
+    }
+
     func celebrate(from origin: CGPoint, within screen: CGRect, at now: TimeInterval) {
         celebrationScreen = screen
         let columns = 12
@@ -76,16 +90,16 @@ final class DesktopPetHearts {
         }
     }
 
-    func update(at now: TimeInterval) {
-        guard !hearts.isEmpty else { return }
+    func update(at now: TimeInterval, arrow: CupidArrow.Sprite? = nil) {
         hearts.removeAll { now - $0.startedAt >= $0.lifetime }
-        guard !hearts.isEmpty else {
-            hide()
+        guard !hearts.isEmpty || arrow != nil else {
+            if overlay != nil { hide() }
             return
         }
         if celebrationScreen != nil, !hearts.contains(where: \.isCelebration) { celebrationScreen = nil }
         // Include the full flight paths to avoid resizing the window every frame.
-        let frame = celebrationScreen ?? hearts.reduce(CGRect.null) { $0.union($1.flightBounds) }.integral
+        let frame = celebrationScreen
+            ?? hearts.reduce(arrow?.bounds ?? .null) { $0.union($1.flightBounds) }.integral
         if overlay == nil {
             let panel = DesktopPetPanel(contentRect: frame, identifier: "miaou-desktop-hearts",
                                         title: L10n.t("desktopPet.headline"))
@@ -99,6 +113,8 @@ final class DesktopPetHearts {
         guard let (panel, view) = overlay else { return }
         if panel.frame != frame { panel.setFrame(frame, display: false) }
         view.sprites = hearts.compactMap { $0.sprite(at: now, in: panel.frame) }
+        view.arrow = arrow
+        view.overlayOrigin = panel.frame.origin
         view.needsDisplay = true
         if !panel.isVisible { panel.orderFrontRegardless() }
     }
@@ -114,6 +130,8 @@ final class DesktopPetHearts {
         /// The heart's pixel rows, starting at the bottom tip.
         private static let rows = [[3...3], [2...4], [1...5], [0...6], [0...6], [1...2, 4...5]]
         var sprites: [Sprite] = []
+        var arrow: CupidArrow.Sprite?
+        var overlayOrigin = CGPoint.zero
 
         override func draw(_ dirtyRect: NSRect) {
             guard let context = NSGraphicsContext.current?.cgContext else { return }
@@ -123,6 +141,11 @@ final class DesktopPetHearts {
                 context.setFillColor(sprite.color.cgColor)
                 context.setAlpha(sprite.opacity)
                 drawHeart(at: sprite.origin, pitch: sprite.pitch, in: context)
+            }
+            if let arrow {
+                context.setAlpha(1)
+                let tip = CGPoint(x: arrow.tip.x - overlayOrigin.x, y: arrow.tip.y - overlayOrigin.y)
+                CupidArt.drawFlyingArrow(in: context, tip: tip, cell: arrow.cell, angle: arrow.angle)
             }
         }
 

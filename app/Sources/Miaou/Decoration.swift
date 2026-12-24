@@ -46,11 +46,12 @@ enum PetDecoration: String, CaseIterable {
     case umbrella
     case flowerCrown
     case sunglasses
+    case cupid
 
     /// Rows added above the crown of the head.
     var rise: Int {
         switch self {
-        case .none: return 0
+        case .none, .cupid: return 0
         case .santaHat: return SantaHat.rise
         case .skiGear: return SkiGear.rise
         case .umbrella: return Umbrella.rise
@@ -62,7 +63,7 @@ enum PetDecoration: String, CaseIterable {
     /// Rows added below the bar crop, for whatever sits under the paws.
     var drop: Int {
         switch self {
-        case .none, .santaHat, .umbrella, .flowerCrown, .sunglasses: return 0
+        case .none, .santaHat, .umbrella, .flowerCrown, .sunglasses, .cupid: return 0
         case .skiGear: return SkiGear.drop
         }
     }
@@ -73,6 +74,7 @@ enum PetDecoration: String, CaseIterable {
         switch self {
         case .none, .santaHat, .umbrella, .flowerCrown, .sunglasses: return 0
         case .skiGear: return SkiGear.skiOverhang - 1
+        case .cupid: return 2
         }
     }
 
@@ -83,7 +85,7 @@ enum PetDecoration: String, CaseIterable {
     func dots(anchor: DecorationAnchor, body: [(col: Int, row: Int)],
               solid: Set<Int>) -> [DecorationDot] {
         switch self {
-        case .none:
+        case .none, .cupid:
             return []
         case .santaHat:
             return SantaHat.dots(crownRow: anchor.headRow, crownCol: anchor.headCol).map {
@@ -113,7 +115,7 @@ enum PetDecoration: String, CaseIterable {
     /// Colour of one tone, in the pet's colour mode.
     func color(_ tone: DecorationTone, colored: Bool) -> NSColor {
         switch self {
-        case .none:
+        case .none, .cupid:
             return .clear
         case .santaHat:
             return SantaHat.color(tone == .accent ? .felt : .trim, colored: colored)

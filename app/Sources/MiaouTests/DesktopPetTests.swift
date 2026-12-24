@@ -223,6 +223,17 @@ final class DesktopPetTests: XCTestCase {
         }
     }
 
+    func testDepartureKeepsItsDirectionWhenThePointerIsAlreadyOverTheCat() {
+        var motion = DesktopPetMotion()
+        motion.place(at: 500)
+        motion.face(-1, hovered: true)
+        motion.advance(at: 10, elapsed: 1 / 30, within: 0...1000, pointerOnLeft: true,
+                       petSize: CGSize(width: 200, height: 90), autonomous: true)
+        XCTAssertEqual(motion.direction, -1)
+        XCTAssertLessThan(motion.x, 500)
+        XCTAssertFalse(motion.isHopping)
+    }
+
     func testColorModeFollowsTheSelectedModeLiveSessionsAndMovement() {
         for mode in ChatonColorMode.allCases {
             for live in [false, true] {
@@ -687,12 +698,11 @@ final class DesktopPetTests: XCTestCase {
         let defaults = UserDefaults(suiteName: "miaou-test-santa-hat")!
         defaults.removeObject(forKey: "desktopPetSantaHat")
         defer { defaults.removeObject(forKey: "desktopPetSantaHat") }
-        // December: the Christmas hat, drawn, off by default.
-        XCTAssertEqual(Season.current(at: Date(timeIntervalSince1970: 1_797_000_000)),
-                       .christmas)
-        XCTAssertEqual(DesktopPetController.decoration(defaults), .none)
+        XCTAssertEqual(DesktopPetController.decoration(defaults, season: .christmas), .none)
+        XCTAssertEqual(DesktopPetController.decoration(defaults, season: .valentine), .none)
         defaults.set(true, forKey: "desktopPetSantaHat")
-        XCTAssertEqual(DesktopPetController.decoration(defaults), .santaHat)
+        XCTAssertEqual(DesktopPetController.decoration(defaults, season: .christmas), .santaHat)
+        XCTAssertEqual(DesktopPetController.decoration(defaults, season: .valentine), .cupid)
     }
 
     /// The hat is drawn on top of the pose: the dots view gains the hat

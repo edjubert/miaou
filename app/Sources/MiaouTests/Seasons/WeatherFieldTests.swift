@@ -259,6 +259,26 @@ final class SnowTests: XCTestCase {
         XCTAssertGreaterThan(field.grass, 25)
     }
 
+    func testLargerRosePetalsTumbleLikeSpringPetalsAndVanishAtTheGround() {
+        var spring = WeatherField(weather: .petals)
+        var roses = WeatherField(weather: .rosePetals)
+        run(&spring, seconds: 20, size: screen, intensity: .snow)
+        run(&roses, seconds: 20, size: screen, intensity: .snow)
+
+        XCTAssertFalse(spring.blooms.isEmpty, "some petals reach the ground")
+        XCTAssertFalse(roses.particles.isEmpty)
+        XCTAssertEqual(roses.particles.map { CGPoint(x: $0.x, y: $0.y) },
+                       spring.particles.map { CGPoint(x: $0.x, y: $0.y) })
+        XCTAssertEqual(roses.particles.map(\.tumble), spring.particles.map(\.tumble))
+        for (rose, petal) in zip(roses.particles, spring.particles) {
+            XCTAssertEqual(rose.radius, petal.radius * 1.5, accuracy: 0.001)
+        }
+        XCTAssertTrue(roses.particles.allSatisfy { $0.kind == .falling && $0.y < screen.height })
+        XCTAssertTrue(roses.drift.isEmpty)
+        XCTAssertTrue(roses.blooms.isEmpty)
+        XCTAssertEqual(roses.grass, 0)
+    }
+
     /// A head on its own floats: its stem is its own thin line, from the
     /// ground up to where the head sits, and it follows the grass under it.
     func testTheStemReachesTheGroundAndStopsAtItsHead() {

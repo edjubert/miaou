@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// One entry of the year's decoration calendar. Each season brings its own
@@ -11,6 +12,8 @@ enum Season: String, CaseIterable, Identifiable {
     /// Late December to the spring equinox: goggles, ski jumper, skis,
     /// snow.
     case winter
+    /// February 14: rose petals and a Cupid costume.
+    case valentine
     /// Spring equinox to the end of April: the giboulées, rain falling
     /// without piling up, and an umbrella over the cat.
     case aprilShowers
@@ -67,6 +70,7 @@ enum Season: String, CaseIterable, Identifiable {
         switch self {
         case .winter: return SeasonEffects(weather: .snow, accessory: .skiMask,
                                             settlesOnWindows: true)
+        case .valentine: return SeasonEffects(weather: .rosePetals, accessory: .cupid)
         case .aprilShowers: return SeasonEffects(weather: .rain, accessory: .umbrella,
                                                  rainsOnWindows: true)
         case .spring: return SeasonEffects(weather: .petals, accessory: .flowers)
@@ -87,6 +91,15 @@ enum Season: String, CaseIterable, Identifiable {
         override ?? current(at: date, calendar: calendar)
     }
 
+    static var calendarChanges: AnyPublisher<Notification, Never> {
+        let center = NotificationCenter.default
+        return center.publisher(for: .NSCalendarDayChanged)
+            .merge(with: center.publisher(for: .NSSystemTimeZoneDidChange),
+                   center.publisher(for: .NSSystemClockDidChange))
+            .receive(on: RunLoop.main)
+            .eraseToAnyPublisher()
+    }
+
     /// The season of a date, in the user's own calendar and time zone.
     static func current(at date: Date = Date(), calendar: Calendar = .current) -> Season {
         let components = calendar.dateComponents([.month, .day], from: date)
@@ -96,6 +109,7 @@ enum Season: String, CaseIterable, Identifiable {
         case (11, _): return .christmas
         case (12, 1...24): return .christmas
         case (12, _): return .winter
+        case (2, 14): return .valentine
         case (1...2, _): return .winter
         case (3, 1...19): return .winter
         case (3, _), (4, _): return .aprilShowers
@@ -123,6 +137,8 @@ enum Weather: String {
     /// Petals drifting down. They settle into a bed of grass and flowers
     /// along the bottom edge instead of a snow bank.
     case petals
+    /// Rose petals drifting down and disappearing at the bottom edge.
+    case rosePetals
     /// Russet leaves drifting down. They settle into a thin bed of leaves
     /// along the bottom edge, no deeper than a hand's width.
     case leaves
@@ -135,10 +151,15 @@ enum Weather: String {
     /// scuttle.
     case beach
 
+    var hasPetals: Bool { self == .petals || self == .rosePetals }
+
+    /// Petals and leaves turn over as they fall.
+    var tumbles: Bool { hasPetals || self == .leaves }
+
     /// True when what falls settles along the bottom edge.
     var settles: Bool {
         switch self {
-        case .none, .rain, .beach, .halloween: return false
+        case .none, .rain, .rosePetals, .beach, .halloween: return false
         case .snow, .petals, .leaves: return true
         }
     }
@@ -174,12 +195,14 @@ enum CatAccessory: String, CaseIterable {
     case flowers
     /// The cat turns green for Halloween.
     case zombieCat
+    /// Heart-shaped glasses and a Cupid bow.
+    case cupid
 
     /// Accessories that exist today. The others fall back to none, so a
     /// season can announce itself before its art is drawn.
     var isDrawn: Bool {
         switch self {
-        case .none, .santaHat, .skiMask, .umbrella, .flowers, .sunglasses: return true
+        case .none, .santaHat, .skiMask, .umbrella, .flowers, .sunglasses, .cupid: return true
         default: return false
         }
     }

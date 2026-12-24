@@ -24,6 +24,9 @@ final class SeasonTests: XCTestCase {
         XCTAssertEqual(season(12, 24), .christmas)
         XCTAssertEqual(season(12, 25), .winter)
         XCTAssertEqual(season(1, 15), .winter)
+        XCTAssertEqual(season(2, 13), .winter)
+        XCTAssertEqual(season(2, 14), .valentine)
+        XCTAssertEqual(season(2, 15), .winter)
         XCTAssertEqual(season(3, 19), .winter)
         XCTAssertEqual(season(3, 20), .aprilShowers)
         XCTAssertEqual(season(4, 30), .aprilShowers)
@@ -47,12 +50,21 @@ final class SeasonTests: XCTestCase {
                 if seen.last != value { seen.append(value) }
             }
         }
-        XCTAssertEqual(seen, [.winter, .aprilShowers, .spring, .summer, .autumn,
+        XCTAssertEqual(seen, [.winter, .valentine, .winter, .aprilShowers, .spring, .summer, .autumn,
                               .halloween, .christmas, .winter])
     }
 
-    /// The two winter seasons call for snow, the spring showers for rain,
-    /// and nothing else falls.
+    func testValentinesDayStartsAndEndsAtLocalMidnight() throws {
+        var local = calendar
+        local.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Paris"))
+        let start = date(2, 14).addingTimeInterval(-3600)
+        let end = date(2, 15).addingTimeInterval(-3600)
+        XCTAssertEqual(Season.current(at: start.addingTimeInterval(-1), calendar: local), .winter)
+        XCTAssertEqual(Season.current(at: start, calendar: local), .valentine)
+        XCTAssertEqual(Season.current(at: end.addingTimeInterval(-1), calendar: local), .valentine)
+        XCTAssertEqual(Season.current(at: end, calendar: local), .winter)
+    }
+
     func testEachSeasonAsksForItsOwnWeather() {
         let snowy = Season.allCases.filter { $0.effects.weather == .snow }
         XCTAssertEqual(Set(snowy), [.winter, .christmas])
@@ -60,6 +72,8 @@ final class SeasonTests: XCTestCase {
         XCTAssertEqual(Set(rainy), [.aprilShowers])
         let petalled = Season.allCases.filter { $0.effects.weather == .petals }
         XCTAssertEqual(Set(petalled), [.spring])
+        let rosePetals = Season.allCases.filter { $0.effects.weather == .rosePetals }
+        XCTAssertEqual(Set(rosePetals), [.valentine])
         let seaside = Season.allCases.filter { $0.effects.weather == .beach }
         XCTAssertEqual(Set(seaside), [.summer])
         // Each season carries its own title, toggle and description.
@@ -104,6 +118,16 @@ final class SeasonTests: XCTestCase {
             XCTAssertTrue(season.hasVisibleEffect, "\(season) has nothing to show")
         }
         XCTAssertNotNil(Season.summer.accessoryToggle, "the sunglasses are drawn now")
+    }
+
+    func testValentinesDayHasLocalizedSettingsAndAnAccessory() {
+        XCTAssertEqual(Season.valentine.effects.accessory.available, .cupid)
+        for language in ["en", "fr"] {
+            for key in ["season.valentine", "season.title.valentine", "season.toggle.valentine",
+                        "season.description.valentine", "season.accessoryToggle.valentine"] {
+                XCTAssertNotEqual(L10n.t(key, language: language), key)
+            }
+        }
     }
 
     /// The cat on Halloween goes green: five steps, every one of them more

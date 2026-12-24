@@ -66,10 +66,7 @@ final class SnowController {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateDisplays() }
             .store(in: &observations)
-        NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
-            .merge(with: NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange),
-                   NotificationCenter.default.publisher(for: .NSSystemClockDidChange))
-            .receive(on: RunLoop.main)
+        Season.calendarChanges
             .sink { [weak self] _ in self?.updateSettings() }
             .store(in: &observations)
         NSWorkspace.shared.notificationCenter.publisher(
@@ -668,9 +665,10 @@ final class WeatherView: NSView {
     /// A cut tuft throws green, not blossom: three more sprites, past the
     /// petals' own range.
     static let clippingVariants = 3
-    private static let petalImages: [CGImage] = {
+    private static let petalImages = makePetalImages(colours: petalColours) + clippingImages
+
+    private static func makePetalImages(colours: [(CGFloat, CGFloat, CGFloat)]) -> [CGImage] {
         let side: CGFloat = 32
-        let colours = WeatherView.petalColours
         var images: [CGImage] = []
         for colour in colours {
             for shape in 0..<3 {
@@ -698,22 +696,26 @@ final class WeatherView: NSView {
                 if let image = context.makeImage() { images.append(image) }
             }
         }
+        return images
+    }
+
+    private static let clippingImages: [CGImage] = {
         // The clippings a cut tuft throws: young, lawn and deep green.
+        let side: CGFloat = 32
         let greens: [(CGFloat, CGFloat, CGFloat)] = [
             (0.58, 0.82, 0.36), (0.35, 0.64, 0.30), (0.24, 0.48, 0.26),
         ]
-        for colour in greens {
+        return greens.compactMap { colour in
             guard let context = CGContext(data: nil, width: Int(side), height: Int(side),
                                           bitsPerComponent: 8, bytesPerRow: 0,
                                           space: CGColorSpaceCreateDeviceRGB(),
                                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            else { continue }
+            else { return nil }
             context.setFillColor(CGColor(red: colour.0, green: colour.1,
                                          blue: colour.2, alpha: 1))
             context.fillEllipse(in: CGRect(x: 8, y: 6, width: 16, height: 20))
-            if let image = context.makeImage() { images.append(image) }
+            return context.makeImage()
         }
-        return images
     }()
 
     /// Colours of the bed: three greens for the grass, four blooms above it.
@@ -960,7 +962,7 @@ final class WeatherView: NSView {
         case .leaves:
             field.dropBank()
             sinceBankUpdate = 1
-        case .none, .rain, .petals:
+        case .none, .rain, .petals, .rosePetals:
             break
         }
     }
@@ -976,6 +978,7 @@ final class WeatherView: NSView {
     private var variantImages: [CGImage] {
         switch weather {
         case .petals: return Self.petalImages
+        case .rosePetals: return RosePetalArt.images
         case .leaves: return Self.leafImages
         case .beach: return BeachLayers.grainImages
         case .none, .snow, .rain, .halloween: return []
@@ -1053,7 +1056,7 @@ final class WeatherView: NSView {
             sprite.position = CGPoint(x: particle.x, y: particle.y)
             // A petal and a leaf turn and tumble on their own; snow and rain
             // do not.
-            if !particle.water, weather == .petals || weather == .leaves {
+            if !particle.water, weather.tumbles {
                 let edge = max(0.25, abs(cos(particle.tumble)))
                 sprite.transform = CATransform3DConcat(
                     CATransform3DMakeRotation(particle.spin, 0, 0, 1),
@@ -1144,7 +1147,7 @@ final class WeatherView: NSView {
             field.roofsRedrawn()
         }
         switch weather {
-        case .halloween:
+        case .none, .rain, .rosePetals, .halloween:
             stemLayer.path = nil
             growthLayers.forEach { $0.path = nil }
             bloomLayers.forEach { $0.path = nil }
@@ -1235,11 +1238,6 @@ final class WeatherView: NSView {
             growthLayers.forEach { $0.path = nil }
             bloomLayers.forEach { $0.path = nil }
             beachLayers.draw(field.beach, in: bounds.size)
-        case .none, .rain:
-            bankLayer.path = nil
-            stemLayer.path = nil
-            growthLayers.forEach { $0.path = nil }
-            bloomLayers.forEach { $0.path = nil }
         }
     }
 

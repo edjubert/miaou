@@ -109,6 +109,31 @@ final class DesktopPetScreenTests: XCTestCase {
         }
     }
 
+    func testValentineCatsKeepTheLargerPixelsOnEachDisplayScale() {
+        for pet in BarPet.allCases {
+            let guest: BarPet = pet == .chaton ? .chonk : .chaton
+            let guestWindow = guest.window(for: .none)
+            for size in DesktopPetSize.allCases {
+                for decoration in [PetDecoration.none, .cupid] {
+                    let primaryWindow = pet.window(for: decoration)
+                    for scale: CGFloat in [1, 2] {
+                        let primaryCell = pet.dotMetrics(size: size.dimensions(for: pet, decoration: decoration),
+                                                         scale: scale, window: primaryWindow).cell
+                        let guestCell = guest.dotMetrics(size: size.dimensions(for: guest),
+                                                         scale: scale, window: guestWindow).cell
+                        let pair = size.valentineDimensions(for: pet, decoration: decoration,
+                                                            guest: guest, scale: scale)
+                        let primary = pet.dotMetrics(size: pair.primary, scale: scale, window: primaryWindow)
+                        let partner = guest.dotMetrics(size: pair.guest, scale: scale, window: guestWindow)
+                        XCTAssertEqual(primary.cell, max(primaryCell, guestCell))
+                        XCTAssertEqual(partner.cell, primary.cell)
+                        XCTAssertEqual(primary.gap, partner.gap)
+                    }
+                }
+            }
+        }
+    }
+
     func testBubblesStayWithTheirCatOnDisplaysInEveryDirection() {
         let screens = [
             external.visibleFrame, builtIn.visibleFrame, otherExternal.visibleFrame,

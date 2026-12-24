@@ -53,8 +53,11 @@ struct DesktopPetLove {
         return max(0, record.total)
     }
 
-    static func isMilestone(_ total: Int) -> Bool {
-        total == 10 || (total >= 100 && total.isMultiple(of: 100))
+    static func isMilestone(_ total: Int, season: Season) -> Bool {
+        if season == .valentine {
+            return total >= 10 && total.isMultiple(of: 10)
+        }
+        return total == 10 || (total >= 100 && total.isMultiple(of: 100))
     }
 
     /// Only the latest slot of the local day can be shown after a late launch.

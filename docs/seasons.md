@@ -15,7 +15,8 @@ so the southern hemisphere simply gets the northern calendar for now.
 | Window | Season | Screen | Cat | Drawn |
 |---|---|---|---|---|
 | Nov 1 → Dec 24 | Christmas | Snow falls and piles up. Switching desktops clears the bank, with an optional pass by Santa's sleigh | Santa hat | yes |
-| Dec 25 → Mar 19 | Winter | Snow falling and piling up | Goggles, ski jumper and skis | yes |
+| Dec 25 → Mar 19 (except Feb 14) | Winter | Snow falling and piling up | Goggles, ski jumper and skis | yes |
+| Feb 14 | Valentine's Day | Rose petals drift down and disappear at the bottom of the screen | The red and pink desktop cat wears Cupid's costume and fires a heart-tipped arrow as it approaches its companion. Hearts rise from the companion until the cats meet. They stop for ten seconds to kiss, then go their separate ways. A burst of hearts celebrates every 10 loves | yes |
 | Mar 20 → Apr 30 | April showers | Rain falling in streaks, no accumulation, a small splash where each drop lands and where the pointer touches the bottom edge | Umbrella | yes |
 | May 1 → Jun 20 | Spring | Petals falling, settling into a bed of grass and flowers | Flower crown | yes |
 | Jun 21 → Sep 21 | Summer | A thin strip of sand along the bottom, where sandcastles (up to the height of the cat, a plastic bucket or shovel beside some), parasols, deckchairs, surfboards, beach balls, seashells and ice-cream tricycles appear at random, and beach huts painted like the ones on the Île d'Oléron, and crabs scuttle across; the cat and the pointer sweep away what they cross, in a spray of sand, though a ball rolls off and bursts, a parasol, a deckchair and a surfboard fly away, the tricycle drives off the screen and a crab runs before it dives. Switching desktops washes a wave over it | Sunglasses | yes |
